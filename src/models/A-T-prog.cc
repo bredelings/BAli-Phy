@@ -385,7 +385,7 @@ vector<Hs::Exp> generate_indel_models(const vector<model_t>& IMs,
     return imodels;
 }
 
-Hs::Stmts generate_main(const InferOptions& options,
+Hs::Stmts generate_main(const InferOptions& options, int training_iterations,
 		       const vector<pair<fs::path,string>>& filename_ranges,
 		       const vector<Hs::Exp>& alphabet_exps,
 		       const vector<int>& partition_group,
@@ -660,6 +660,13 @@ Hs::Stmts generate_main(const InferOptions& options,
     HsG::Expr(report, HsG::Apply(Hs::Var("hFlush"), {Hs::Var("stdout")}));
     HsG::Expr(main, HsG::Apply(Hs::Var("unless"), {is_test, HsG::Do(report)}));
 
+    if (training_iterations > 0)
+    {
+        auto n = Hs::Literal(Hs::Integer{integer(training_iterations)});
+        HsG::Expr(main, HsG::Apply(Hs::Var("runWithTraining"), {n, run_options, model_fn}));
+        return main;
+    }
+
     // Main.5. Emit mcmcState <- makeMCMCState $ model sequence_data
     auto make_state = HsG::Apply(Hs::Var("$"), {Hs::Var("makeMCMCState"), model_fn});
     HsG::Bind(main, HsG::VarPat(Hs::Var("mcmcState")), make_state);
@@ -911,6 +918,10 @@ std::string generate_atmodel_program(const InferOptions& options,
 {
     auto fixed = get_fixed(options);
 
+    int training_iterations = get_setting_or("training-iterations", 0);
+    if (training_iterations < 0)
+        throw myexception()<<"training-iterations must be nonnegative";
+
     auto log_formats = get_log_formats(options, not options.alignments.empty());
 
     int n_partitions = filename_ranges.size();
@@ -922,6 +933,8 @@ std::string generate_atmodel_program(const InferOptions& options,
     std::ostringstream program_file;
     write_header(program_file, decls, SMs, IMs, scaleMs,
                  subst_rates_model, indel_rates_model, tree_model);
+    if (training_iterations > 0)
+        program_file<<"\nimport BAliPhy.Run.Training (runWithTraining)";
     program_file<<"\n\n";
 
     auto SM_function_for_index = print_models("sample_smodel", SMs, program_file);
@@ -1356,7 +1369,7 @@ reportOutput description filename suffix =
   putStrLn $ "   - Sampled " ++ description ++ " logged to " ++ show filename ++ suffix
 )";
 
-    auto main = generate_main(options,
+    auto main = generate_main(options, training_iterations,
 			      filename_ranges,
 			      alphabet_exps,
 			      partition_group,

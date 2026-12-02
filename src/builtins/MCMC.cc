@@ -1556,27 +1556,39 @@ extern "C" closure builtin_function_createContext(OperationArgs& Args)
     return {c};
 }
 
+// Log the current state before each iteration and the final state when requested.
+static void run_iterations(context_ref& C, int first, int end, bool log_final)
+{
+    for (int iteration = first; iteration < end; ++iteration)
+    {
+        if (log_verbose >= 1)
+            std::cerr << "iterations = " << iteration << "\n";
+        C.run_loggers(iteration);
+        C.run_transition_kernels();
+    }
+    if (log_final)
+        C.run_loggers(end);
+}
+
+// Run a complete ordinary chain, including its final log entry.
 extern "C" closure builtin_function_runMCMC(OperationArgs& Args)
 {
     assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
+    int end = Args.evaluate_slot_to_value(0).as_cpp_int();
+    context_ref C(Args.memory(), Args.evaluate_slot_to_value(1).as_cpp_int());
+    run_iterations(C, 0, end, true);
+    return closure(R::ConstructorApp("()", 0, {}));
+}
 
-    int max_iterations = Args.evaluate_slot_to_value(0).as_cpp_int();
-
-    int c = Args.evaluate_slot_to_value(1).as_cpp_int();
-    context_ref C(M, c);
-
-    //---------------- Run the MCMC chain -------------------//
-    for(int iterations=0; iterations < max_iterations; iterations++)
-    {
-	if (log_verbose>=1)
-	    std::cerr<<"iterations = "<<iterations<<"\n";
-        C.run_loggers(iterations);
-        C.run_transition_kernels();
-    }
-
-    C.run_loggers(max_iterations);
-
+// Split a generated run at a training boundary while continuing its logger indices.
+extern "C" closure builtin_function_runIterationRange(OperationArgs& Args)
+{
+    assert(not Args.evaluate_changeables());
+    int first = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int end = Args.evaluate_slot_to_value(1).as_cpp_int();
+    bool log_final = R::has_constructor(Args.evaluate_slot_to_value(2), bool_true_name);
+    context_ref C(Args.memory(), Args.evaluate_slot_to_value(3).as_cpp_int());
+    run_iterations(C, first, end, log_final);
     return closure(R::ConstructorApp("()", 0, {}));
 }
 

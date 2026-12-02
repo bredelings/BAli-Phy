@@ -94,6 +94,7 @@ instance Monad TKEffects where
 --------------------------- Random a ----------------------------
 
 data Random a where
+    InTraining :: Random Bool
     RanOp :: ((forall b.Random b -> IO b) -> IO a) -> Random a
     RanBind :: Random b -> (b -> Random a) -> Random a
     Lazy :: Random a -> Random a
@@ -119,6 +120,10 @@ We need the non-RanOp constructors because they behave differently in the differ
   creates an interchangable random dist in the lazy MCMC interpreter.
 -}
 
+
+-- Read the phase shared by all distributions in this chain.
+inTraining :: Random Bool
+inTraining = InTraining
 
 instance Functor Random where
     fmap f r = RanBind r (return . f)
@@ -243,6 +248,7 @@ addLogger logger = liftIO $ registerLogger logger
 doNothing _ = return ()
 
 runRandomStrict :: Random a -> IO a
+runRandomStrict InTraining = return False
 runRandomStrict (RanBind f g) = do
   x <- runRandomStrict f
   runRandomStrict $ g x
@@ -279,6 +285,7 @@ runTkEffects rate (SamplingRate rate2 a) = runTkEffects (rate*rate2) a
 --  runTkEffects alpha rate (Print s) = putStrLn (show s)
 
 runRandomLazy :: Random a -> IO a
+runRandomLazy InTraining = return False
 runRandomLazy (RanBind f g) = do
   x <- unsafeInterleaveIO $ runRandomLazy f
   runRandomLazy $ g x
@@ -295,18 +302,23 @@ runRandomLazy (RanOp op) = op runRandomLazy
 -- Also, shouldn't the modifiable function actually be some kind of monad, to prevent let x=modifiable 0;y=modifiable 0 from merging x and y?
 
 runMCMCStrict :: Double -> Random a -> IO a
-runMCMCStrict rate (RanBind f g) = do
-  x <- runMCMCStrict rate f
-  runMCMCStrict rate $ g x
-runMCMCStrict rate (PerformTKEffect e) = runTkEffects rate e
-runMCMCStrict rate (RanSamplingRate rate2 a) = runMCMCStrict (rate*rate2) a
+runMCMCStrict = runMCMCStrictWithTraining False
+
+-- Carry the same phase through nested Random actions and changes of sampling rate.
+runMCMCStrictWithTraining :: Bool -> Double -> Random a -> IO a
+runMCMCStrictWithTraining training _ InTraining = return training
+runMCMCStrictWithTraining training rate (RanBind f g) = do
+  x <- runMCMCStrictWithTraining training rate f
+  runMCMCStrictWithTraining training rate $ g x
+runMCMCStrictWithTraining training rate (PerformTKEffect e) = runTkEffects rate e
+runMCMCStrictWithTraining training rate (RanSamplingRate rate2 a) = runMCMCStrictWithTraining training (rate*rate2) a
 -- These are the lazily executed parts of the strict monad.
-runMCMCStrict rate ix@(RanInterchangeable r) = runMCMCLazy rate ix
-runMCMCStrict rate dist@(RanDistribution2 _ _) = runMCMCLazy rate dist
-runMCMCStrict rate dist@(RanDistribution3 _ _ _ _) = runMCMCLazy rate dist
-runMCMCStrict rate e@(WithTKEffect _ _) = runMCMCLazy rate e
-runMCMCStrict rate (Lazy r) = unsafeInterleaveIO $ runMCMCLazy rate r -- See Note below.
-runMCMCStrict rate (RanOp op) = op (runMCMCStrict rate)
+runMCMCStrictWithTraining training rate ix@(RanInterchangeable r) = runMCMCLazyWithTraining training rate ix
+runMCMCStrictWithTraining training rate dist@(RanDistribution2 _ _) = runMCMCLazyWithTraining training rate dist
+runMCMCStrictWithTraining training rate dist@(RanDistribution3 _ _ _ _) = runMCMCLazyWithTraining training rate dist
+runMCMCStrictWithTraining training rate e@(WithTKEffect _ _) = runMCMCLazyWithTraining training rate e
+runMCMCStrictWithTraining training rate (Lazy r) = unsafeInterleaveIO $ runMCMCLazyWithTraining training rate r -- See Note below.
+runMCMCStrictWithTraining training rate (RanOp op) = op (runMCMCStrictWithTraining training rate)
 
 {- NOTE: unsafeInterleaveIO $ runMCMCLazy
 
@@ -329,28 +341,33 @@ intersperse unsafeInterleaveIO to avoid `seq`-ing on previous statements.
 --         unsafeInterleaveIO $ runMCMCLazy, so we get an unsafeInterleaveIO from there.
 --
 runMCMCLazy :: Double -> Random a -> IO a
-runMCMCLazy rate (RanBind f g) = do
-  x <- unsafeInterleaveIO $ runMCMCLazy rate f
-  runMCMCLazy rate $ g x
-runMCMCLazy rate (RanDistribution2 dist tkEffect) = do
+runMCMCLazy = runMCMCLazyWithTraining False
+
+-- Carry the same phase through nested Random actions and changes of sampling rate.
+runMCMCLazyWithTraining :: Bool -> Double -> Random a -> IO a
+runMCMCLazyWithTraining training _ InTraining = return training
+runMCMCLazyWithTraining training rate (RanBind f g) = do
+  x <- unsafeInterleaveIO $ runMCMCLazyWithTraining training rate f
+  runMCMCLazyWithTraining training rate $ g x
+runMCMCLazyWithTraining training rate (RanDistribution2 dist tkEffect) = do
   x <- modifiableIO $ sampleIO dist
   effect <- sampleEffect rate dist tkEffect x
   return (withEffect effect x)
-runMCMCLazy rate (RanDistribution3 dist tkEffect structure do_sample) = do
+runMCMCLazyWithTraining training rate (RanDistribution3 dist tkEffect structure do_sample) = do
  -- Note: unsafeInterleaveIO means that we will only execute this line if `value` is accessed.
   value <- unsafeInterleaveIO $ runRandomLazy do_sample
   return $ structure value (sampleEffect rate dist tkEffect)
-runMCMCLazy rate (RanSamplingRate rate2 a) = runMCMCLazy (rate*rate2) a
-runMCMCLazy rate (Lazy r) = runMCMCLazy rate r
-runMCMCLazy rate (WithTKEffect action tkEffect) = unsafeInterleaveIO $ do
-  result <- unsafeInterleaveIO $ runMCMCLazy rate action
+runMCMCLazyWithTraining training rate (RanSamplingRate rate2 a) = runMCMCLazyWithTraining training (rate*rate2) a
+runMCMCLazyWithTraining training rate (Lazy r) = runMCMCLazyWithTraining training rate r
+runMCMCLazyWithTraining training rate (WithTKEffect action tkEffect) = unsafeInterleaveIO $ do
+  result <- unsafeInterleaveIO $ runMCMCLazyWithTraining training rate action
   effect <- unsafeInterleaveIO $ runTkEffects rate $ tkEffect result
   return (withEffect effect result)
-runMCMCLazy rate (RanInterchangeable r) = do
+runMCMCLazyWithTraining training rate (RanInterchangeable r) = do
   id <- unsafeInterleaveIO $ getInterchangeableId
   registerTransitionKernel rate $ interchangeEntries id
-  return $ liftIO $ IO (\s -> (s, interchangeableIO id (runMCMCLazy rate r) s))
-runMCMCLazy rate (RanOp op) = op (runMCMCLazy rate)
+  return $ liftIO $ IO (\s -> (s, interchangeableIO id (runMCMCLazyWithTraining training rate r) s))
+runMCMCLazyWithTraining training rate (RanOp op) = op (runMCMCLazyWithTraining training rate)
 
 mcmc = runMCMCStrict 1.0
 

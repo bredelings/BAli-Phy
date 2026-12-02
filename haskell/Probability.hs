@@ -41,7 +41,7 @@ import MCMC
 import Data.JSON as J
 import Tree
 
-import Probability.Random
+import Probability.Random hiding (InTraining, inTraining, runMCMCStrictWithTraining, runMCMCLazyWithTraining)
 
 import Probability.Distribution.Beta
 import Probability.Distribution.Cauchy
