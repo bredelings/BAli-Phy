@@ -64,6 +64,31 @@ extern "C" closure builtin_function_left_aligned_pairwise_alignment(OperationArg
     return Box<pairwise_alignment_t>(make_left_aligned_pairwise_alignment(l1,l2));
 }
 
+// Move excess gap weight to match within the same row. Switching gap types also prolongs a
+// stretch without a match, so limit their combined weight after bounding the switch itself.
+extern "C" closure builtin_function_capBranchHMM(OperationArgs& Args)
+{
+    using namespace A1::states;
+    auto q = Args.evaluate_slot_to_value(0).as_<indel::PairHMM>();
+    // Transfer the excess before replacing its source entry.
+    auto cap = [&](int from, int to, double limit)
+    {
+        if (q(from,to) > limit)
+        {
+            q(from,M) += q(from,to) - limit;
+            q(from,to) = limit;
+        }
+    };
+    for (int gap: {G1,G2})
+    {
+        int other = A1::flip(gap);
+        cap(M, gap, 0.1);
+        cap(gap, other, 0.1);
+        cap(gap, gap, 0.9 - q(gap,other));
+    }
+    return q;
+}
+
 extern "C" closure builtin_function_pairwise_alignment_probability_from_counts(OperationArgs& Args)
 {
     auto arg0 = Args.evaluate_slot_to_value(0);

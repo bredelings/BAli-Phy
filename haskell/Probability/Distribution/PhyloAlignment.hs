@@ -136,8 +136,16 @@ instance Dist (PhyloAlignment t) where
     type Result (PhyloAlignment t) = AlignmentOnTree t
     distName _ = "PhyloAlignment"
 
+foreign import bpcall "Alignment:" capBranchHMM :: PairHMM -> PairHMM
+
 instance Sampleable (PhyloAlignment t) where
-    sample dist@(PhyloAlignment tree model tip_lengths hmms) = RanDistribution3 dist alignment_effect triggeredModifiableAlignment (sample_alignment tree hmms tip_lengths)
+    -- Use one branch model for the registered factors and DP draws. The flush-left initializer
+    -- depends only on the ordinary inputs and is independent of subsequent changes of phase.
+    sample (PhyloAlignment tree model tip_lengths ordinary) = do
+      training <- inTraining
+      let hmms = if training then fmap capBranchHMM ordinary else ordinary
+          dist = PhyloAlignment tree model tip_lengths hmms
+      RanDistribution3 dist alignment_effect triggeredModifiableAlignment (sample_alignment tree ordinary tip_lengths)
 
 instance HasPdf (PhyloAlignment t) where
     type DistProperties (PhyloAlignment t) = PhyloAlignmentProperties

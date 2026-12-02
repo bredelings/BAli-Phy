@@ -70,7 +70,7 @@ import Probability.Distribution.Tuple
 import Probability.Distribution.Markov
 import Probability.Distribution.Tree
 import Probability.Distribution.PhyloCTMC
-import Probability.Distribution.PhyloAlignment
+import Probability.Distribution.PhyloAlignment hiding (capBranchHMM)
 
 import Probability.Distribution.RecDist
 
