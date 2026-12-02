@@ -1,0 +1,3 @@
+Training iterations requested: 1
+{"iter":0,"statistics//":{"lowerLikelihood":true},"parameters//":{}}
+{"iter":1,"statistics//":{"lowerLikelihood":false},"parameters//":{}}
