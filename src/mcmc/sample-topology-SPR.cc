@@ -1219,18 +1219,26 @@ bool SPR_accept_or_reject_proposed_tree(Parameters& P, vector<Parameters>& p,
 	tri = shared_ptr<sample_star_multi_calculation>(new sample_tri_multi_calculation(p, nodes, bandwidth));
     tri->run_dp();
 
+    const bool needs_reverse_search = P.variable_alignment() and not sum_out_A;
+    // A failed local DP can leave the proposed branch alignments disagreeing on the
+    // attachment node's length. Discard the proposal if the reverse search needs them.
+    if (not tri->Pr[0].has_value() or (needs_reverse_search and not tri->Pr[1].has_value()))
+        return false;
+
     //--------- Compute the reverse proposal weights ---------//
 
     vector<Availability<ChoiceWeight>> reverse_proposal_weights = proposal_weights;
 #ifndef DEBUG_SPR_ALL
-    if (P.variable_alignment() and not sum_out_A)
+    if (needs_reverse_search)
+#else
+    if (tri->Pr[1].has_value())
 #endif
     {
         p[1].cache_likelihood_branches();
 	spr_attachment_probabilities PrB2 = SPR_search_attachment_points(p[1], E_parent, I.range, locations, nodes_for_branch, sum_out_A);
 	vector<Availability<ChoiceWeight>> Pr2 = I.convert_to_vector(PrB2);
     
-	if (not P.variable_alignment() or sum_out_A)
+	if (not needs_reverse_search)
 	    for(int i=0;i<Pr.size();i++)
 	    {
 		assert(bool(Pr[i]) == bool(Pr2[i]));
