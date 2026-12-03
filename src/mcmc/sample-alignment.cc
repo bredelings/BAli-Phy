@@ -199,6 +199,8 @@ static Availability<ProbDensity> sample_alignment_partitions(Parameters& P, int 
         try
         {
             auto [M, sampling_pr] = sample_alignment_base(P[j], b, bandwidth);
+            if (require_all_tables and not sampling_pr)
+                return unavailable;
             total_sampling_pr *= sampling_pr;
 #ifndef NDEBUG_DP
             Matrices[0][j] = std::move(M);
@@ -220,6 +222,8 @@ static Availability<ProbDensity> sample_alignment_partitions(Parameters& P, int 
     Availability<ProbDensity> total_ratio;
     if (total_sampling_pr and std::isfinite(total_sampling_pr->log()))
         total_ratio = available(ProbDensity(log_double_t(1.0) / *total_sampling_pr));
+    else if (require_all_tables)
+        return unavailable;
 
 #ifndef NDEBUG_DP
     if (log_verbose >=4) std::cerr<<"\n\n----------------------------------------------\n";

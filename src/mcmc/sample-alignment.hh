@@ -16,8 +16,8 @@ sample_alignment_base(mutable_data_partition P, const indel::PairHMM& hmm, int b
 std::pair<std::shared_ptr<DPmatrixSimple>,Availability<log_double_t>>
 sample_alignment_base(mutable_data_partition P, int b, std::optional<int> bandwidth);
 void sample_alignment(Parameters&, int b);
-// The caller owns the working context and discards it on a table refusal. A completed
-// calculation with no joint correction can still have resampled individual partitions.
+// Discard the working context if the ratio is unavailable or a table allocation fails.
+// Earlier partitions may already have new alignments.
 // Trial lengths can give the incoming alignment zero probability. Skip before/after checks there.
 Availability<ProbDensity> sample_alignment_with_ratio(Parameters&, int b, bool check_initial=true);
 

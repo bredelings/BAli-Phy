@@ -215,8 +215,8 @@ void alignment_slice_sample_branch_length_or_duration(owned_ptr<context>& P,Move
                 // The effective length is recomputed at each trial of the stored coordinate.
                 logp.emplace(candidate, b, *ratio);
                 x2 = slice_sample(x, *logp, w, 50);
+                PP = candidate;
             }
-            PP = candidate;
         }
         catch (const dp_table_allocation_failure& e)
         {
