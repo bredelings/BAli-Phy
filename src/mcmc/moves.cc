@@ -595,7 +595,7 @@ static void walk_binary_tree(const TreeInterface& t, int root, auto&& update)
 
 // Binary neighborhoods admit the live walk. Otherwise exchangeable stable edge IDs give
 // the same probability to an order and its reverse; those visits have no protected stem.
-static void walk_nni_edges(const TreeInterface& t, optional<int> root, auto&& update)
+static void walk_tree_edges(const TreeInterface& t, optional<int> root, auto&& update)
 {
     if (not t.n_branches()) return;
 
@@ -668,7 +668,7 @@ static void sample_walk_nni(owned_ptr<context>& P, MoveStats& Stats, int b, opti
 
 void walk_tree_sample_NNI(owned_ptr<context>& P, MoveStats& Stats)
 {
-    walk_nni_edges(P.as<Parameters>()->t(), {}, [&](int b, optional<int> stem) { sample_walk_nni(P,Stats,b,stem); });
+    walk_tree_edges(P.as<Parameters>()->t(), {}, [&](int b, optional<int> stem) { sample_walk_nni(P,Stats,b,stem); });
 }
 
 
@@ -677,7 +677,7 @@ void walk_tree_sample_NNI(owned_ptr<context>& P, MoveStats& Stats)
 void walk_tree_sample_NNI_and_branch_lengths(owned_ptr<context>& P, MoveStats& Stats)
 {
     auto t = P.as<Parameters>()->t();
-    walk_nni_edges(t, {}, [&](int b, optional<int> stem)
+    walk_tree_edges(t, {}, [&](int b, optional<int> stem)
     {
         double u = uniform();
         if (t.has_branch_lengths() and u < 0.1)
@@ -698,7 +698,7 @@ void walk_time_tree_sample_NNI_and_node_times(owned_ptr<context>& P, MoveStats& 
     if (not t.n_branches()) return;
     const int root = t.root();
     // The reverse of parent then child before NNI is child then parent after NNI.
-    walk_nni_edges(t, root, [&](int b, optional<int>)
+    walk_tree_edges(t, root, [&](int b, optional<int>)
     {
         if (not t.away_from_root(b)) b = t.reverse(b);
         int parent = t.source(b);
@@ -730,7 +730,7 @@ void walk_tree_sample_NNI_and_A(owned_ptr<context>& P, MoveStats& Stats)
     auto t = P.as<Parameters>()->t();
     // On an internal edge u->v with stem p->u, choosing p as the focal node preserves
     // both edges even when the update changes the alignment between p and u.
-    walk_nni_edges(t, {}, [&](int b, optional<int> stem)
+    walk_tree_edges(t, {}, [&](int b, optional<int> stem)
     {
         if (log_verbose >= 3)
             std::cerr<<" <walk_tree_sample_NNI_and_A: branch "<<b<<">\n";
@@ -750,23 +750,21 @@ void walk_tree_sample_NNI_and_A(owned_ptr<context>& P, MoveStats& Stats)
 
 void walk_tree_sample_alignments(owned_ptr<context>& P, MoveStats& Stats) 
 {
-    Parameters& PP = *P.as<Parameters>();
-    vector<int> branches = walk_tree_path(PP.t(), PP.subst_root());
-
+    auto t = P.as<Parameters>()->t();
     double cube_fraction = get_setting_or("cube_fraction",0.00);
 
-    for(int b: branches)
+    walk_tree_edges(t, {}, [&](int edge, optional<int>)
     {
+        int b = t.undirected(edge);
         if (log_verbose >= 3)
             std::cerr<<" <walk_tree_sample_alignments: branch "<<b<<"> start: Pr = "<<P->probability()<<"\n";
-        //    std::clog<<"Processing branch "<<b<<" with root "<<P.subst_root()<<endl;
 
         if (not (uniform() < 0.15 and sample_star_one(P, b, cube_fraction)))
             sample_alignments_one(P,Stats,b);
 
         if (log_verbose >= 3)
             std::cerr<<" <walk_tree_sample_alignments: branch "<<b<<"> end: Pr = "<<P->probability()<<"\n";
-    }
+    });
 }
 
 
@@ -865,14 +863,10 @@ void walk_tree_sample_branch_lengths(owned_ptr<context>& P, MoveStats& Stats)
 {
     if (log_verbose >= 3) std::cerr<<"\n\n[walk_tree_sample_branch_lengths]\n";
 
-    Parameters& PP = *P.as<Parameters>();
-    assert(PP.t().has_branch_lengths());
-
-    vector<int> branches = walk_tree_path(PP.t(), PP.subst_root());
-
-    for(int b: branches)
+    auto t = P.as<Parameters>()->t();
+    assert(t.has_branch_lengths());
+    walk_tree_edges(t, {}, [&](int edge, optional<int>)
     {
-        // Do a number of changes near branch @b
-        sample_branch_length_(P,Stats,b);
-    }
+        sample_branch_length_(P, Stats, t.undirected(edge));
+    });
 }
