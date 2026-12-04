@@ -93,7 +93,7 @@ sample_A5_2D_base(mutable_data_partition P, const vector<HMM::bitmask_t>& a12345
     int b45 = t.find_branch(nodes[4],nodes[5]);
     int b54 = t.reverse(b45);
 
-    auto F = P.WeightedFrequencyMatrix(nodes[0]);
+    auto frequencies_at_u = P.WeightedFrequencyMatrix(nodes[4]);
     auto dists1 = substitution::shift(*P.cache(b04), 2);
 
     // We need to combine dists3+dists4 -> dists34, then combine dists2+dists34 -> dists234.
@@ -124,10 +124,12 @@ sample_A5_2D_base(mutable_data_partition P, const vector<HMM::bitmask_t>& a12345
     // Q: How do we specify that dists34 corresponds to both bits 2 and 3?
     // A: We set bit 5 when bit 2 or 3 are set.
     auto dists2 = P.cache(b14);
-    auto dists234 = substitution::get_column_likelihoods({dists2, dists34}, get_indices_from_bitpath_w(a234, {1,5}, bits234), *F, 2);
+    auto dists234 = substitution::get_column_likelihoods({dists2, dists34},
+        get_indices_from_bitpath_w(a234, {1,5}, bits234), *frequencies_at_u, 2);
     assert(dists234.n_columns() == a234.size()+2);
 
-    auto Matrices = make_constrained_matrix(m12345, std::move(dists1), std::move(dists234), *F, a234, bits234, bandwidth);
+    auto Matrices = make_constrained_matrix(m12345, std::move(dists1), std::move(dists234),
+                                            *frequencies_at_u, a234, bits234, bandwidth);
     Matrices->forward_band();
 
     // If the DP matrix ended up having probability 0, don't try to sample a path through it!
