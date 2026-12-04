@@ -1,18 +1,7 @@
 module MCMC.Moves.Tree where
 
-import qualified Data.Vector.Unboxed as U
-import Data.Vector.Unboxed.Internal (intVectorFromNative)
-import Foreign.NativeVector (NativeVector)
 import MCMC.Types
 import Tree
-
-foreign import bpcall "MCMC:" walkTreePathRaw :: Modifiable t -> ContextIndex -> NativeVector Int
-
-walkTreePathVector :: Modifiable t -> ContextIndex -> U.Vector Int
-walkTreePathVector tree context =
-    intVectorFromNative (walkTreePathRaw tree context)
-
-walk_tree_path tree context = U.toList (walkTreePathVector tree context)
 
 -- This is "unsafe" because it doesn't update alignments
 foreign import bpcall "MCMC:" fnprUnsafeProposalRaw :: Modifiable t -> Int -> ContextIndex -> IO (Log Double)

@@ -88,7 +88,6 @@ std::optional<int> two_way_topology_sample(std::vector<Parameters>& p,
 std::vector<int> walk_tree_path_toward(const TreeInterface& t, int node);
 std::vector<int> walk_tree_path_away(const TreeInterface& t, int node);
 std::vector<int> walk_tree_path_toward_and_away(const TreeInterface& t, int node);
-std::vector<int> walk_tree_path(const TreeInterface& t, int root);
 
 void walk_tree_sample_alignments(owned_ptr<context>&, MCMC::MoveStats&);
 void walk_tree_sample_branch_lengths(owned_ptr<context>&, MCMC::MoveStats&);

@@ -1034,37 +1034,6 @@ void FNPR_move(context_ref& c, int tree_reg, int n)
 }
 
 
-extern "C" closure builtin_function_walkTreePathRaw(OperationArgs& Args)
-{
-    assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
-
-    //------------- 1a. Get argument X -----------------//
-    int tree_reg = Args.evaluate_slot_unchangeable(0);
-
-    int c1 = Args.evaluate_slot_to_value(1).as_cpp_int();
-
-    //------------ 2. Make a TreeInterface -------------//
-    context_ref C1(M, c1);
-    ModifiablesTreeInterface T(C1,tree_reg);
-
-    //------------ 3. Get the substitution root --------//
-
-    // FIXME: encode the subst_root in the tree somehow?
-    int subst_root = T.n_nodes()-1;
-
-    //------------ 4. Walk the tree and realign --------//
-    auto branches = walk_tree_path(T, subst_root);
-
-    if (branches.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
-        throw myexception()<<"walkTreePathRaw: branch count exceeds the native indexing limit";
-
-    int count = static_cast<int>(branches.size());
-    object_ptr<Box<DenseVector<haskell_int>>> path(new Box<DenseVector<haskell_int>>(count));
-    std::copy(branches.begin(), branches.end(), path->data());
-    return path;
-}
-
 extern "C" closure builtin_function_fnprUnsafeProposalRaw(OperationArgs& Args)
 {
     assert(not Args.evaluate_changeables());
