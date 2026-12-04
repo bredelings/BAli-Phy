@@ -312,8 +312,6 @@ spr_range spr_full_range(const TreeInterface& T, const tree_edge& b_parent)
 struct spr_info
 {
 public:
-    const TreeInterface& T;
-
     /// The branch pointing AWAY from the subtree to prune
     tree_edge b_parent;
 
@@ -341,21 +339,6 @@ public:
 	    return relative_proposal_probs_;
 	}
 
-    /// Express a branch \a in attachment_branches in terms of its endpoint nodes
-    tree_edge get_tree_edge(int b) const
-	{
-#ifndef NDEBUG
-	    if (not T.subtree_contains_branch(T.find_branch(b_parent),b))
-		throw myexception()<<"spr_info::get_tree_edge( ): Subtree does not contain branch "<<b;
-#endif
-
-	    int n0 = b_parent.node2;
-	    if (T.target(b) == n0 or T.source(b) == n0)
-		return initial_edge;
-
-	    return T.edge(b);
-	}
-
     /// Express properties of branches as vectors indexed by their position in attachment_branch_pairs
     template<typename U>
     vector<U> convert_to_vector(const map<tree_edge,U>& M) const
@@ -368,6 +351,15 @@ public:
 
 	    return v;
 	}
+
+    // Weight each candidate attachment by its model weight times its feasible attachment width.
+    // Its own point is retained, so only the other edges contribute uniform draw densities.
+    vector<Availability<ChoiceWeight>> selection_weights(vector<Availability<ChoiceWeight>> scores) const
+    {
+        for (int i = 0; i < scores.size(); ++i)
+            scores[i] = relative_proposal_probs_[i] * scores[i];
+        return scores;
+    }
 
     spr_info(const TreeInterface& T, const tree_edge& b, const spr_range& r);
 };
@@ -669,8 +661,8 @@ vector<attachment_branch> branch_pairs_after(const TreeInterface& T, const tree_
     return branch_pairs;
 }
 
-spr_info::spr_info(const TreeInterface& T_, const tree_edge& b, const spr_range& r)
-    :T(T_), b_parent(b), range(r)
+spr_info::spr_info(const TreeInterface& T, const tree_edge& b, const spr_range& r)
+    :b_parent(b), range(r)
 {
     child_branches = sort_and_randomize(T.branches_after(T.find_branch(b_parent)));
     assert(child_branches.size() == 2);
@@ -1061,17 +1053,16 @@ void set_attachment_probability(spr_attachment_probabilities& Pr, const spr_atta
 /// non-pruned subtree should reflect the situation where the subtree has been pruned.
 ///
 spr_attachment_probabilities
-SPR_search_attachment_points(Parameters P, const tree_edge& subtree_edge, const spr_range& range, const spr_attachment_points& locations,
+SPR_search_attachment_points(Parameters P, const spr_info& I, const spr_attachment_points& locations,
 			     const map<tree_edge,vector<int>>& nodes, bool sum_out_A)
 {
     auto peels0 = substitution::total_peel_internal_branches + substitution::total_peel_leaf_branches;
 
     // The attachment node for the pruned subtree.
     // This node will move around, but we will always peel up to this node to calculate the likelihood.
+    const auto& subtree_edge = I.b_parent;
     int root_node = subtree_edge.node2;
     // Because the attachment node keeps its name, this will stay in effect throughout the likelihood calculations.
-
-    spr_info I(P.t(), subtree_edge, range);
 
     if (I.n_attachment_branches() == 1) return spr_attachment_probabilities();
 
@@ -1185,7 +1176,56 @@ SPR_search_attachment_points(Parameters P, const tree_edge& subtree_edge, const 
     return Pr;
 }
 
-/// This just computes nodes and calls sample_tri_multi
+// On full-width tri, q_k(a) = pi(k,a) c_k(a) / Z_k. A draw at the old site
+// therefore recovers its integrated weight Z_i without scoring the incoming path.
+// current and proposed are separate contexts; only the caller installs an accepted draw.
+static bool accept_unsummed_spr(const Parameters& current, Parameters& proposed, const spr_info& I, int C,
+                                const spr_attachment_points& locations, const map<tree_edge,vector<int>>& nodes,
+                                const vector<Availability<ChoiceWeight>>& forward_weights)
+{
+    const auto& old_nodes = nodes.at(I.initial_edge);
+    const auto& target = I.attachment_branch_pairs[C].edge;
+    const auto& new_nodes = nodes.at(target);
+    auto constraint = A23_constraints(current, new_nodes, C == 0);
+    auto new_q_over_c = pr_sum_out_A_tri(proposed, constraint, new_nodes);
+    if (not new_q_over_c) return false;
+
+    auto old_density = current.heated_probability();
+    auto new_density = proposed.heated_probability();
+    // A complete draw can leave a zero-density initial state even when the reverse search
+    // would never select the old site. Positive-density states cannot make the reverse move.
+    if (old_density.is_zero() and new_density.log().isfinite()) return true;
+    if (old_density.log().isfinite() and not new_density.log().isfinite()) return false;
+
+    proposed.cache_likelihood_branches();
+    const spr_info reverse(proposed.t(), I.b_parent, I.range);
+    auto scores = SPR_search_attachment_points(proposed, reverse, locations, nodes, false);
+    // The proposed attachment is first in the reverse search. Find the incoming site in that order.
+    auto old_site = std::ranges::find(reverse.attachment_branch_pairs, I.initial_edge, &attachment_branch::edge);
+    assert(old_site != reverse.attachment_branch_pairs.end());
+    auto backward = choose_MH_P(0, old_site - reverse.attachment_branch_pairs.begin(),
+                                reverse.selection_weights(reverse.convert_to_vector(scores)));
+    auto forward = choose_MH_P(0, C, forward_weights);
+    if (not forward or not backward or *forward == 0.0 or *backward == 0.0) return false;
+
+    // The length correction is evaluated on the actual endpoints. On a single site
+    // both Z and the attachment-position factor r cancel, even when the search probabilities differ.
+    const int center = I.b_parent.node2;
+    auto ratio = (*backward / *forward) *
+                 (node_length_correction(current, center) / node_length_correction(proposed, center));
+    if (C != 0)
+    {
+        Parameters scratch = current;
+        auto old_q_over_c = pr_sum_out_A_tri(scratch, A23_constraints(current, old_nodes, true), old_nodes);
+        if (not old_q_over_c) return false;
+        ChoiceWeight old_Z(scratch.heated_probability() / ProbDensity(*old_q_over_c));
+        ChoiceWeight new_Z(new_density / ProbDensity(*new_q_over_c));
+        const auto& r = I.relative_proposal_probs();
+        ratio *= (new_Z / old_Z) * (log_double_t(r[C]) / log_double_t(r[0]));
+    }
+    return log_double_t(uniform()) < ratio;
+}
+
 bool SPR_accept_or_reject_proposed_tree(Parameters& P, vector<Parameters>& p,
 					const vector<Availability<ChoiceWeight>>& Pr,
 					const vector<Availability<ChoiceWeight>>& proposal_weights,
@@ -1195,23 +1235,25 @@ bool SPR_accept_or_reject_proposed_tree(Parameters& P, vector<Parameters>& p,
 					bool sum_out_A
     )
 {
-    tree_edge E_parent = I.b_parent;
-
     assert(p.size() == 2);
     assert(p[0].variable_alignment() == p[1].variable_alignment());
 
-    vector<double> relative_proposal_probs = I.relative_proposal_probs();
-
-    //----------------- Generate the Different node lists ---------------//
-    vector< vector<int> > nodes(2);
-    nodes[0] = nodes_for_branch.at(I.initial_edge);                                 // If p[1].t() == p[0].t() then nodes[0] == nodes[1]
-    nodes[1] = nodes_for_branch.at(I.attachment_branch_pairs[C].edge);              // in this formulation.
     bool do_cube = (uniform() < get_setting_or("cube_fraction",0.0));
 
     optional<int> bandwidth;
     if (setting_exists("simple_bandwidth"))
         bandwidth  = get_setting("simple_bandwidth").as_int64();
 
+    const bool needs_reverse_search = P.variable_alignment() and not sum_out_A;
+    if (needs_reverse_search and not do_cube and not bandwidth)
+    {
+        if (not accept_unsummed_spr(P, p[1], I, C, locations, nodes_for_branch, proposal_weights)) return false;
+        P = p[1];
+        return true;
+    }
+    if (C == 0) return true; // The two-stage search retains the incoming state.
+
+    vector<vector<int>> nodes{nodes_for_branch.at(I.initial_edge), nodes_for_branch.at(I.attachment_branch_pairs[C].edge)};
     shared_ptr<sample_star_multi_calculation> tri;
     if (do_cube)
 	tri = shared_ptr<sample_star_multi_calculation>(new sample_cube_multi_calculation(p, nodes, bandwidth));
@@ -1219,7 +1261,6 @@ bool SPR_accept_or_reject_proposed_tree(Parameters& P, vector<Parameters>& p,
 	tri = shared_ptr<sample_star_multi_calculation>(new sample_tri_multi_calculation(p, nodes, bandwidth));
     tri->run_dp();
 
-    const bool needs_reverse_search = P.variable_alignment() and not sum_out_A;
     // A failed local DP can leave the proposed branch alignments disagreeing on the
     // attachment node's length. Discard the proposal if the reverse search needs them.
     if (not tri->Pr[0].has_value() or (needs_reverse_search and not tri->Pr[1].has_value()))
@@ -1235,7 +1276,8 @@ bool SPR_accept_or_reject_proposed_tree(Parameters& P, vector<Parameters>& p,
 #endif
     {
         p[1].cache_likelihood_branches();
-	spr_attachment_probabilities PrB2 = SPR_search_attachment_points(p[1], E_parent, I.range, locations, nodes_for_branch, sum_out_A);
+	spr_info reverse(p[1].t(), I.b_parent, I.range);
+        auto PrB2 = SPR_search_attachment_points(p[1], reverse, locations, nodes_for_branch, sum_out_A);
 	vector<Availability<ChoiceWeight>> Pr2 = I.convert_to_vector(PrB2);
     
 	if (not needs_reverse_search)
@@ -1249,9 +1291,7 @@ bool SPR_accept_or_reject_proposed_tree(Parameters& P, vector<Parameters>& p,
 		}
 	    }
     
-	reverse_proposal_weights = Pr2;
-	for(int i=0;i<reverse_proposal_weights.size();i++)
-	    reverse_proposal_weights[i] = relative_proposal_probs[i] * reverse_proposal_weights[i];
+	reverse_proposal_weights = I.selection_weights(std::move(Pr2));
     }
 
     //----------------- Specify proposal probabilities -----------------//
@@ -1265,6 +1305,7 @@ bool SPR_accept_or_reject_proposed_tree(Parameters& P, vector<Parameters>& p,
         return false;
 
     // Include both the probability of proposing the shared set and the probability of choosing the other state.
+    const auto& relative_proposal_probs = I.relative_proposal_probs();
     rho[0] = relative_proposal_probs[0] * *forward_choice;
     rho[1] = relative_proposal_probs[C] * *reverse_choice;
   
@@ -1273,17 +1314,6 @@ bool SPR_accept_or_reject_proposed_tree(Parameters& P, vector<Parameters>& p,
     //------------- Accept or reject the proposed topology -------------//
     auto choice2 = tri->choose();
 
-    // It used to be that, if the alignment is not variable, then we should always accept the proposal.
-    // However, now that we're not including the branch-length priors and other priors, this can fail.
-    //
-    // If the alignment is variable, then we might still choose index 0 because of the
-    // different node orders in sample_tri( ).
-    if (not P.variable_alignment())
-    {
-	// assert(choice2 == 1);
-    }
-
-    // If the move violates alignment constraints the we can't accept it.
     if (not choice2) return false;
 
     //---------------------- Update P based on choice ------------------//
@@ -1403,9 +1433,6 @@ bool sample_SPR_search_one(Parameters& P,MoveStats& Stats, const tree_edge& subt
     for(const auto& site: I.attachment_branch_pairs)
         nodes[site.edge] = spr_node_order(subtree_edge, site.edge);
 
-    // 5. Compute the relative probability of proposing the shared set from each candidate state.
-    vector<double> relative_proposal_probs = I.relative_proposal_probs();
-
     if (I.n_attachment_branches() == 1) return false;
 
     // 6. Compute the probabilities for attaching on each branch.
@@ -1413,7 +1440,7 @@ bool sample_SPR_search_one(Parameters& P,MoveStats& Stats, const tree_edge& subt
     try
     {
         P.cache_likelihood_branches();
-	PrB = SPR_search_attachment_points(P, subtree_edge, range, locations, nodes, sum_out_A);
+	PrB = SPR_search_attachment_points(P, I, locations, nodes, sum_out_A);
     }
     catch (const dp_table_allocation_failure& e)
     {
@@ -1435,9 +1462,7 @@ bool sample_SPR_search_one(Parameters& P,MoveStats& Stats, const tree_edge& subt
     vector<Availability<ChoiceWeight>> Pr = I.convert_to_vector(PrB);
 
     // 7. Include the factor left by not drawing a new location for the current attachment.
-    vector<Availability<ChoiceWeight>> proposal_weights = Pr;
-    for(int i=0;i<proposal_weights.size();i++)
-	proposal_weights[i] = relative_proposal_probs[i] * proposal_weights[i];
+    auto proposal_weights = I.selection_weights(Pr);
 
 
     // 8. Choose the attachment branch.
@@ -1473,12 +1498,11 @@ bool sample_SPR_search_one(Parameters& P,MoveStats& Stats, const tree_edge& subt
     }
 #endif
 
-    // 10. Accept or reject the proposed tree by integrating out the alignment.
-    //     (This should always succeed, if the alignment is fixed.)
+    // 10. Complete the proposal and record whether it was accepted.
     bool accepted = true;
     try
     {
-	if (C > 0)
+	if (C > 0 or (P.variable_alignment() and not sum_out_A))
 	    accepted = SPR_accept_or_reject_proposed_tree(P, p, Pr, proposal_weights, I, C,
 							     locations, nodes, sum_out_A);
     }
