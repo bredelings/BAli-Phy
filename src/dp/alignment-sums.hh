@@ -71,6 +71,11 @@ Availability<log_double_t> sample_A5_ratio(std::vector<Parameters>& p,
                                            const std::vector<A5::hmm_order>& order,
                                            const std::vector<log_double_t>& rho);
 
+std::vector<std::optional<std::vector<HMM::bitmask_t>>> A23_constraints(const Parameters&, const std::vector<int>& nodes,
+                                                                        bool consistent_with_original);
+Availability<ChoiceWeight> sample_tri_alignment_and_weight(Parameters&,
+                        const std::vector<std::optional<std::vector<HMM::bitmask_t>>>& a23, const std::vector<int>& nodes);
+
 /// Constrain each attachment to its ordered two-neighbor projection.
 std::optional<int> sample_tri_2D_multi(std::vector<Parameters>& p, const std::vector<std::vector<int>>& nodes,
                                        const std::vector<log_double_t>& rho, std::optional<int> bandwidth);

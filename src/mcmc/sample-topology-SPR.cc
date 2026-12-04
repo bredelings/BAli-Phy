@@ -985,11 +985,6 @@ move_pruned_subtree(Parameters& P,
     return tuple<int,int,int,vector<optional<vector<HMM::bitmask_t>>>>{b, c, x, std::move(alignments_next)};
 }
 
-vector<optional<vector<HMM::bitmask_t>>> A23_constraints(const Parameters& P, const vector<int>& nodes, bool original);
-Availability<log_double_t> pr_sum_out_A_tri(Parameters& P,
-                                            const vector<optional<vector<HMM::bitmask_t>>>& a23,
-                                            const vector<int>& nodes);
-
 void set_attachment_probability(spr_attachment_probabilities& Pr, const spr_attachment_points& locations,
                                 int moved_branch, const tree_edge& subtree_edge, const tree_edge& target_edge,
                                 Parameters p2, const map<tree_edge,vector<int>>& nodes,
@@ -1013,10 +1008,9 @@ void set_attachment_probability(spr_attachment_probabilities& Pr, const spr_atta
     // 3a. Compute substitution likelihood AND alignment probability.
     if (sum_out_A)
     {
-        Availability<log_double_t> A_sampling_pr;
         try
         {
-            A_sampling_pr = pr_sum_out_A_tri(p2, a23_constraint, nodes_);
+            Pr[target_edge] = sample_tri_alignment_and_weight(p2, a23_constraint, nodes_);
         }
         catch (const dp_matrix_too_large& e)
         {
@@ -1029,11 +1023,6 @@ void set_attachment_probability(spr_attachment_probabilities& Pr, const spr_atta
             Pr[target_edge] = unavailable;
             return;
         }
-        if (A_sampling_pr)
-            Pr[target_edge] = (log_double_t(1.0) / *A_sampling_pr) *
-                              available(ChoiceWeight(p2.heated_probability()));
-        else
-            Pr[target_edge] = unavailable;
     }
     // 3b. Compute substitution likelihood
     else
@@ -1072,12 +1061,7 @@ SPR_search_attachment_points(Parameters P, const spr_info& I, const spr_attachme
     {
 	auto& nodes_ = nodes.at(I.initial_edge);
         P.set_root(root_node);
-        auto A_sampling_pr = pr_sum_out_A_tri(P, A23_constraints(P, nodes_, true), nodes_) ;
-        if (A_sampling_pr)
-            Pr[I.initial_edge] = (log_double_t(1.0) / *A_sampling_pr) *
-                                 available(ChoiceWeight(P.heated_probability()));
-        else
-            Pr[I.initial_edge] = unavailable;
+        Pr[I.initial_edge] = sample_tri_alignment_and_weight(P, A23_constraints(P, nodes_, true), nodes_);
     }
     else
     {
@@ -1187,15 +1171,16 @@ static bool accept_unsummed_spr(const Parameters& current, Parameters& proposed,
     const auto& target = I.attachment_branch_pairs[C].edge;
     const auto& new_nodes = nodes.at(target);
     auto constraint = A23_constraints(current, new_nodes, C == 0);
-    auto new_q_over_c = pr_sum_out_A_tri(proposed, constraint, new_nodes);
-    if (not new_q_over_c) return false;
+    auto new_Z = sample_tri_alignment_and_weight(proposed, constraint, new_nodes);
+    if (not new_Z) return false;
 
     auto old_density = current.heated_probability();
-    auto new_density = proposed.heated_probability();
+    // The divisor q/c is finite and positive, so Z and the proposal density have the same support.
+    bool proposed_on_support = new_Z->density().log().isfinite();
     // A complete draw can leave a zero-density initial state even when the reverse search
     // would never select the old site. Positive-density states cannot make the reverse move.
-    if (old_density.is_zero() and new_density.log().isfinite()) return true;
-    if (old_density.log().isfinite() and not new_density.log().isfinite()) return false;
+    if (old_density.is_zero() and proposed_on_support) return true;
+    if (old_density.log().isfinite() and not proposed_on_support) return false;
 
     proposed.cache_likelihood_branches();
     const spr_info reverse(proposed.t(), I.b_parent, I.range);
@@ -1216,12 +1201,10 @@ static bool accept_unsummed_spr(const Parameters& current, Parameters& proposed,
     if (C != 0)
     {
         Parameters scratch = current;
-        auto old_q_over_c = pr_sum_out_A_tri(scratch, A23_constraints(current, old_nodes, true), old_nodes);
-        if (not old_q_over_c) return false;
-        ChoiceWeight old_Z(scratch.heated_probability() / ProbDensity(*old_q_over_c));
-        ChoiceWeight new_Z(new_density / ProbDensity(*new_q_over_c));
+        auto old_Z = sample_tri_alignment_and_weight(scratch, A23_constraints(current, old_nodes, true), old_nodes);
+        if (not old_Z) return false;
         const auto& r = I.relative_proposal_probs();
-        ratio *= (new_Z / old_Z) * (log_double_t(r[C]) / log_double_t(r[0]));
+        ratio *= (*new_Z / *old_Z) * (log_double_t(r[C]) / log_double_t(r[0]));
     }
     return log_double_t(uniform()) < ratio;
 }

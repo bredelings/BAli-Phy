@@ -259,34 +259,26 @@ Availability<log_double_t> tri_sample_alignment_ratio(Parameters& P, int node1, 
 }
 
 
-Availability<log_double_t> pr_sum_out_A_tri(Parameters& P,
-                                            const vector<optional<vector<HMM::bitmask_t>>>& a23,
-                                            const vector<int>& nodes)
+// Draw the candidate's constrained tri alignment. Since q(a) = pi(a) c(a) / Z, the returned
+// integrated weight Z is independent of which alignment was drawn.
+Availability<ChoiceWeight> sample_tri_alignment_and_weight(Parameters& P,
+                                    const vector<optional<vector<HMM::bitmask_t>>>& a23, const vector<int>& nodes)
 {
-    log_double_t Pr = 1.0;
-
-    // sum of substitution and alignment probability over all paths
-    for(int j=0;j<P.n_data_partitions();j++)
+    log_double_t q_over_c = 1.0;
+    for (int j = 0; j < P.n_data_partitions(); ++j)
     {
-	if (P[j].variable_alignment())
-	{
-            // This computes the sampling probability of the CHOSEN path, not the INPUT path!
-	    auto [M, sampling_pr] = tri_sample_alignment_base(P[j], nodes, *a23[j], {});
-            if (not sampling_pr)
-            {
-                std::cerr<<"pr_sum_out_A_tri: sampling is unavailable for partition "<<j<<"\n";
-                return unavailable;
-            }
-
-	    Pr *= *sampling_pr;
-            Pr /= node_length_correction(P[j], nodes[0]);
-            // FIXME! These sums still need to be accepted/rejected!
+        if (not P[j].variable_alignment()) continue;
+        auto [M, sampling_pr] = tri_sample_alignment_base(P[j], nodes, *a23[j], {});
+        if (not sampling_pr)
+        {
+            std::cerr << "sample_tri_alignment_and_weight: sampling is unavailable for partition " << j << '\n';
+            return unavailable;
         }
+        q_over_c *= *sampling_pr;
+        q_over_c /= node_length_correction(P[j], nodes[0]);
     }
-
-    if (not std::isfinite(Pr.log()))
-        return unavailable;
-    return available(Pr);
+    if (not std::isfinite(q_over_c.log())) return unavailable;
+    return available(ChoiceWeight(P.heated_probability() / ProbDensity(q_over_c)));
 }
 
 pair<shared_ptr<DPengine>,Availability<log_double_t>> sample_tri_multi_calculation::compute_matrix(int i, int j)
