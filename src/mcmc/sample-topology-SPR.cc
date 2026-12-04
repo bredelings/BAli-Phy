@@ -1160,53 +1160,18 @@ SPR_search_attachment_points(Parameters P, const spr_info& I, const spr_attachme
     return Pr;
 }
 
-// On full-width tri, q_k(a) = pi(k,a) c_k(a) / Z_k. A draw at the old site
-// therefore recovers its integrated weight Z_i without scoring the incoming path.
-// current and proposed are separate contexts; only the caller installs an accepted draw.
-static bool accept_unsummed_spr(const Parameters& current, Parameters& proposed, const spr_info& I, int C,
-                                const spr_attachment_points& locations, const map<tree_edge,vector<int>>& nodes,
-                                const vector<Availability<ChoiceWeight>>& forward_weights)
+// Search from the completed proposal. Its attachment is first in the reverse search order.
+static Availability<log_double_t> reverse_attachment_probability(
+    const Parameters& proposed, const spr_info& original, const spr_attachment_points& locations,
+    const map<tree_edge,vector<int>>& nodes)
 {
-    const auto& old_nodes = nodes.at(I.initial_edge);
-    const auto& target = I.attachment_branch_pairs[C].edge;
-    const auto& new_nodes = nodes.at(target);
-    auto constraint = A23_constraints(current, new_nodes, C == 0);
-    auto new_Z = sample_tri_alignment_and_weight(proposed, constraint, new_nodes);
-    if (not new_Z) return false;
-
-    auto old_density = current.heated_probability();
-    // The divisor q/c is finite and positive, so Z and the proposal density have the same support.
-    bool proposed_on_support = new_Z->density().log().isfinite();
-    // A complete draw can leave a zero-density initial state even when the reverse search
-    // would never select the old site. Positive-density states cannot make the reverse move.
-    if (old_density.is_zero() and proposed_on_support) return true;
-    if (old_density.log().isfinite() and not proposed_on_support) return false;
-
     proposed.cache_likelihood_branches();
-    const spr_info reverse(proposed.t(), I.b_parent, I.range);
+    const spr_info reverse(proposed.t(), original.b_parent, original.range);
     auto scores = SPR_search_attachment_points(proposed, reverse, locations, nodes, false);
-    // The proposed attachment is first in the reverse search. Find the incoming site in that order.
-    auto old_site = std::ranges::find(reverse.attachment_branch_pairs, I.initial_edge, &attachment_branch::edge);
-    assert(old_site != reverse.attachment_branch_pairs.end());
-    auto backward = choose_MH_P(0, old_site - reverse.attachment_branch_pairs.begin(),
-                                reverse.selection_weights(reverse.convert_to_vector(scores)));
-    auto forward = choose_MH_P(0, C, forward_weights);
-    if (not forward or not backward or *forward == 0.0 or *backward == 0.0) return false;
-
-    // The length correction is evaluated on the actual endpoints. On a single site
-    // both Z and the attachment-position factor r cancel, even when the search probabilities differ.
-    const int center = I.b_parent.node2;
-    auto ratio = (*backward / *forward) *
-                 (node_length_correction(current, center) / node_length_correction(proposed, center));
-    if (C != 0)
-    {
-        Parameters scratch = current;
-        auto old_Z = sample_tri_alignment_and_weight(scratch, A23_constraints(current, old_nodes, true), old_nodes);
-        if (not old_Z) return false;
-        const auto& r = I.relative_proposal_probs();
-        ratio *= (*new_Z / *old_Z) * (log_double_t(r[C]) / log_double_t(r[0]));
-    }
-    return log_double_t(uniform()) < ratio;
+    auto site = std::ranges::find(reverse.attachment_branch_pairs, original.initial_edge, &attachment_branch::edge);
+    assert(site != reverse.attachment_branch_pairs.end());
+    return choose_MH_P(0, site - reverse.attachment_branch_pairs.begin(),
+                       reverse.selection_weights(reverse.convert_to_vector(scores)));
 }
 
 bool SPR_accept_or_reject_proposed_tree(Parameters& P, vector<Parameters>& p,
@@ -1230,8 +1195,42 @@ bool SPR_accept_or_reject_proposed_tree(Parameters& P, vector<Parameters>& p,
     const bool needs_reverse_search = P.variable_alignment() and not sum_out_A;
     if (needs_reverse_search and not do_cube and not bandwidth)
     {
-        if (not accept_unsummed_spr(P, p[1], I, C, locations, nodes_for_branch, proposal_weights)) return false;
-        P = p[1];
+        auto& proposed = p[1];
+        const auto& nodes = nodes_for_branch.at(I.attachment_branch_pairs[C].edge);
+        auto new_Z = sample_tri_alignment_and_weight(proposed, A23_constraints(P, nodes, C == 0), nodes);
+        if (not new_Z) return false;
+
+        // A complete proposal can escape zero density. Since its q/c is finite and positive,
+        // testing Z for finite positive weight also tests the posterior density of this draw.
+        auto old_density = P.heated_probability();
+        bool proposed_on_support = new_Z->density().log().isfinite();
+        if (old_density.is_zero() and proposed_on_support)
+        {
+            P = proposed;
+            return true;
+        }
+        if (old_density.log().isfinite() and not proposed_on_support) return false;
+
+        auto backward = reverse_attachment_probability(proposed, I, locations, nodes_for_branch);
+        auto forward = choose_MH_P(0, C, proposal_weights);
+        if (not forward or not backward or *forward == 0.0 or *backward == 0.0) return false;
+
+        // Use the length corrections at the incoming and proposed alignments. At the same site
+        // the integrated weight Z and the attachment interval r both cancel from the MH ratio.
+        const int center = I.b_parent.node2;
+        auto ratio = (*backward / *forward) *
+                     (node_length_correction(P, center) / node_length_correction(proposed, center));
+        if (C != 0)
+        {
+            // Draw in the old-site copy for its weight. Rejection always retains P's incoming alignment.
+            const auto& old_nodes = nodes_for_branch.at(I.initial_edge);
+            auto old_Z = sample_tri_alignment_and_weight(p[0], A23_constraints(P, old_nodes, true), old_nodes);
+            if (not old_Z) return false;
+            const auto& r = I.relative_proposal_probs();
+            ratio *= (*new_Z / *old_Z) * (log_double_t(r[C]) / log_double_t(r[0]));
+        }
+        if (not (log_double_t(uniform()) < ratio)) return false;
+        P = proposed;
         return true;
     }
     if (C == 0) return true; // The two-stage search retains the incoming state.
