@@ -26,6 +26,7 @@ import SModel
 import SModel.Property
 import System.IO (putStrLn)
 import Text.Show (show)
+import Tree (WithBranchLengths(..), treeFromEdges)
 
 near x y = abs (x - y) < 1.0e-9
 
@@ -256,6 +257,24 @@ main = do
     , not $ CoreMarkov.checkReversible (CoreMarkov.getQ cyclicCodon) (CoreMarkov.getStartFreqs cyclicCodon)
     , getReversibility rootCodon == NonEq
     , and $ zipWith near (toList productRoot) (toList $ CoreMarkov.getStartFreqs rootCodon)
+    ])
+
+  -- A nonstationary start and unequal weights distinguish the root-frequency convention
+  -- from averaging equilibria or selecting whichever model comes first.
+  let tree = WithBranchLengths (treeFromEdges [0] []) IntMap.empty
+      stationary = f81 [0.4,0.3,0.2,0.1] dna
+      pairs = [(rootNuc,0.25),(stationary,0.75)]
+      expected = [0.325,0.275,0.225,0.175]
+      checkRoot :: IsEqSame -> [(Markov, Double)] -> [Double] -> Bool
+      checkRoot eqs components target =
+        let model = BranchSiteMixture (Discrete components) eqs emptyComponentAnnotations
+            [freqs] = componentFrequencies (SModelOnTree tree model)
+            xs = toList freqs
+        in length xs == length target && and (zipWith near xs target)
+  putStrLn $ show ("branch-site root frequencies",
+    [ checkRoot MaybeDiffEqs pairs expected
+    , checkRoot MaybeDiffEqs (reverse pairs) expected
+    , checkRoot SameEqs [(stationary,0.25),(scaleBy 2 stationary,0.75)] [0.4,0.3,0.2,0.1]
     ])
 
   -- Check equilibrium and root-frequency behavior when omega changes the rates.

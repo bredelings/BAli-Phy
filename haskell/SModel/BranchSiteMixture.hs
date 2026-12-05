@@ -10,7 +10,7 @@ import           SModel.Rate
 import           SModel.Simple
 import           SModel.Property
 import           Markov (CTMC(..), qExp)
-import           SModel.MixtureModel ( ) -- just for the instances
+import           SModel.MixtureModel (averageStartFreqs)
 import           Reversible
 import qualified Data.Map as Map
 import qualified Data.Vector.Unboxed as U
@@ -56,9 +56,6 @@ meanMatrix (Discrete mps) = foldl1 (+) [scale p m | (m,p) <- mps]
   If there is a single model, then the reversibility and stationarity are the same as the single model.
   If we claim that all the models have the same equilibrium then the total is EqRev if all of them are, and EqNonRev, if all of them are, and NonEq otherwise.
   If any of the models is NonEq, then this is NonEq.
-
-  The starting frequencies for this model should be the weighted average of the starting frequencies for the individual models.
-  If they are all at equilibrium, and the equilibriums are all the same, then that's just the starting frequency for one model.
 -}
 
 instance CheckReversible m => CheckReversible (BranchSiteMixture m) where
@@ -72,9 +69,14 @@ instance (HasSMap m, CTMC m, HasAlphabet m, HasBranchLengths t, SimpleSModel t m
     stateLetters (SModelOnTree _ smodel) = getSMap model
         where BranchSiteMixture (Discrete models) _ _ = smodel
               (model,_):_ = models
-    componentFrequencies (SModelOnTree _ smodel) = [getStartFreqs model]
-        where BranchSiteMixture (Discrete models) _ _ = smodel
-              (model,_):_ = models
+    -- BUSTED's stationary components share equilibrium frequencies, so any component supplies its
+    -- root frequencies. For MaybeDiffEqs we average the component starting frequencies by weight.
+    -- This choice is independent of component order up to rounding. The mixture need not have
+    -- a common equilibrium across branch lengths, and this average need not be stationary.
+    componentFrequencies (SModelOnTree _ (BranchSiteMixture models SameEqs _)) =
+        [getStartFreqs (component models 0)]
+    componentFrequencies (SModelOnTree _ (BranchSiteMixture models MaybeDiffEqs _)) =
+        [averageStartFreqs models]
 
 instance HasSMap m => HasStateProperties (BranchSiteMixture m) where
     getStatePropertyFunctions (BranchSiteMixture _ _ (ComponentAnnotations properties _)) = properties

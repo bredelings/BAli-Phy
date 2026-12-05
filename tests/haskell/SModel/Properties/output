@@ -35,6 +35,7 @@ True
 [True,False]
 [True,False]
 ("x3 frequencies",[True,True,True,True,True])
+("branch-site root frequencies",[True,True,True])
 ("dNdS frequencies",[True,True,True,True,True])
 ("MutSel frequencies",[True,True,True,True])
 ("MNM frequencies",[True,True,True,True])

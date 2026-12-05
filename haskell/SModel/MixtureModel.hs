@@ -11,6 +11,7 @@ import Probability.Distribution.Discrete
 import Probability.Dist (mean)
 import Tree
 import Markov (CTMC(..))
+import Numeric.LinearAlgebra (Vector)
 import Reversible hiding (CanMakeReversible(..))
 
 import SModel.ReversibleMarkov
@@ -38,7 +39,10 @@ wfm (Discrete ms) = let freqs = [ getStartFreqs m | (m,p) <- ms]
                         dist =  fromList [p | (m,p) <- ms ]
                     in weightedFrequencyMatrixFromVectors dist freqs
 
-averageFrequency ms = toList $ builtin_average_frequency $ wfm ms
+averageStartFreqs :: CTMC m => Discrete m -> Vector Double
+averageStartFreqs ms = builtin_average_frequency $ wfm ms
+
+averageFrequency ms = toList $ averageStartFreqs ms
 
 plusInv pInv ms = fmap setRateProperty $ scaleBy (1/(1-pInv)) $ mix [1 - pInv, pInv] [ms, always $ inv]
     where a  = getAlphabet ms
