@@ -21,7 +21,10 @@ along with BAli-Phy; see the file COPYING.  If not see
 #include "util/math/neumaier.hh"
 #include "util/math/count-probability.hh"
 #include "util/poisson.hh"
+#include <algorithm>
 #include <iostream>
+#include <numeric>
+#include <stdexcept>
 #include <boost/math/special_functions/gamma.hpp>
 #include <boost/math/special_functions/beta.hpp>
 #include <boost/math/distributions.hpp>
@@ -265,22 +268,75 @@ log_double_t beta_pdf(double p_,double a, double b)
   return pow(p,a-1)*pow(q,b-1)/boost::math::beta(a,b);
 }
 
+// Treat Boost's numerical exceptions like an out-of-range result from the same calculation.
+static double try_beta_probability(auto calculation)
+{
+    try { return calculation(); }
+    catch (const std::domain_error&) {}
+    catch (const std::overflow_error&) {}
+    catch (const std::underflow_error&) {}
+    catch (const boost::math::evaluation_error&) {}
+    catch (const boost::math::rounding_error&) {}
+    return std::numeric_limits<double>::quiet_NaN();
+}
+
+// Invert the Beta CDF for finite positive shapes and a probability in [0,1].
 double beta_quantile(double p, double a, double b)
 {
-  using boost::math::beta_distribution;
+    using boost::math::beta_distribution;
 
-  //  std::cerr<<" p = "<<p<<" a = "<<a<<" b = "<<b<<std::endl;
-  if (a<0 or b<0)
-    a=b=1;
+    if (a < 0 or b < 0)
+        a = b = 1;
+    if (not (a > 0 and b > 0 and std::isfinite(a) and std::isfinite(b) and p >= 0 and p <= 1))
+    {
+        // Preserve the historical treatment of arguments outside the Beta quantile's domain.
+        if (a > 100 or b > 100 or a < 0.1 or b < 0.1)
+            return a/(a+b);
+        return quantile(beta_distribution<>(a,b), p);
+    }
+    if (p == 0 or p == 1) return p;
 
-  // Avoid values BOOST can't handle: could we approximate with e.g. normal here?
-  if (a > 100 or b > 100 or a < 0.1 or b < 0.1)
-    return a/(a+b);
+    beta_distribution<> dist(a,b);
+    double x = try_beta_probability([&] { return quantile(dist, p); });
+    if (x >= 0 and x <= 1) return x;
 
-  //  std::cerr<<" * p = "<<p<<" a = "<<a<<" b = "<<b<<std::endl;
-  double x = quantile(beta_distribution<>(a,b),p);
-  //  std::cerr<<" ** x = "<<x<<" p = "<<p<<" a = "<<a<<" b = "<<b<<std::endl;
-  return x;
+    // Boost's inverse can exhaust its iterations even when its forward CDF is accurate.
+    // On a numerical exception or invalid result, bisect [0,1] around the requested probability.
+    // For upper quantiles compare survival probabilities directly to retain precision near one.
+    // If the forward CDF also fails, use the Beta mean within the last successful bracket.
+    const bool upper_tail = p > 0.5;
+    const double target = upper_tail ? 1-p : p;
+    double lo = 0, hi = 1;
+    double lo_error = p, hi_error = 1-p;
+    for (;;)
+    {
+        const double mid = std::midpoint(lo, hi);
+        if (mid == lo or mid == hi)
+            return lo_error <= hi_error ? lo : hi;
+
+        const double tail = try_beta_probability([&] {
+            return upper_tail ? cdf(complement(dist, mid)) : cdf(dist, mid);
+        });
+        if (not (tail >= 0 and tail <= 1)) break;
+
+        const double error = upper_tail ? target - tail : tail - target;
+        if (error == 0) return mid;
+        if (error < 0)
+        {
+            lo = mid;
+            lo_error = -error;
+        }
+        else
+        {
+            hi = mid;
+            hi_error = error;
+        }
+    }
+
+    // Scale both terms of a/(a+b) by the larger shape to avoid overflowing their sum.
+    const double ratio = std::min(a,b) / std::max(a,b);
+    const double mean = (a < b ? ratio : 1) / (1 + ratio);
+    return std::clamp(mean, lo, hi);
 }
 
 log_double_t gamma_pdf(double x,double a, double b) 

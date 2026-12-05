@@ -10,8 +10,9 @@ import Data.Eq ((==))
 import Data.Function (($))
 import Data.Ord ((<))
 import Numeric.Prob (fromLogOdds, toProb)
-import Probability.Dist (HasPdf(pdf), IOSampleable(sampleIO))
+import Probability.Dist (ContDist1D(quantile), HasPdf(pdf), IOSampleable(sampleIO))
 import Probability.Distribution.Bernoulli (bernoulli)
+import Probability.Distribution.Beta (beta)
 import Probability.Distribution.Binomial (binomial)
 import Probability.Distribution.Categorical (categorical)
 import Probability.Distribution.Geometric (geometric)
@@ -25,6 +26,16 @@ import System.IO (IO, print)
 -- exact probability representation.
 main :: IO ()
 main = do
+    -- Beta(a,1) has quantile p^(1/a). The last case has an independent high-precision
+    -- reference and exercises CDF inversion on Boost versions whose direct inverse throws.
+    let smallShape = beta 0.05 1
+    print ("Beta quantiles",
+           [ abs (quantile smallShape 0.5 - 0.00000095367431640625) < 1e-18
+           , abs (quantile (beta 200 1) 0.5 - 0.996540262827868) < 1e-14
+           , quantile smallShape 0 == 0 && quantile smallShape 1 == 1
+           , quantile (beta 0.0001 1) 0.875 == 0
+           , abs (quantile (beta 100 1e-50) 1e-100 - 0.3298244880338006) < 1e-12
+           ])
     zeroGeometricSample <- sampleIO $ geometric 0.0
     saturatedGeometricSample <- sampleIO $ geometric 1.0e-300
     -- A mean above the Int cap used to retry indefinitely in the library sampler.
