@@ -8,15 +8,17 @@
  - Use 10 instead of 4 Beta categories by default in M7, M8, M8a, and M8a_test.
  - Remove `alignment-convert` in favor of `alignment-cat -o <format>`.
 
-## Features
+## Documentation
+ 
+ - Update and fill out man pages.
+ - Fill out help models, distributions, and model-language functions.
+ - Add function help to the website.
+ - Expand the user guide and tutorials on selection tests and per-letter evolutionary properties.
+ 
+## Tool features
 
  - Improve tree drawing and keep labels clear of branches, nodes, and other labels.
  - Depict length of branches inside consensus polytomies by default.
- - Birth-Death prior and Yule prior with explicit origin/crown ages and conditioning on the number of tips.
- - Extend covarion models to handle components with different equilibrium frequencies.
- - Allow specifying root frequencies for nonEq when there are more states than letters.
- - Add distribution densities, CDFs, and quantiles.
- - Allow running Python tools from Git Bash and MSYS2 Bash on Windows.
 
 ## Speed
 
@@ -25,31 +27,44 @@
 
 ## Fixes
 
- - Give clear error messages when different data partitions have different sequence names.
- - Fix crash in windows executables.
- - Fix character attributes for fixed alignments.
+ - Fix error messages to be clearer when different data partitions have different sequence names.
+ - Fix crash when an alignment proposal temporarily needs too much memory.
  - Fix crash summarizing MCMC runs if the tree has foreground attributes.
+ - Fix writing short Newick branch lengths.
+ - Fix the relative component rates in the UL2 and UL3 protein mixture models.
+ - In MCMC, fix alignment resampling with degree-2 nodes.
+ - In MCMC, fix NNI and SPR sampling moves.
+
+## Tool fixes
+
+ - Fix character attributes for fixed alignments.
  - Fix minor errors in consensus trees and tree-support summaries.
  - Fix minor errors in alignment processing, ancestral sequence summaries, and indel reports.
  - Fix marginal-likelihood estimation and uncertainty reporting in `model_P`.
- - Fix alignment resampling with degree-2 nodes.
- - Restore the relative component rates in the UL2 and UL3 protein mixture models.
 
-## Documentation
- 
- - Update and fill out man pages.
- - Fill out help models, distributions, and model-language functions.
- - Add function help to the website.
- - Expand the user guide and tutorials on selection tests and per-letter evolutionary properties.
- 
+## Windows fixes
+
+ - Allow running Python tools from Git Bash and MSYS2 Bash on Windows.
+ - Fix crash in windows executables.
+
+## Models
+
+ - Birth-Death prior and Yule prior with explicit origin/crown ages and conditioning on the number of tips.
+ - Extend covarion models to handle components with different equilibrium frequencies.
+ - Allow specifying root frequencies for nonEq when there are more states than letters.
+ - Add per-branch `invariant` fraction to `RS07` indel model.
+
 ## Internal
 
+ - Make seeded MCMC runs more reproducible by handling moves and data partitions in a consistent order.
  - Remove obsolete analysis tools.
  - Switch from Boost.Program_options -> CLI11 for command line parsing.
  - Replace range-v3 with standard ranges; Linux builds now need libstdc++ 14 or newer.
+ - Add distribution densities, CDFs, and quantiles.
  
 ## Haskell
 
+ - Change the `Int` type from 32 bits to 64 bits.
  - Support importing and exporting named defaults.
 
 
