@@ -123,7 +123,7 @@ foreign import bpcall "IntMap:mapWithKey" mapWithKey :: (Key -> a -> b) -> IntMa
 
 ---
 
--- Note!  These are supposed be to in ascending order of keys, but are not.
+-- keys, elems, assocs and toList follow the same unspecified key order for a given map.
 elems m = [ m!k | k <- keys m]
 
 foreign import bpcall "IntMap:keys" keysNative :: IntMap a -> NativeVector Int

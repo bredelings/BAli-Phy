@@ -63,6 +63,7 @@ foreign import bpcall "IntSet:" disjoint :: IntSet -> IntSet -> Int
 
 foreign import bpcall "IntSet:keys" keysNative :: IntSet -> NativeVector Int
 
+-- elems, toList and toVector follow the native set's unspecified traversal order.
 elems m = U.toList (toVector m)
 
 toList m = elems m
@@ -74,8 +75,7 @@ foreign import trcall "IntSet:" toAscVector :: IntSet -> U.Vector Int
 -- Reuse the native numeric ordering when exposing the ascending keys as a lazy list.
 toAscList = U.toList . toAscVector
 
--- NOTE: This compatibility implementation does not yet honor the promised descending order.
-toDescList m = toList m
+toDescList = L.reverse . toAscList
 
 filter :: (Key -> Bool) -> IntSet -> IntSet
 filter p set = fromList $ L.filter p $ toList set

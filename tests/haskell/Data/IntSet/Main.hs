@@ -33,4 +33,6 @@ main = do
   putStrLn $ show $ U.length $ toVector empty
   putStrLn $ show $ U.toList $ toAscVector unordered
   putStrLn $ show $ toAscList sameSetDifferentOrder
+  -- Mixed signs distinguish numeric descending order from native set traversal.
+  putStrLn $ show $ toDescList unordered
   putStrLn $ show $ U.toList $ toAscVector empty
