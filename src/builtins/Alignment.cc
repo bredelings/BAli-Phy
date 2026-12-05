@@ -204,15 +204,15 @@ extern "C" closure builtin_function_rs07_lengthp(OperationArgs& Args)
 	return {1.0-e};
 }
 
-extern "C" closure builtin_function_rs07_branch_HMM(OperationArgs& Args)
+// Build the RS07 branch HMM, optionally retaining a fraction of homology on long branches.
+static indel::PairHMM rs07_branch_HMM(double e, double D, double heat, bool in_training, optional<double> invariant)
 {
-    double e = Args.evaluate_slot_to_value(0).as_double();
     if (e < 0.0)
 	throw myexception()<<"Error: mean indel length cannot be < 1, but was set to "<<1.0/(1.0-e)<<"!";
 
-    double D = Args.evaluate_slot_to_value(1).as_double();
-    double heat = Args.evaluate_slot_to_value(2).as_double();
-    bool in_training = is_runtime_bool_true(Args.evaluate_slot_to_value(3));
+    const double i = invariant.value_or(0);
+    if (not (0 <= i and i < 1))
+        throw myexception()<<"RS07: invariant must be at least 0 and less than 1, but was set to "<<i;
 
     using namespace A1::states;
 
@@ -223,23 +223,19 @@ extern "C" closure builtin_function_rs07_branch_HMM(OperationArgs& Args)
     if (e >= 1)
 	return indel::PairHMM();
 
-    // (1-e) * delta / (1-delta) = P(indel)
-    // But move the (1-e) into the RATE to make things work
-    double mu = D/(1.0-e);
-    double P_indel = -expm1(-mu);
-    double P_non_indel = exp(-mu);
+    // Fragment extension gives each gap-opening transition probability (1-e)*delta.
+    // Only variable residues lose homology. Dividing the rate by (1-e)*variable keeps the
+    // initial slope of each gap-opening probability equal to the rate across all residues.
+    double variable = 1 - i;
+    double mu = D/((1.0-e)*variable);
+    double P_indel = variable * -expm1(-mu);
+    double P_non_indel = i + variable * exp(-mu);
     double A = P_indel;
 
     if (in_training) A = std::min(A,0.005);
 
-    // delta = 1-exp(-mu)/(1 + 1-exp(-mu)) = (1 - exp(-mu))/(2 - exp(-mu))
-
-    // 1-2*delta = (2 - e^-mu)/(2 - e^-mu) - (2 - 2e^-mu)/(2 - e^-mu)
-    //           = e^-mu/(2 - e^-mu)
-    //           = P_non_indel / (2 - P_non_indel)
-
-    // 1 - delta = (2 - e^-mu)/(2 - e^-mu) - (1 - e^-mu)/(2 - e^-mu)
-    //           = 1/(2 - e^-mu)
+    // With A = P_indel, delta = (1 - P_non_indel)/(2 - P_non_indel).
+    // Hence 1 - 2*delta = P_non_indel/(2 - P_non_indel), and 1 - delta = 1/(2 - P_non_indel).
     double delta = A/(1+A);
 
     // Note: If the branch is disconnected, then t < -0.5
@@ -261,8 +257,18 @@ extern "C" closure builtin_function_rs07_branch_HMM(OperationArgs& Args)
     // transition probabilities default to *zero*
     indel::PairHMM Q;
 
+    double match = (P_indel < 0.5) ? (1 - 2*delta) : (P_non_indel/(2 - P_non_indel));
+    // Keep a return to match possible on very long branches. The two symmetric gap openings
+    // share the remaining probability, and the end weight below uses the same delta.
+    constexpr double min_match = 1e-10;
+    if (invariant and match < min_match)
+    {
+        match = min_match;
+        delta = (1 - match)/2;
+    }
+
     Q(S ,S ) = 0;
-    Q(S ,M ) = (P_indel < 0.5) ? (1 - 2*delta) : (P_non_indel/(2 - P_non_indel));
+    Q(S ,M ) = match;
     Q(S ,G1) = delta;
     Q(S ,G2) = delta;
     Q(S ,E ) = 1 - delta;
@@ -283,6 +289,25 @@ extern "C" closure builtin_function_rs07_branch_HMM(OperationArgs& Args)
     Q.start_pi(E)  = 0;
 
     return Q;
+}
+
+// The relaxed-rate models use this branch HMM with the original long-branch limit.
+extern "C" closure builtin_function_rs07_branch_HMM(OperationArgs& Args)
+{
+    double e = Args.evaluate_slot_to_value(0).as_double();
+    double D = Args.evaluate_slot_to_value(1).as_double();
+    double heat = Args.evaluate_slot_to_value(2).as_double();
+    bool in_training = is_runtime_bool_true(Args.evaluate_slot_to_value(3));
+    return rs07_branch_HMM(e, D, heat, in_training, std::nullopt);
+}
+
+// Ordinary RS07 supplies the invariant fraction even when it is fixed at zero.
+extern "C" closure builtin_function_rs07_branch_HMM_with_invariant(OperationArgs& Args)
+{
+    double e = Args.evaluate_slot_to_value(0).as_double();
+    double D = Args.evaluate_slot_to_value(1).as_double();
+    double invariant = Args.evaluate_slot_to_value(2).as_double();
+    return rs07_branch_HMM(e, D, 1, false, invariant);
 }
 
 extern "C" closure builtin_function_multi_rs07_branch_HMM(OperationArgs& Args)

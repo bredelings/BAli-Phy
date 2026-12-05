@@ -9,6 +9,7 @@ import qualified Data.IntSet as IntSet
 foreign import bpcall "Alignment:" rs05_branch_HMM :: Double -> Double -> Double -> Double -> Bool -> PairHMM
 foreign import bpcall "Alignment:rs05_lengthp" builtin_rs05_lengthp :: PairHMM -> Int -> Double
 foreign import bpcall "Alignment:" rs07_branch_HMM :: Double -> Double -> Double -> Bool -> PairHMM
+foreign import bpcall "Alignment:" rs07_branch_HMM_with_invariant :: Double -> Double -> Double -> PairHMM
 foreign import bpcall "Alignment:" multi_rs07_branch_HMM :: Double -> Double -> Double -> Double -> Double -> Double -> Bool -> PairHMM
 foreign import bpcall "Alignment:rs07_lengthp" builtin_rs07_lengthp :: Double -> Int -> Double
 
@@ -28,8 +29,12 @@ rs05 logRate meanIndelLength tau tree = (\d b -> m, rs05_lengthp m) where
 rs07_lengthp :: Double -> Int -> Log Double
 rs07_lengthp e l = toFloating (builtin_rs07_lengthp e l)
 
-rs07 rate mean_length tree = (\ds b ->rs07_branch_HMM epsilon (rate * (ds IntMap.! b)) 1 False, rs07_lengthp epsilon)
+-- Existing Haskell models use rs07 for the model with no invariant fraction.
+rs07 rate mean_length = rs07WithInvariant rate mean_length 0
+
+rs07WithInvariant rate mean_length invariant tree = (branchHMM, rs07_lengthp epsilon)
     where epsilon = (mean_length-1.0)/mean_length
+          branchHMM ds b = rs07_branch_HMM_with_invariant epsilon (rate * (ds IntMap.! b)) invariant
 
 relaxed_rs07 rate sigma mean_length tree = do
    let branches = getUEdgesSet tree

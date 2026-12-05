@@ -10,7 +10,7 @@
 		"journal": {"name": "BMC Evolutionary Biology", "volume": "7", "number": "1", "pages": "40"},
 		"identifier": [{"type":"doi","id":"10.1186/1471-2148-7-40"}]
 	       },
-    "call": "IModel.rs07(@rate,@meanLength,@topology)",
+    "call": "IModel.rs07WithInvariant(@rate,@meanLength,@invariant,@topology)",
     "import": ["IModel"],
     "args": [
         {
@@ -26,13 +26,19 @@
 	    "description": "The mean indel length in alignment symbols; must be at least 1"
         },
         {
+            "name": "invariant",
+            "type": "Double",
+            "default_value": "~Beta(2,8)",
+            "description": "The fraction of residues retaining a homolog across an infinitely long branch. Must be at least 0 and less than 1."
+        },
+        {
             "name": "topology",
             "type": "Topology",
             "default_value": "get_state(topology)",
             "description": "The tree topology, normally supplied automatically"
         }
     ],
-    "description": "This model allows insertions and deletions (indels) of multiple residues.  Indel lengths are geometrically distributed. Insertions and deletions are symmetric in this model.\nNote that the insertion-deletion rate is normalized to the substitution rate, so that if rate=1.0, then the insertion-deletion rate is the same as the substitution rate.\nIndel lengths are measured in alignment symbols (for example, nucleotides for a DNA alignment or codons for a codon alignment).",
+    "description": "This model allows insertions and deletions (indels) of multiple residues.  Indel lengths are geometrically distributed. Insertions and deletions are symmetric in this model.\nNote that the insertion-deletion rate is normalized to the substitution rate, so that if rate=1.0, then the insertion-deletion rate is the same as the substitution rate. The insertion-deletion rate is averaged across variable and invariable residues.\nIndel lengths are measured in alignment symbols (for example, nucleotides for a DNA alignment or codons for a codon alignment).",
     "examples": ["-I RS07"],
     "extract": "all"
 }
