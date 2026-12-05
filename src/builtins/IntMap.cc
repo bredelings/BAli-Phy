@@ -162,19 +162,19 @@ extern "C" closure builtin_function_insertWith(OperationArgs& Args)
 {
     int f_reg = Args.reg_for_slot(0);
     auto key   = Args.evaluate_slot_to_value(1).as_int();
-    int v2_reg = Args.reg_for_slot(2);
+    int new_reg = Args.reg_for_slot(2);
 
     auto m = Args.evaluate_slot_to_value(3).as_<IntMap>();
 
     if (m.has_key(key))
     {
-        int v1_reg = m[key];
-        int v3_reg = Args.allocate(closure(R::apply(R::IndexVar(2), {R::IndexVar(1), R::IndexVar(0)}),
-                                           {f_reg, v1_reg, v2_reg}));
-        m.insert(key,v3_reg);
+        int old_reg = m[key];
+        int combined_reg = Args.allocate(closure(R::apply(R::IndexVar(2), {R::IndexVar(1), R::IndexVar(0)}),
+                                                 {f_reg, new_reg, old_reg}));
+        m.insert(key, combined_reg);
     }
-    else 
-        m.insert(key, v2_reg);
+    else
+        m.insert(key, new_reg);
 
     return m;
 }

@@ -34,6 +34,9 @@ main = do
 
   putStrLn $ show m4
   putStrLn $ show m5
+  -- Addition hides argument order. Repeated digits also distinguish left-to-right insertion.
+  putStrLn $ show $ (insertWith (-) 0 7 (singleton 0 2) :: IntMap Int) ! 0
+  putStrLn $ show $ (fromListWith (\new old -> 10*old + new) [(0,1),(0,2),(0,3)] :: IntMap Int) ! 0
   putStrLn $ show $ unionWith (+) m6 m7
   putStrLn $ show $ intersection m6 m7
   putStrLn $ show $ intersection m7 m6

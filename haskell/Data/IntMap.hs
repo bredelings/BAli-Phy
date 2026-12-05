@@ -35,8 +35,8 @@ foreign import trcall "IntMap:" fromDistinctKeysAndValues :: U.Vector Int -> V.V
 fromList []     = empty
 fromList ((k,v):kvs) = insert k v $ fromList kvs
 
-fromListWith f [] = empty
-fromListWith f ((k,v):kvs) = insertWith f k v $ fromListWith f kvs
+fromListWith :: (a -> a -> a) -> [(Key,a)] -> IntMap a
+fromListWith f = F.foldl' (\m (k,v) -> insertWith f k v m) empty
 
 -- FromListWithKey :: (Key -> a -> a -> a) -> [(Key,a)] -> IntMap a
 
