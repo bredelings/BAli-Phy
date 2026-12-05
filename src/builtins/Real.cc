@@ -145,8 +145,8 @@ extern "C" R::Exp simple_function_sqrt(vector<R::Exp>& args)
 
 extern "C" R::Exp simple_function_logBase(vector<R::Exp>& args)
 {
-    auto x = get_arg(args);
     auto base = get_arg(args);
+    auto x = get_arg(args);
 
     if (not x.is_double() or not base.is_double())
         throw myexception()<<"logBase: arguments must be double";

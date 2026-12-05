@@ -78,7 +78,9 @@ main = do
           , maxElement (abs (acosh acoshInput - cmap acosh acoshInput)) < 1e-14
           , agrees (log1p floating) log1p, agrees (expm1 floating) expm1, agrees (log1pexp floating) log1pexp
           ]
-    print (toList (floating ** 2), toList (logBase floating 2))
+    -- A scalar base broadcasts over the entries of both dense types.
+    print (toList (floating ** 2), toList (logBase 2 floating))
+    print (smallResidual (logBase 2 (row [4,8])) (row [2,3]))
     -- Check dense log1mexp dispatch without requiring identical final digits across math libraries.
     -- Remove this check if equivalent numeric coverage replaces it.
     let expectedLog1mexp = fromList [-1.508691549446032, -0.9327521295671886] :: Vector Double

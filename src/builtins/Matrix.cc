@@ -673,7 +673,7 @@ double floating_binary(int operation, double left, double right)
     {
         case 0: return left / right;
         case 1: return std::pow(left, right);
-        case 2: return std::log(left) / std::log(right);
+        case 2: return std::log(right) / std::log(left);
         default: throw myexception()<<"unknown dense binary Floating operation "<<operation;
     }
 }

@@ -38,6 +38,8 @@ checkOrdering isNan n low middle high =
 -- Isolate floating-domain boundaries and Log Double primitives that full-program tests cannot diagnose.
 -- Remove the log-number checks if Log Double no longer supplies the probability-number instances.
 main = do
+  -- An asymmetric pair checks the base argument of the scalar builtin independently of log.
+  print (near (logBase 2 8 :: Double) 3)
   print (log (1.0 :: Double) == 0.0)
   print (isInfinite (log (0.0 :: Double)))
   print (log (0.0 :: Double) < 0.0)
