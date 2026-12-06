@@ -233,7 +233,15 @@ extern "C" closure builtin_function_hGetLineRaw(OperationArgs& Args)
 
     std::string result;
 
+    errno = 0;
     portable_getline(*handle, result);
+    if (handle->bad())
+        file_error("read a line from", *handle, errno);
+    // An unterminated last line sets eofbit. failbit means we extracted nothing.
+    if (handle->fail() and handle->eof())
+        throw myexception()<<"hGetLine: end of file.";
+    if (handle->fail())
+        file_error("read a line from", *handle, errno);
 
     return result;
 }
