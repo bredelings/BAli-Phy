@@ -12,10 +12,7 @@ import System.FilePath -- for FilePath
 import System.IO (Handle, IOMode(..), stdin, stdout, openFile, hPutChar, hClose)
 
 readFile :: FilePath -> IO Text
-readFile path = do handle <- openFile path ReadMode
-                   text <- hGetContents handle
-                   hClose handle
-                   return text
+readFile path = openFile path ReadMode >>= hGetContents
 
 writeFile :: FilePath -> Text -> IO ()
 writeFile path text = do handle <- openFile path WriteMode

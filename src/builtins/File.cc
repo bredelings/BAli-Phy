@@ -57,6 +57,18 @@ struct named_fstream : std::fstream
     throw message;
 }
 
+// Named files own their buffers. The standard handles borrow theirs.
+void close_file(std::iostream& stream)
+{
+    if (auto file = dynamic_cast<std::fstream*>(&stream); file and file->is_open())
+    {
+        // Check close itself: it writes any buffered output, and an earlier read may have set EOF.
+        errno = 0;
+        if (not file->rdbuf()->close())
+            file_error("close", *file, errno);
+    }
+}
+
 // The standard streams wrap one-way buffers, while named files record their Haskell open mode.
 std::ios::openmode open_mode(const std::iostream& stream)
 {
@@ -204,14 +216,7 @@ extern "C" closure builtin_function_stderr(OperationArgs& /*Args*/)
 extern "C" closure builtin_function_hClose(OperationArgs& Args)
 {
     auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
-
-    if (auto file = dynamic_cast<std::fstream*>(handle.get()); file and file->is_open())
-    {
-        // Check close itself: it writes any buffered output, and an earlier read may have set EOF.
-        errno = 0;
-        if (not file->rdbuf()->close())
-            file_error("close", *file, errno);
-    }
+    close_file(*handle);
 
     return closure(R::ConstructorApp("()", 0, {}));
 }
@@ -292,8 +297,22 @@ extern "C" closure builtin_function_hGetLineRaw(OperationArgs& Args)
 extern "C" closure builtin_function_hGetContentsRaw(OperationArgs& Args)
 {
     auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
+    if (not (open_mode(*handle) & fstream::in))
+        file_error("read from", *handle, 0);
 
-    return std::string(std::istreambuf_iterator<char>(*handle), std::istreambuf_iterator<char>());
+    std::string contents;
+    try
+    {
+        contents.assign(std::istreambuf_iterator<char>(*handle), std::istreambuf_iterator<char>());
+    }
+    catch (...)
+    {
+        // Preserve the read error if closing the same file also fails.
+        try { close_file(*handle); } catch (...) {}
+        throw;
+    }
+    close_file(*handle);
+    return contents;
 }
 
 // Handle -> RealWorld -> Integer
