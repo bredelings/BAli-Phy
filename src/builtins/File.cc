@@ -11,6 +11,11 @@
 #include <string>
 #include <utility>
 #include <vector>
+#ifdef _WIN32
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
 #include "util/io.hh"   // for portable_getline( ).
 #include "util/utf8.hh"
 #include "computation/haskell/Integer.hh" // for Integer
@@ -555,15 +560,18 @@ extern "C" closure builtin_function_copyFileRaw(OperationArgs& Args)
     return closure(R::ConstructorApp("()", 0, {}));
 }
 
-// FilePath -> FilePath -> IO ()
+// Remove the directory entry itself. The file unlink operation refuses directories.
 extern "C" closure builtin_function_removeFileRaw(OperationArgs& Args)
 {
     fs::path path = Args.evaluate_slot_to_value(0).as_string();
 
-    if (fs::exists(path) and fs::is_directory(path))
-        throw myexception()<<"removeFile: can't remove "<<path<<" because it is a directory";
-
-    fs::remove(path);
+#ifdef _WIN32
+    int result = _wunlink(path.c_str());
+#else
+    int result = unlink(path.c_str());
+#endif
+    if (result != 0)
+        throw fs::filesystem_error("removeFile", path, std::error_code(errno, std::generic_category()));
 
     return closure(R::ConstructorApp("()", 0, {}));
 }

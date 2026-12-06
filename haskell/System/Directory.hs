@@ -55,9 +55,9 @@ withCurrentDirectory dir action = do
   setCurrentDirectory cwd
   return result
 
-foreign import bpcall "File:" removeFileRaw :: CPPString -> CPPString -> IO ()
-removeFile :: FilePath -> FilePath -> IO ()
-removeFile fromPath toPath = removeFileRaw (list_to_string fromPath) (list_to_string toPath)              
+foreign import bpcall "File:" removeFileRaw :: CPPString -> IO ()
+removeFile :: FilePath -> IO ()
+removeFile path = removeFileRaw (list_to_string path)
 
 foreign import bpcall "File:" renameFileRaw :: CPPString -> CPPString -> IO ()
 renameFile :: FilePath -> FilePath -> IO ()
