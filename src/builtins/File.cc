@@ -1,9 +1,12 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
 #include "computation/machine/args.hh"
 #include <cerrno>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <memory>
+#include <random>
 #include <system_error>
 #include <string>
 #include <utility>
@@ -485,7 +488,69 @@ extern "C" closure builtin_function_copyFileRaw(OperationArgs& Args)
     fs::path from_path = Args.evaluate_slot_to_value(0).as_string();
     fs::path to_path = Args.evaluate_slot_to_value(1).as_string();
 
-    fs::copy(from_path, to_path);
+    auto source = fs::status(from_path);
+    if (not fs::is_regular_file(source))
+        throw myexception()<<"copyFile: expected a regular source file: "<<from_path;
+    std::error_code ec;
+    if (fs::equivalent(from_path, to_path, ec))
+        throw myexception()<<"copyFile: source and destination are the same file: "<<from_path;
+    std::ifstream input(from_path, fstream::binary);
+    if (not input)
+        throw myexception()<<"copyFile: could not open "<<from_path<<" for reading.";
+
+    // Pick a name distinct from the destination, even if the destination does not exist.
+    // Exclusive creation lets concurrent copies safely use the same directory.
+    auto prefix = to_path.filename().native().starts_with('.') ? "bali-copy-" : ".bali-copy-";
+    std::random_device random;
+    fs::path temporary;
+    std::unique_ptr<std::FILE, int (*)(std::FILE*)> output(nullptr, &std::fclose);
+    do
+    {
+        temporary = to_path.parent_path() / (prefix + std::to_string(random()));
+        errno = 0;
+        // The Windows C runtime supports exclusive creation with a wide pathname,
+        // including on MinGW builds where fstream::noreplace fails for that pathname.
+#ifdef _WIN32
+        output.reset(_wfopen(temporary.c_str(), L"wbx"));
+#else
+        output.reset(std::fopen(temporary.c_str(), "wbx"));
+#endif
+        if (not output and errno != EEXIST)
+            throw fs::filesystem_error("copyFile: creating temporary file", temporary,
+                                       std::error_code(errno, std::generic_category()));
+    } while (not output);
+
+    try
+    {
+        // Install the replacement only after every byte, including buffered output, is written.
+        // Applying the permissions to the open file also works when the source is read-only.
+        fs::permissions(temporary, source.permissions(), ec);
+        char buffer[64 * 1024];
+        do
+        {
+            input.read(buffer, sizeof buffer);
+            if (input.bad() or (input.fail() and not input.eof()))
+                throw myexception()<<"copyFile: error reading "<<from_path;
+            auto count = static_cast<std::size_t>(input.gcount());
+            if (std::fwrite(buffer, 1, count, output.get()) != count)
+                throw fs::filesystem_error("copyFile: error writing", to_path,
+                                           std::error_code(errno, std::generic_category()));
+        } while (not input.eof());
+        if (std::fclose(output.release()) != 0)
+            throw fs::filesystem_error("copyFile: error closing", to_path,
+                                       std::error_code(errno, std::generic_category()));
+        fs::rename(temporary, to_path);
+    }
+    catch (...)
+    {
+        output.reset();
+#ifdef _WIN32
+        // Windows will refuse to delete a copy that inherited the read-only attribute.
+        fs::permissions(temporary, fs::perms::owner_write, fs::perm_options::add, ec);
+#endif
+        fs::remove(temporary, ec);
+        throw;
+    }
 
     return closure(R::ConstructorApp("()", 0, {}));
 }
