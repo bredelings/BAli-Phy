@@ -3,6 +3,7 @@
 #include <limits>
 #include "Vector.hh"
 #include "builtins/haskell-list-input.hh"
+#include "builtins/stacked-register-roots.hh"
 #include "computation/operation.hh"
 #include "util/myexception.hh"
 #include "util/utf8.hh"
@@ -13,35 +14,6 @@ using std::vector;
 
 namespace
 {
-    // Keep registers discovered during list traversal rooted until a native
-    // operation has installed them in its returned boxed Vector.
-    class stacked_register_roots
-    {
-        OperationArgs& args_;
-        std::size_t count_ = 0;
-
-    public:
-        explicit stacked_register_roots(OperationArgs& args): args_(args) {}
-
-        // Push one discovered register onto the evaluator's GC-root stack.
-        void add(int reg)
-        {
-            args_.stack_push(reg);
-            count_++;
-        }
-
-        // Remove the temporary roots in stack order on normal and exceptional
-        // exits; all nested evaluator stack entries have already been removed.
-        ~stacked_register_roots()
-        {
-            while(count_ > 0)
-            {
-                args_.stack_pop();
-                count_--;
-            }
-        }
-    };
-
     // Construct a boxed Vector whose elements refer to the supplied machine
     // registers without forcing the values stored in those registers.
     closure make_boxed_vector(closure::Env_t registers)

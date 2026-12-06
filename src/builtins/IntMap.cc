@@ -3,6 +3,7 @@
 #include "computation/operation.hh"
 #include "computation/runtime/ast.hh"
 #include "Vector.hh"
+#include "builtins/stacked-register-roots.hh"
 #include "util/dense-matrix.hh"
 
 #include "computation/machine/gcobject.hh"
@@ -10,10 +11,6 @@
 #include <map>
 #include <limits>
 #include <memory>
-
-#include <ranges>
-
-namespace views = std::views;
 
 using std::vector;
 
@@ -554,12 +551,9 @@ extern "C" closure builtin_function_exportIntMap(OperationArgs& Args)
 
     // The local IntMap object is not a machine GC root, so pin all entry regs
     // while evaluating values discovered through the map.
-    std::vector<int> tmp;
+    stacked_register_roots roots(Args);
     for(auto& [_,reg]: map)
-    {
-        Args.stack_push(reg);
-        tmp.push_back(reg);
-    }
+        roots.add(reg);
 
     // Entry USEs are siblings controlled only by the map representation.
     for(auto& [key,reg]: map)
@@ -567,12 +561,6 @@ extern "C" closure builtin_function_exportIntMap(OperationArgs& Args)
         int value_reg = Args.evaluate_reg_use(reg, map_is_cont);
         auto value = Args.memory().closure_at(value_reg).get_code();
 	m2->insert({key, value});
-    }
-
-    // Unreserve the value regs
-    for(auto& reg: tmp | views::reverse)
-    {
-        Args.stack_pop(reg);
     }
 
     return m2;
@@ -586,24 +574,15 @@ extern "C" closure builtin_function_toVector(OperationArgs& Args)
     object_ptr<R::RVector>  v(new R::RVector);
     // The local IntMap object is not a machine GC root, so pin all entry regs
     // while evaluating values discovered through the map.
-    std::vector<int> tmp;
+    stacked_register_roots roots(Args);
     for(auto& [_,reg]: map)
-    {
-        Args.stack_push(reg);
-        tmp.push_back(reg);
-    }
+        roots.add(reg);
 
     // Entry USEs are siblings controlled only by the map representation.
     for(auto& [key,reg]: map)
     {
         int value_reg = Args.evaluate_reg_use(reg, map_is_cont);
         v->push_back( Args.memory().closure_at(value_reg).get_code() );
-    }
-
-    // Unreserve the value regs
-    for(auto& reg: tmp | views::reverse)
-    {
-        Args.stack_pop(reg);
     }
 
     return v;
