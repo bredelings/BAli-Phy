@@ -7,6 +7,7 @@ import subprocess
 import re
 import shlex
 import pathlib
+import platform
 import sys
 import threading
 import traceback
@@ -196,10 +197,11 @@ class hyphymp(Program):
 
 
 class Tester:
-    def __init__(self, top_test_dir, data_dir, method):
+    def __init__(self, top_test_dir, data_dir, method, test_platform):
         self.top_test_dir = pathlib.Path(top_test_dir)
         self.data_dir = pathlib.Path(data_dir)
         self.method = method
+        self.platform = test_platform
         self.NUM_TESTS = 0
         self.FAILED_TESTS = []
         self.XFAILED_TESTS = []
@@ -212,14 +214,23 @@ class Tester:
     def rundir_for_test(self, test_subdir):
         return self.top_test_dir / test_subdir
 
+    # Most test directories have neither file. Read restrictions only when discovery finds one.
+    def supports_platform(self, test_subdir, files):
+        directory = self.dir_for_test(test_subdir)
+        if 'only-on' in files and self.platform not in (directory / 'only-on').read_text().split():
+            return False
+        if 'skip-on' in files and self.platform in (directory / 'skip-on').read_text().split():
+            return False
+        return True
+
     # Discover all cases before execution and reject layouts that would run descendants twice.
     def get_test_dirs(self):
         test_dirs = []
         for root, dirs, files in os.walk(self.top_test_dir):
             if self.method.control_file() in files:
                 path = os.path.relpath(root, self.top_test_dir)
-                test_dirs.insert(0,path)
-        test_paths = {pathlib.Path(path) for path in test_dirs}
+                test_dirs.append((path, files))
+        test_paths = {pathlib.Path(path) for path, files in test_dirs}
         for path in sorted(test_paths):
             for parent in path.parents:
                 if parent in test_paths:
@@ -227,7 +238,7 @@ class Tester:
                         f"Nested tests are not allowed: '{self.top_test_dir / parent}' "
                         f"contains test '{self.top_test_dir / path}' "
                         f"({self.method.control_file()}).")
-        return test_dirs
+        return [path for path, files in reversed(test_dirs) if self.supports_platform(path, files)]
 
     def run_test_cmd(self,test_subdir):
         rundir = self.rundir_for_test(test_subdir)
@@ -447,9 +458,12 @@ class Tester:
         else:
             return 'PASS'
 
+def uses_wine(cmd):
+    return prog_name(cmd[0]) in ('wine', 'wine64', 'wine32')
+
 def get_test_method(cmd):
     prog = prog_name(cmd[0])
-    if prog in ('wine', 'wine64', 'wine32'):
+    if uses_wine(cmd):
         prog = prog_name(cmd[1])
 
     if prog.startswith('bali-phy'):
@@ -470,21 +484,21 @@ def get_test_method(cmd):
         print("I don't recognize program '{}' - cowardly refusing to run tests for it.".format(prog))
         exit(1)
     
-def coverage_dict(top_test_dir, data_dir, progs):
+def coverage_dict(top_test_dir, data_dir, progs, test_platform):
     coverage = defaultdict(dict)
     for prog in progs:
         method = get_test_method([prog])
-        tester = Tester(top_test_dir, data_dir, method)
+        tester = Tester(top_test_dir, data_dir, method, test_platform)
         supported_tests = tester.get_test_dirs()
         for test in supported_tests:
             coverage[test][prog] = "X"
     return coverage
 
-def results_dict(top_test_dir, data_dir, progs):
+def results_dict(top_test_dir, data_dir, progs, test_platform):
     results = defaultdict(dict)
     for prog in progs:
         method = get_test_method([prog])
-        tester = Tester(top_test_dir, data_dir, method)
+        tester = Tester(top_test_dir, data_dir, method, test_platform)
         supported_tests = tester.get_test_dirs()
         for test in supported_tests:
             results[test][prog] = tester.test_result_string(test)
@@ -548,8 +562,13 @@ def build_argument_parser():
   %(prog)s listdir tests/haskell bali-phy
 
 The run and test commands require the tested program after `--`.
-For each tested program, a test directory must not contain another test directory.""",
+For each tested program, a test directory must not contain another test directory.
+An optional only-on file beside command.txt lists the operating systems that run the test.
+A skip-on file excludes the listed systems. Each file contains whitespace-separated names
+such as linux, freebsd, darwin, or windows.""",
         formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--platform', metavar='OS',
+                        help="operating system of the tested program (default: local OS, or windows under Wine)")
     commands = parser.add_subparsers(dest='command', required=True)
 
     run_parser = commands.add_parser(
@@ -614,14 +633,14 @@ def split_program_arguments(arguments):
 
 
 # Run one aggregate test command and print its existing summary format.
-def run_tests(top_test_dir, data_dir, progs, jobs):
+def run_tests(top_test_dir, data_dir, progs, jobs, test_platform):
     method = get_test_method(progs)
     print("Running tests for '{}':\n".format(method.name), flush=True)
     if os.path.isabs(progs[0]) and not os.path.exists(progs[0]):
         print("Executable '{}' not found!".format(progs[0]))
         return 1
 
-    tester = Tester(top_test_dir, data_dir, method)
+    tester = Tester(top_test_dir, data_dir, method, test_platform)
     try:
         tester.perform_tests(tester.get_test_dirs(), jobs)
     except KeyboardInterrupt:
@@ -643,6 +662,7 @@ def main(arguments=None):
     parser = build_argument_parser()
     runner_arguments, progs = split_program_arguments(arguments)
     options = parser.parse_args(runner_arguments)
+    test_platform = options.platform or ('windows' if progs and uses_wine(progs) else platform.system().lower())
     script_dir = pathlib.Path(__file__).resolve().parent
     data_dir = script_dir / 'data'
 
@@ -650,22 +670,22 @@ def main(arguments=None):
         if not progs:
             parser.error("{} requires `-- PROGRAM [PROGRAM_ARGS...]`".format(options.command))
         top_test_dir = options.root if options.command == 'run' else os.getcwd()
-        return run_tests(top_test_dir, data_dir, progs, options.jobs)
+        return run_tests(top_test_dir, data_dir, progs, options.jobs, test_platform)
 
     if progs:
         parser.error("the `--` program separator is only valid for run and test")
     top_test_dir = options.root if options.command == 'listdir' else os.getcwd()
     if options.command == 'coverage':
         print_test_matrix(test_matrix_from_dict(
-            coverage_dict(top_test_dir, data_dir, options.programs),
+            coverage_dict(top_test_dir, data_dir, options.programs, test_platform),
             options.programs))
     elif options.command in ('list', 'listdir'):
         print_existing_tests(test_matrix_from_dict(
-            coverage_dict(top_test_dir, data_dir, options.programs),
+            coverage_dict(top_test_dir, data_dir, options.programs, test_platform),
             options.programs))
     else:
         print_test_matrix(test_matrix_from_dict(
-            results_dict(top_test_dir, data_dir, options.programs),
+            results_dict(top_test_dir, data_dir, options.programs, test_platform),
             options.programs))
     return 0
 

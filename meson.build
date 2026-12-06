@@ -223,6 +223,7 @@ subdir('doc')
 
 # Run internal tests
 run_tests = meson.project_source_root()/'tests/run-tests.py'
+test_platform = '--platform=' + host_machine.system()
 test_dir = meson.project_source_root()/'tests'
 
 # Check runtime results and rejected programs that successful analysis runs do not verify.
@@ -242,7 +243,8 @@ minimal_internal_tests = [
   'parse/error/1',
 ]
 
-test_list = run_command(python, run_tests, 'listdir', test_dir, baliphy.full_path(), check: true).stdout().split()
+test_list = run_command(python, run_tests, test_platform, 'listdir', test_dir, baliphy.full_path(),
+                        check: true).stdout().split()
 foreach test: test_list
   # Keep the small probabilistic-program selection available on slow and instrumented builds.
   minimal = test.startswith('prob_prog/demos/') or test == 'prob_prog/coal_mining' or test.startswith('prob_prog/cluster/')
@@ -252,7 +254,8 @@ foreach test: test_list
        suite: minimal ? ['minimal'] : [],
        timeout: 300,
        workdir: test_dir,
-       args:[run_tests, 'run', test, '--', windows_test_wrapper, baliphy.full_path(), packagepath, '--seed', randomseed])
+       args:[run_tests, test_platform, 'run', test, '--',
+             windows_test_wrapper, baliphy.full_path(), packagepath, '--seed', randomseed])
 endforeach
 
 # Install non-executable files
