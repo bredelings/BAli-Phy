@@ -45,15 +45,12 @@ doesDirectoryExist path = doesDirectoryExistRaw (list_to_string path)
 foreign import bpcall "File:" getCurrentDirectoryRaw :: IO CPPString
 getCurrentDirectory = unpack_cpp_string <$> getCurrentDirectoryRaw
 
-foreign import bpcall "File:" setCurrentDirectory :: FilePath -> IO ()
+foreign import bpcall "File:" withCurrentDirectoryRaw :: CPPString -> (RealWorld, a) -> (RealWorld, a)
 
+-- Sequence the IO inside the directory change while leaving the action's result lazy.
 withCurrentDirectory :: FilePath -> IO a -> IO a
-withCurrentDirectory dir action = do
-  cwd <- getCurrentDirectory
-  setCurrentDirectory dir
-  result <- action
-  setCurrentDirectory cwd
-  return result
+withCurrentDirectory dir action = IO (\s -> s `seq` withCurrentDirectoryRaw (list_to_string dir)
+    (case runIO action s of (s', x) -> s' `seq` (s', x)))
 
 foreign import bpcall "File:" removeFileRaw :: CPPString -> IO ()
 removeFile :: FilePath -> IO ()
