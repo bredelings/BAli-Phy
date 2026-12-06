@@ -918,7 +918,7 @@ std::string generate_atmodel_program(const InferOptions& options,
 {
     auto fixed = get_fixed(options);
 
-    int training_iterations = get_setting_or("training-iterations", 0);
+    int training_iterations = get_setting_or("training-iterations", 10);
     if (training_iterations < 0)
         throw myexception()<<"training-iterations must be nonnegative";
 

@@ -22,8 +22,10 @@ Pass a key-value pair into BAli-Phy.  The <value> is a json value.
    # (category,state) pair for each leaf character. Format is JSON. (default: true)
    bali-phy --set write-properties=true dna.fasta
 
-   # Stop enforcing low gap probabilities after 10 iterations (default: 10)
-   bali-phy --set alignment-burnin=10 dna.fasta
+   # By default, training caps gap-opening and gap-continuation probabilities during
+   # the first 10 MCMC iterations. Set the count to 0 to disable training.
+   # --test always evaluates the ordinary model.
+   bali-phy --set training-iterations=0 dna.fasta
 
    # Disallow site-compression (default: true)
    bali-phy --set site-compression=false dna.fasta -I none
