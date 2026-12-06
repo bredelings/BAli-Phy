@@ -1,5 +1,6 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
 #include "computation/machine/args.hh"
+#include <cerrno>
 #include <filesystem>
 #include <fstream>
 #include <system_error>
@@ -16,7 +17,45 @@ using std::fstream;
 
 typedef Box<std::shared_ptr<std::iostream>> Handle;
 
-typedef Box<std::shared_ptr<std::fstream>> FHandle;
+namespace {
+
+// Keep the original name so a logger can identify its file even when a buffered write fails later.
+struct named_fstream : std::fstream
+{
+    fs::path filename;
+    explicit named_fstream(fs::path filename) : filename(std::move(filename)) {}
+};
+
+// The stream state signals failure. Some stream buffers also supply an operating-system error.
+[[noreturn]] void file_error(const char* operation, const std::iostream& stream, int error)
+{
+    myexception message;
+    message << "Could not " << operation << " ";
+    if (auto file = dynamic_cast<const named_fstream*>(&stream))
+        message << "'" << file->filename.string() << "'";
+    else if (stream.rdbuf() == std::cout.rdbuf())
+        message << "stdout";
+    else if (stream.rdbuf() == std::cerr.rdbuf())
+        message << "stderr";
+    else if (stream.rdbuf() == std::cin.rdbuf())
+        message << "stdin";
+    else
+        message << "stream";
+
+    if (error)
+        message << ": " << std::error_code(error, std::generic_category()).message();
+    throw message;
+}
+
+// Both character and string output pass their UTF-8 bytes through this check.
+void write_bytes(std::iostream& stream, const std::string& bytes)
+{
+    errno = 0;
+    if (not stream.write(bytes.data(), bytes.size()).good())
+        file_error("write", stream, errno);
+}
+
+}
 
 struct utf8_read_result
 {
@@ -61,8 +100,8 @@ static utf8_read_result read_utf8_char(std::iostream& handle)
     return {decoded->code_point, bytes};
 }
 
-// FilePath -> Int -> RealWorld -> Handle
-extern "C" closure builtin_function_openFileRaw(OperationArgs& Args)
+// Open a named stream in the requested Haskell mode, optionally adding binary mode.
+static Handle open_file(OperationArgs& Args, std::ios_base::openmode extra_mode)
 {
     fs::path filename = Args.evaluate_slot_to_value(0).as_string();
     int io_mode = Args.evaluate_slot_to_value(1).as_cpp_int();
@@ -78,39 +117,24 @@ extern "C" closure builtin_function_openFileRaw(OperationArgs& Args)
         mode = fstream::in | fstream::out;
     else
         std::abort();
-    
-    Handle handle = std::make_shared<std::fstream>(filename, mode);
+    auto file = std::make_shared<named_fstream>(std::move(filename));
+    errno = 0;
+    file->open(file->filename, mode | extra_mode);
+    if (not file->is_open())
+        file_error("open", *file, errno);
+    return Handle(file);
+}
 
-    if (not *handle)
-        throw myexception()<<"readFile: can't open file "<<filename;
-
-    return handle;
+// FilePath -> Int -> RealWorld -> Handle
+extern "C" closure builtin_function_openFileRaw(OperationArgs& Args)
+{
+    return open_file(Args, {});
 }
 
 // FilePath -> Int -> RealWorld -> Handle
 extern "C" closure builtin_function_openBinaryFileRaw(OperationArgs& Args)
 {
-    fs::path filename = Args.evaluate_slot_to_value(0).as_string();
-    int io_mode = Args.evaluate_slot_to_value(1).as_cpp_int();
-
-    std::ios_base::openmode mode;
-    if (io_mode == 0)
-        mode = fstream::in;
-    else if (io_mode == 1)
-        mode = fstream::out;
-    else if (io_mode == 2)
-        mode = fstream::out | fstream::app;
-    else if (io_mode == 3)
-        mode = fstream::in | fstream::out;
-    else
-        std::abort();
-
-    Handle handle = std::make_shared<std::fstream>(filename, mode | fstream::binary);
-
-    if (not *handle)
-        throw myexception()<<"readFile: can't open file "<<filename;
-
-    return handle;
+    return open_file(Args, fstream::binary);
 }
 
 extern "C" closure builtin_function_stdin(OperationArgs& /*Args*/)
@@ -137,13 +161,18 @@ extern "C" closure builtin_function_stderr(OperationArgs& /*Args*/)
 }
 
 
-// FilePath -> IOMode -> IO Handle
+// Handle -> IO ()
 extern "C" closure builtin_function_hClose(OperationArgs& Args)
 {
     auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
 
-    if (auto fhandle = std::dynamic_pointer_cast<std::fstream>(handle))
-        fhandle->close();
+    if (auto file = dynamic_cast<std::fstream*>(handle.get()); file and file->is_open())
+    {
+        // Check close itself: it writes any buffered output, and an earlier read may have set EOF.
+        errno = 0;
+        if (not file->rdbuf()->close())
+            file_error("close", *file, errno);
+    }
 
     return closure(R::ConstructorApp("()", 0, {}));
 }
@@ -172,20 +201,19 @@ extern "C" closure builtin_function_hPutChar(OperationArgs& Args)
 
     auto c = Args.evaluate_slot_to_value(1).as_char();
 
-    auto bytes = utf8::encode(c);
-    handle->write(bytes.data(), bytes.size());
+    write_bytes(*handle, utf8::encode(c));
 
     return closure(R::ConstructorApp("()", 0, {}));
 }
 
-// Handle -> Char -> RealWorld -> ()
+// Handle -> CPPString -> RealWorld -> ()
 extern "C" closure builtin_function_hPutStrRaw(OperationArgs& Args)
 {
     auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
 
     auto data = Args.evaluate_slot_to_value(1).as_string();
 
-    handle->write(data.c_str(), data.size());
+    write_bytes(*handle, data);
 
     return closure(R::ConstructorApp("()", 0, {}));
 }
@@ -231,12 +259,14 @@ extern "C" closure builtin_function_hFileSize(OperationArgs& Args)
     return integer(length);
 }
 
-// Handle -> RealWorld -> Integer
+// Handle -> RealWorld -> ()
 extern "C" closure builtin_function_hFlush(OperationArgs& Args)
 {
     auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
 
-    handle->flush();
+    errno = 0;
+    if (not handle->flush().good())
+        file_error("flush", *handle, errno);
 
     return closure(R::ConstructorApp("()", 0, {}));
 }

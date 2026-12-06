@@ -7,7 +7,7 @@ import Control.Monad (return)
 import qualified Data.Text as T
 import qualified Data.Text.IO as TIO
 import System.IO
-  ( IO, IOMode(ReadMode), appendFile, hClose, hGetContents', openFile, putStrLn,
+  ( IO, IOMode(ReadMode), appendFile, hClose, hGetLine, openFile, putStrLn,
     writeFile )
 
 -- Check that the String and Text convenience functions write to their named files rather than stdout.
@@ -17,7 +17,8 @@ main = do
   writeFile "obtained-string.txt" "one"
   appendFile "obtained-string.txt" " two"
   stringHandle <- openFile "obtained-string.txt" ReadMode
-  stringContents <- hGetContents' stringHandle
+  -- Reading the last line without a newline reaches EOF. Closing it should still succeed.
+  stringContents <- hGetLine stringHandle
   hClose stringHandle
   putStrLn stringContents
 
