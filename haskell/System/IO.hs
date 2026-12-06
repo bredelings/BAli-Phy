@@ -115,12 +115,7 @@ foreign import bpcall "File:" hSeekRaw :: Handle -> Int -> Integer -> IO ()
 hSeek :: Handle -> SeekMode -> Integer -> IO ()
 hSeek h mode pos = hSeekRaw h (intFromSeekMode mode) pos
 
-{-
-C++ streams can have different read and write positions: tellg() vs tellp()
-Not sure what to do here.
-
-hTell :: Handle -> IO Integer
--}
+foreign import bpcall "File:hTellRaw" hTell :: Handle -> IO Integer
 
 foreign import bpcall "File:" hIsOpen :: Handle -> IO Bool
 

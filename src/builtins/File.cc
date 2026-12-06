@@ -3,6 +3,7 @@
 #include <cerrno>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <system_error>
 #include <string>
 #include <utility>
@@ -23,7 +24,8 @@ namespace {
 struct named_fstream : std::fstream
 {
     fs::path filename;
-    explicit named_fstream(fs::path filename) : filename(std::move(filename)) {}
+    std::ios::openmode mode;
+    named_fstream(fs::path filename, std::ios::openmode mode) : filename(std::move(filename)), mode(mode) {}
 };
 
 // The stream state signals failure. Some stream buffers also supply an operating-system error.
@@ -45,6 +47,35 @@ struct named_fstream : std::fstream
     if (error)
         message << ": " << std::error_code(error, std::generic_category()).message();
     throw message;
+}
+
+// The standard streams wrap one-way buffers, while named files record their Haskell open mode.
+std::ios::openmode open_mode(const std::iostream& stream)
+{
+    if (auto file = dynamic_cast<const named_fstream*>(&stream))
+        return file->is_open() ? file->mode : std::ios::openmode{};
+    return stream.rdbuf() == std::cin.rdbuf() ? fstream::in : fstream::out;
+}
+
+// Files have one position shared by both directions. Append handles still permit size queries.
+std::ios::openmode positioning_mode(std::iostream& stream, bool allow_append = false)
+{
+    auto mode = open_mode(stream);
+    if (not mode or stream.bad() or (stream.fail() and not stream.eof()))
+        file_error("position", stream, 0);
+    if (not allow_append and (mode & fstream::app))
+        file_error("seek or tell on append handle", stream, 0);
+    return mode & (fstream::in | fstream::out);
+}
+
+// Check for failure before interpreting a stream position as a Haskell Integer.
+std::streampos seek_file(std::iostream& stream, std::streamoff offset, std::ios::seekdir dir, std::ios::openmode mode)
+{
+    errno = 0;
+    auto position = stream.rdbuf()->pubseekoff(offset, dir, mode);
+    if (position == std::streampos(-1))
+        file_error("seek", stream, errno);
+    return position;
 }
 
 // Both character and string output pass their UTF-8 bytes through this check.
@@ -117,7 +148,7 @@ static Handle open_file(OperationArgs& Args, std::ios_base::openmode extra_mode)
         mode = fstream::in | fstream::out;
     else
         std::abort();
-    auto file = std::make_shared<named_fstream>(std::move(filename));
+    auto file = std::make_shared<named_fstream>(std::move(filename), mode);
     errno = 0;
     file->open(file->filename, mode | extra_mode);
     if (not file->is_open())
@@ -231,6 +262,9 @@ extern "C" closure builtin_function_hGetLineRaw(OperationArgs& Args)
 {
     auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
 
+    if (not (open_mode(*handle) & fstream::in))
+        file_error("read a line from", *handle, 0);
+
     std::string result;
 
     errno = 0;
@@ -259,12 +293,13 @@ extern "C" closure builtin_function_hFileSize(OperationArgs& Args)
 {
     auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
 
-    auto old_pos = handle->tellg();
-    handle->seekg(0, std::ios::end);
-    unsigned long length = handle->tellg();
-    handle->seekg(old_pos, std::ios::beg);
-
-    return integer(length);
+    auto mode = positioning_mode(*handle, true);
+    auto old_pos = seek_file(*handle, 0, fstream::cur, mode);
+    auto end = seek_file(*handle, 0, fstream::end, mode);
+    errno = 0;
+    if (handle->rdbuf()->pubseekpos(old_pos, mode) == std::streampos(-1))
+        file_error("restore position on", *handle, errno);
+    return integer(std::streamoff(end));
 }
 
 // Handle -> RealWorld -> ()
@@ -284,23 +319,17 @@ extern "C" closure builtin_function_hSeekRaw(OperationArgs& Args)
 {
     auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
     int seekmode = Args.evaluate_slot_to_value(1).as_cpp_int();
-    long int pos = (long int)Args.evaluate_slot_to_value(2).as_integer();
+    auto pos = Args.evaluate_slot_to_value(2).as_integer();
+    using limits = std::numeric_limits<std::streamoff>;
+    if (pos < limits::min() or pos > limits::max())
+        throw myexception()<<"hSeek: offset is outside the supported range.";
 
-    if (seekmode == 0)
-    {
-        handle->seekg(pos, std::ios::beg);
-        handle->seekp(pos, std::ios::beg);
-    }
-    else if (seekmode == 1)
-    {
-        handle->seekg(pos, std::ios::cur);
-        handle->seekp(pos, std::ios::cur);
-    }
-    else if (seekmode == 2)
-    {
-        handle->seekg(pos, std::ios::end);
-        handle->seekp(pos, std::ios::end);
-    }
+    static constexpr std::ios::seekdir directions[] = {fstream::beg, fstream::cur, fstream::end};
+    if (seekmode < 0 or seekmode > 2)
+        throw myexception()<<"hSeek: unknown seek mode.";
+    seek_file(*handle, pos.convert_to<std::streamoff>(), directions[seekmode], positioning_mode(*handle));
+    // A successful seek makes the stream readable again after reaching EOF.
+    handle->clear();
 
     return closure(R::ConstructorApp("()", 0, {}));
 }
@@ -310,10 +339,8 @@ extern "C" closure builtin_function_hTellRaw(OperationArgs& Args)
 {
     auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
 
-    unsigned long pos_read = handle->tellg();
-    unsigned long pos_write = handle->tellp();
-
-    return integer( std::max(pos_read, pos_write) );
+    auto pos = seek_file(*handle, 0, fstream::cur, positioning_mode(*handle));
+    return integer(std::streamoff(pos));
 }
 
 // Handle -> RealWorld -> Bool
