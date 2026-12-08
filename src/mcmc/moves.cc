@@ -574,7 +574,38 @@ void walk_tree_sample_NNI_and_A(owned_ptr<context>& P, MoveStats& Stats)
 }
 
 
-void walk_tree_sample_alignments(owned_ptr<context>& P, MoveStats& Stats) 
+// Redraw the two internal rows conditional on the ordered alignment of the outer rows.
+// Degrees and the presence of observations are unchanged by this draw in either direction.
+static void sample_two_internal_nodes(Parameters& P, int b)
+{
+    if (not P.variable_alignment()) return;
+
+    auto t = P.t();
+    int u = t.source(b), v = t.target(b);
+    int du = t.degree(u), dv = t.degree(v);
+    if (du == 3 and dv == 2)
+    {
+        b = t.reverse(b);
+        std::swap(du, dv);
+    }
+    if (dv != 3 or (du != 2 and du != 3)) return;
+
+    // A4 and A5 integrate over both internal rows, which must be unobserved.
+    for (int j = 0; j < P.n_data_partitions(); ++j)
+    {
+        auto part = P[j];
+        if (part.variable_alignment() and (part.get_node_CLV(u) or part.get_node_CLV(v))) return;
+    }
+
+    P.select_root(b);
+    P.cache_likelihood_branches();
+    if (du == 2)
+        sample_A4(P, b);
+    else
+        sample_A5(P, b);
+}
+
+void walk_tree_sample_alignments(owned_ptr<context>& P, MoveStats& Stats)
 {
     auto t = P.as<Parameters>()->t();
     double cube_fraction = get_setting_or("cube_fraction",0.00);
@@ -587,6 +618,8 @@ void walk_tree_sample_alignments(owned_ptr<context>& P, MoveStats& Stats)
 
         if (not (uniform() < 0.15 and sample_star_one(P, b, cube_fraction)))
             sample_alignments_one(P,Stats,b);
+
+        sample_two_internal_nodes(*P.as<Parameters>(), b);
 
         if (log_verbose >= 3)
             std::cerr<<" <walk_tree_sample_alignments: branch "<<b<<"> end: Pr = "<<P->probability()<<"\n";
