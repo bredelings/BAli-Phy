@@ -577,8 +577,10 @@ void DPcubeSimple::forward_cell(int i2,int j2,int k2)
 	temp *= sub;
 
 	// rescale result to scale of this cell
-	if (scale(i1,j1,k1) != scale(i2,j2,k2))
-	    temp *= pow2(scale(i1,j1,k2)-scale(i2,j2,k2));
+	if (temp != 0) {
+	    int scale_delta = scale(i1,j1,k1) - scale(i2,j2,k2);
+	    if (scale_delta != 0) temp *= pow2(scale_delta);
+	}
 
 	// record maximum
 	if (temp > maximum) maximum = temp;
