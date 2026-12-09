@@ -28,35 +28,35 @@ along with BAli-Phy; see the file COPYING.  If not see
 
 #include "hmm.hh"
 
-/// This is an HMM with a "generalized" transition matrix without silent cycles for using in dynamic programming.
+/// An HMM for dynamic programming that represents each internal silent run by its first state.
 class dp_HMM: public HMM
 {
-  /// Index of each internal silent state in the first-exit calculation, or -1.
-  std::vector<int> silent_network_;
+  /// Maps a state ID to its index in internal_silent_states, or -1 for any other state.
+  std::vector<int> internal_silent_index;
 
-  /// Ordered list of states that are part of silent networks
-  std::vector<int> silent_network_states;
+  /// Maps each elimination index to the corresponding internal silent state ID.
+  std::vector<int> internal_silent_states;
 
-  /// Ordered list of states that are not part of silent networks
-  std::vector<int> non_silent_network;
+  /// Destination columns for first exits: emitting states and the path endpoints (START, END).
+  std::vector<int> emitting_or_endpoint_states;
 
   /// An ordered list of states, for DP
   std::vector<int> dp_order_;
 
   log_double_t generalize_P_one(std::vector<int>::const_iterator,int) const;
 
-  void find_and_index_silent_network_states();
+  void index_internal_silent_states();
 public:
   
-  /// The 'generalized' transition matrix - silent loops removed
+  /// Transitions from an internal silent state give the total weight of each first exit.
   Matrix GQ;
 
   void update_GQ();
 
   bool connected(int S1,int S2) const {return GQ(S1,S2) != 0.0;}
 
-  /// Does the first-exit calculation include state S?
-  bool silent_network(int S) const;
+  /// Does S emit on no visible row and differ from both path endpoints?
+  bool is_internal_silent(int S) const;
 
   int n_dp_states() const {return dp_order_.size();}
 

@@ -30,31 +30,25 @@ along with BAli-Phy; see the file COPYING.  If not see
 using std::vector;
 
 // Is this an internal silent state included in the first-exit calculation?
-bool dp_HMM::silent_network(int S) const {
+bool dp_HMM::is_internal_silent(int S) const {
   assert(S <= n_states());
-  return (silent_network_[S] != -1);
+  return (internal_silent_index[S] != -1);
 }
 
-/// Replace a sequence of silent_network states with just
-/// the first state in the sequence, producing a path that
-/// would be emitted from the generalized HMM.
+/// Keep the first state of each maximal run of internal silent states.
 vector<int> dp_HMM::generalize(const vector<int>& path) const {
   vector<int> g_path = path;
   for(int i=g_path.size()-1;i>0;i--) {
     int S1 = g_path[i-1];
     int S2 = g_path[i];
-    if (silent_network(S1) and silent_network(S2))
+    if (is_internal_silent(S1) and is_internal_silent(S2))
       g_path.erase(g_path.begin()+i);
   }
   return g_path;
 }
 
-/// Expand generalized states (i.e. silent network states in the
-/// generalized HMM) into a sequence of silent network states, as
-/// we might observe in the normal HMM.  This is a random process,
-/// and the distribution is chosen so that sampling from the generalized
-/// HMM and then ungeneralizing is like sampling from the ungeneralized
-/// HMM. (But we can't sample from the ungeneralized HMM using DP)
+/// Sample the remaining visits in each internal silent run conditional on its first state
+/// and the exit recorded in the generalized path.
 vector<int> dp_HMM::ungeneralize(const vector<int>& g_path) const {
   vector<int> path = g_path;
 
@@ -62,29 +56,29 @@ vector<int> dp_HMM::ungeneralize(const vector<int>& g_path) const {
   for(int i=path.size()-1;i>=0;i--) {
     int S1 = path[i];
 
-    if (silent_network(S1)) {
+    if (is_internal_silent(S1)) {
       int S_end = path[i+1];
       vector<int> extra_states;
 
       // Choose the extra states... S1->S2->.....>S_end
       do {
-	vector<double> P(silent_network_states.size()+1);
-	for(int s2=0;s2<silent_network_states.size();s2++) {
-	  int S2 = silent_network_states[s2];
+	vector<double> P(internal_silent_states.size()+1);
+	for(int s2=0;s2<internal_silent_states.size();s2++) {
+	  int S2 = internal_silent_states[s2];
 	  P[s2] = Q(S1,S2) * GQ(S2,S_end);
 	}
-	P[silent_network_states.size()] = Q(S1,S_end);
+	P[internal_silent_states.size()] = Q(S1,S_end);
 
 	int next = choose(P);
 
-	if (next == silent_network_states.size()) {
+	if (next == internal_silent_states.size()) {
 	  //	  std::cerr<<S1<<"  -> "<<S_end<<"(last)"<<endl<<endl;
 	  break;
 	}
 	else {
-	  assert(connected_Q(S1,silent_network_states[next]));
-	  extra_states.push_back(silent_network_states[next]);
-	  //	  std::cerr<<S1<<"  -> "<<silent_network_states[next]<<endl;
+	  assert(connected_Q(S1,internal_silent_states[next]));
+	  extra_states.push_back(internal_silent_states[next]);
+	  //	  std::cerr<<S1<<"  -> "<<internal_silent_states[next]<<endl;
 	}
 	S1 = extra_states.back();
       } while (1);
@@ -102,20 +96,20 @@ log_double_t dp_HMM::generalize_P_one(vector<int>::const_iterator s1,int n) cons
   log_double_t Pr = 1;
 
   int S_end = *(s1 + n);
-  assert(not silent_network(S_end));
+  assert(not is_internal_silent(S_end));
 
   for(int i=0;i<n;i++) {
     int S1 = *(s1 + i);
 
-    vector<double> P(silent_network_states.size()+1);
-    for(int s2=0;s2<silent_network_states.size();s2++) {
-      int S2 = silent_network_states[s2];
+    vector<double> P(internal_silent_states.size()+1);
+    for(int s2=0;s2<internal_silent_states.size();s2++) {
+      int S2 = internal_silent_states[s2];
       P[s2] = Q(S1,S2) * GQ(S2,S_end);
     }
-    P[silent_network_states.size()] = Q(S1,S_end);
-    int choice = silent_network_states.size();
+    P[internal_silent_states.size()] = Q(S1,S_end);
+    int choice = internal_silent_states.size();
     if (i+1 != n)
-      choice = silent_network_[ *(s1+i+1) ];
+      choice = internal_silent_index[ *(s1+i+1) ];
     Pr *= choose_P(choice,P);
    }
   assert(Pr > 0.0);
@@ -128,10 +122,10 @@ log_double_t dp_HMM::generalize_P_one(vector<int>::const_iterator s1,int n) cons
 log_double_t dp_HMM::generalize_P(const vector<int>& path) const {
   log_double_t Pr = 1;
   for(int i=0; i<path.size()-1; i++) {
-    if (silent_network(path[i])) {
+    if (is_internal_silent(path[i])) {
       int start = i;
-      // look along until we find a state not in the silent network (terminates at E)
-      while(silent_network(path[i]))
+      // Find the emitting state or END that follows this internal silent run.
+      while(is_internal_silent(path[i]))
 	i++;
       Pr *= generalize_P_one(path.begin()+start,i-start);
     }
@@ -154,27 +148,30 @@ log_double_t dp_HMM::path_GQ_path(const vector<int>& g_path) const {
 }
 
 
-// Sum paths through every internal silent state, including acyclic runs when a branch
-// forbids some transitions. Start and end are boundary markers, never steps in such a run.
-void dp_HMM::find_and_index_silent_network_states()
+// Index the silent states that can occur inside a run. START and END delimit the path
+// and must remain explicit even though they emit nothing.
+void dp_HMM::index_internal_silent_states()
 {
   for (int state = 0; state < n_states(); ++state) {
-    silent_network_[state] = -1;
+    internal_silent_index[state] = -1;
     if (state == startstate() or state == endstate() or not silent(state)) continue;
-    silent_network_[state] = silent_network_states.size();
-    silent_network_states.push_back(state);
+    internal_silent_index[state] = internal_silent_states.size();
+    internal_silent_states.push_back(state);
   }
 }
 
-// IF (and only if) T > 1, then GQ(i,j) can be > 0....
-void GQ_exit(Matrix& G,const vector<int>& silent,const vector<int>& non_silent) 
+// A generalized path records the first silent state of a run. From that state, sum the
+// weights of all continuations up to each first exit. Eliminate silent states in order,
+// summing repeated visits with 1/(1-G(a,a)); the same sum covers acyclic runs.
+void GQ_exit(Matrix& G,const vector<int>& internal_silent_states,
+             const vector<int>& emitting_or_endpoint_states)
 {
-  vector<int> all = silent;
-  all.insert(all.end(), non_silent.begin(), non_silent.end());
+  vector<int> all = internal_silent_states;
+  all.insert(all.end(), emitting_or_endpoint_states.begin(), emitting_or_endpoint_states.end());
 
   //------------ Compute first hitting probabilities -------------//
-  for(int i=0; i < silent.size(); i++) {
-    int a = silent[i];
+  for(int i=0; i < internal_silent_states.size(); i++) {
+    int a = internal_silent_states[i];
 
     double factor = 1.0/(1.0-G(a,a));
 
@@ -186,17 +183,17 @@ void GQ_exit(Matrix& G,const vector<int>& silent,const vector<int>& non_silent)
       G(a,x) *= factor;   // calculate G_(k+1)[z,j]
 
       // eliminate b->a->x
-      for(int k=0; k < silent.size(); k++) {
-	int b = silent[k];
+      for(int k=0; k < internal_silent_states.size(); k++) {
+	int b = internal_silent_states[k];
 	if (b != a)
 	  G(b,x) += G(b,a) * G(a,x); // calculate G_(k+1)[i,j]
       }
     }
   }
 
-  for(int i=0;i<silent.size();i++)
-    for(int j=0;j<silent.size();j++)
-      G(silent[i],silent[j]) = 0;
+  for(int i=0;i<internal_silent_states.size();i++)
+    for(int j=0;j<internal_silent_states.size();j++)
+      G(internal_silent_states[i],internal_silent_states[j]) = 0;
 }
 
 
@@ -204,20 +201,19 @@ void dp_HMM::update_GQ()
 {
   GQ = Q;
 
-  if (not silent_network_states.size()) return;
+  if (not internal_silent_states.size()) return;
 
-  GQ_exit(GQ, silent_network_states, non_silent_network);
+  GQ_exit(GQ, internal_silent_states, emitting_or_endpoint_states);
 }
 
 
 // Don't scale Q and GQ until the end???
 dp_HMM::dp_HMM(const HMM& H)
   :HMM(H),
-   silent_network_(n_states()),
+   internal_silent_index(n_states()),
    GQ(n_states(),n_states())
 {
-  //--------------- Find and index nodes in silent networks ---------------//
-  find_and_index_silent_network_states();
+  index_internal_silent_states();
 
   //----------------------  Compute the state order for DP-----------------------//
   // FIXME - I think that perhaps the endstate must be last?  If so, why?
@@ -237,28 +233,25 @@ dp_HMM::dp_HMM(const HMM& H)
   }
   dp_order_.insert(dp_order_.end(),temp.begin(),temp.end());
 
-  //------------ Compute the Generalized Transition Matrix, if we've got silent_network states
-
-  //index the non silent network states
-  non_silent_network.reserve(n_states());
+  // Collect the destination columns for the first-exit calculation.
+  emitting_or_endpoint_states.reserve(n_states());
   for(int S=0;S<n_states();S++)
-    if (not silent_network(S))
-      non_silent_network.push_back(S);
+    if (not is_internal_silent(S))
+      emitting_or_endpoint_states.push_back(S);
 
-  //---------------- compute the probability of -------------------//
   update_GQ();
 
 #ifndef NDEBUG
   //---------------------------- Check GQ --------------------------//
-  for(int i=0;i<silent_network_states.size();i++) {
-    int S1 = silent_network_states[i];
-    for(int ns=0;ns<non_silent_network.size();ns++) {
-      int NS = non_silent_network[ns];
+  for(int i=0;i<internal_silent_states.size();i++) {
+    int S1 = internal_silent_states[i];
+    for(int ns=0;ns<emitting_or_endpoint_states.size();ns++) {
+      int NS = emitting_or_endpoint_states[ns];
 
       assert(GQ(S1,NS) >= Q(S1,NS));
 
-      for(int s2 =0;s2<silent_network_states.size();s2++) {
-	int S2 = silent_network_states[s2];
+      for(int s2 =0;s2<internal_silent_states.size();s2++) {
+	int S2 = internal_silent_states[s2];
 	assert(GQ(S1,NS) +1.0e-10 >= Q(S1,NS) + Q(S1,S2)*GQ(S2,NS));
       }
     }

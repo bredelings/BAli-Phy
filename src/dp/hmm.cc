@@ -31,11 +31,6 @@
 using std::vector;
 using std::pair;
 
-//      if (silent_network(S2))
-//	Pr += Q(S1,S2);
-//      else
-//	Pr += log(1.0-exp(Q(S1,S1)));
-
 log_double_t HMM::path_Q_path(const vector<int>& path) const 
 {
     log_double_t Pr = 0.0;
