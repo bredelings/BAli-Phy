@@ -574,9 +574,9 @@ void walk_tree_sample_NNI_and_A(owned_ptr<context>& P, MoveStats& Stats)
 }
 
 
-// Redraw the two internal rows conditional on the ordered alignment of the outer rows.
-// Degrees and the presence of observations are unchanged by this draw in either direction.
-static void sample_two_internal_nodes(Parameters& P, int b)
+// Redraw the two internal rows conditional on the ordered outer alignment. At a binary
+// quartet, the optional A5-pair-and-merge update can then propose a new outer alignment as well.
+static void sample_two_internal_nodes(Parameters& P, int b, double A5_pair_and_merge_fraction, MoveStats& stats)
 {
     if (not P.variable_alignment()) return;
 
@@ -602,13 +602,20 @@ static void sample_two_internal_nodes(Parameters& P, int b)
     if (du == 2)
         sample_A4(P, b);
     else
+    {
         sample_A5(P, b);
+        if (A5_pair_and_merge_fraction > 0 and uniform() < A5_pair_and_merge_fraction)
+            stats.inc("A5_pair_and_merge", MCMC::Result(sample_A5_pair_and_merge(P, b)));
+    }
 }
 
 void walk_tree_sample_alignments(owned_ptr<context>& P, MoveStats& Stats)
 {
     auto t = P.as<Parameters>()->t();
     double cube_fraction = get_setting_or("cube_fraction",0.00);
+    double A5_pair_and_merge_fraction = get_setting_or("A5_pair_and_merge_fraction",0.0);
+    if (not (0 <= A5_pair_and_merge_fraction and A5_pair_and_merge_fraction <= 1))
+        throw myexception() << "A5_pair_and_merge_fraction must be between 0 and 1";
 
     walk_tree_edges(t, {}, [&](int edge, optional<int>)
     {
@@ -619,7 +626,7 @@ void walk_tree_sample_alignments(owned_ptr<context>& P, MoveStats& Stats)
         if (not (uniform() < 0.15 and sample_star_one(P, b, cube_fraction)))
             sample_alignments_one(P,Stats,b);
 
-        sample_two_internal_nodes(*P.as<Parameters>(), b);
+        sample_two_internal_nodes(*P.as<Parameters>(), b, A5_pair_and_merge_fraction, Stats);
 
         if (log_verbose >= 3)
             std::cerr<<" <walk_tree_sample_alignments: branch "<<b<<"> end: Pr = "<<P->probability()<<"\n";

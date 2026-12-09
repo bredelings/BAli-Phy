@@ -76,6 +76,9 @@ void sample_A4(Parameters& P,int b);
 /// Resample gap/non-gap for 2 adjacent internal nodes, where not already determined
 void sample_A5(Parameters& P,int b);
 
+// Propose both ordered boundary pairs and their five-branch alignment on a binary quartet.
+bool sample_A5_pair_and_merge(Parameters&, int b);
+
 /// Resample between 3 NNI topologies around branch b
 bool three_way_topology_sample(Parameters& P1,const Parameters& P2,const Parameters& P3,int b);
 

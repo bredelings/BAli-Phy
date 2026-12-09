@@ -30,12 +30,39 @@ along with BAli-Phy; see the file COPYING.  If not see
 #include <iostream>
 #include <new>
 
+// Fill the A2 table from the two participating subtrees. When the third branch is omitted,
+// the marginal frequencies at the center still apply if the biological root is on that side.
+std::shared_ptr<DPmatrixConstrained>
+sample_A2_forward(const data_partition& P, int middle, int left, int right)
+{
+    auto t = P.t();
+    int b1 = t.find_branch(left, middle);
+    int b2 = t.find_branch(right, middle);
+
+    HMM m1 = P.get_branch_HMM(b1);
+    m1.remap_bits({0, 2});
+    HMM m2 = P.get_branch_HMM(t.reverse(b2));
+    m2.remap_bits({2, 1});
+    // Canonical gluing counts each pair of branch paths once. Marking the center hidden
+    // makes a middle-only column silent on both axes, so the DP sums over these runs.
+    HMM m12 = Glue(m1, m2);
+    m12.hidden_bits.set(2);
+    m12.B = P.get_beta();
+
+    auto F = P.WeightedFrequencyMatrix(middle);
+    auto dists1 = substitution::shift(*P.cache(b1), 2);
+    auto dists2 = substitution::shift(*P.cache(b2), 2);
+    auto matrices = make_constrained_matrix(m12, std::move(dists1), std::move(dists2), *F,
+                                            1, {}, 2, {}, {});
+    matrices->forward_band();
+
+    return matrices;
+}
+
 namespace {
 
-// Compose left->middle and middle->right, summing over the unobserved middle sequence.
-// Glue orders unrelated events canonically, so each pair of branch alignments is counted once.
-// Middle-only emissions are silent in the two boundary coordinates; their loops are summed by
-// dp_HMM and expanded after sampling. The tree-prior length factor is corrected by the shared driver.
+// A complete A2 update samples both incident alignments at an unobserved degree-two center.
+// Hidden-only runs are expanded after traceback; the shared driver corrects the length prior.
 std::pair<std::shared_ptr<DPengine>, Availability<log_double_t>>
 sample_A2_base(mutable_data_partition P, const std::vector<int>& nodes)
 {
@@ -43,24 +70,7 @@ sample_A2_base(mutable_data_partition P, const std::vector<int>& nodes)
     auto t = P.t();
     assert(nodes.size() == 3 and t.degree(nodes[0]) == 2);
     assert(not P.get_node_CLV(nodes[0]));
-    int b1 = t.find_branch(nodes[1], nodes[0]);
-    int b2 = t.find_branch(nodes[2], nodes[0]);
-
-    HMM m1 = P.get_branch_HMM(b1);
-    m1.remap_bits({0, 2});
-    HMM m2 = P.get_branch_HMM(t.reverse(b2));
-    m2.remap_bits({2, 1});
-    HMM m12 = Glue(m1, m2);
-    m12.hidden_bits.set(2);
-    m12.B = P.get_beta();
-
-    auto F = P.WeightedFrequencyMatrix(nodes[0]);
-    auto dists1 = substitution::shift(*P.cache(b1), 2);
-    auto dists2 = substitution::shift(*P.cache(b2), 2);
-    auto matrices = make_constrained_matrix(m12, std::move(dists1), std::move(dists2), *F,
-                                            1, {}, 2, {}, {});
-    matrices->forward_band();
-
+    auto matrices = sample_A2_forward(P, nodes[0], nodes[1], nodes[2]);
     auto generalized_path = matrices->sample_path();
     if (not generalized_path)
         return {matrices, unavailable};

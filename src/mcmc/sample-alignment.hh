@@ -7,6 +7,8 @@
 #include "probability/availability.hh"
 #include "util/math/ProbDensity.hh"
 
+std::shared_ptr<DPmatrixConstrained> sample_A2_forward(const data_partition&, int middle, int left, int right);
+
 std::shared_ptr<DPmatrixSimple> sample_alignment_forward(data_partition P, const TreeInterface&,
                                                          const indel::PairHMM& hmm, int b,
                                                          std::optional<int> bandwidth);

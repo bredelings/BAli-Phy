@@ -94,6 +94,7 @@ libbaliphy_sources = [
   'mcmc/sample-A4.cc',
   'mcmc/sample-A5.cc',
   'mcmc/sample-A5-2D.cc',
+  'mcmc/sample-A5-pair-and-merge.cc',
   'mcmc/sample-node.cc',
   'mcmc/sample-cube.cc',
   'mcmc/sample-tri.cc',
