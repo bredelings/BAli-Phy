@@ -112,6 +112,50 @@ static void check_forward_scaling()
     }
 }
 
+// With two ordered guides, a wrong predecessor list can lose a path even when every sampled
+// alignment respects both guides. Check all four paths by hand; an exhaustive comparison of
+// forward and traceback probabilities under independent guide reversals would subsume this case.
+static void check_two_ordered_guides()
+{
+    constexpr int A = 1, B = 2, C = 4, D = 8;
+    enum { start, ac, bd, b, d, ad_first, bc_last, bc_first, ad_last, end };
+    Matrix q(end+1, end+1, 0.0);
+    // AC BD and AC B D have weights 3/8 and 1/8. AD BC and BC AD each have weight 1/4.
+    q(start,ac) = 0.5;
+    q(ac,bd) = 0.75;
+    q(ac,b) = 0.25;
+    q(b,d) = q(d,end) = q(bd,end) = 1;
+    q(start,ad_first) = q(start,bc_first) = 0.25;
+    q(ad_first,bc_last) = q(bc_last,end) = 1;
+    q(bc_first,ad_last) = q(ad_last,end) = 1;
+    HMM hmm({A|B|C|D, A|C, B|D, B, D, A|D, B|C, B|C, A|D, 0},
+            {1,0,0,0,0,0,0,0,0,0}, q, 1);
+    DenseMatrix<double> frequencies(1,1);
+    frequencies(0,0) = 1;
+
+    // Keep the same HMM and unit emission weights for all three guide orders.
+    auto fill = [&](const std::vector<HMM::bitmask_t>& ab, const std::vector<HMM::bitmask_t>& cd)
+    {
+        auto table = make_constrained_matrix(hmm, unit_profile(2), unit_profile(2), frequencies,
+                                             A|B, ab, C|D, cd, {});
+        table->forward_band();
+        return table;
+    };
+
+    auto ordered = fill({A,B}, {C,D});
+    BALI_PHY_TEST_CHECK(close_in_log_space(ordered->Pr_sum_all_paths(), 0.5, 1e-12));
+    BALI_PHY_TEST_CHECK(close_in_log_space(ordered->path_P({ac,bd,end}), 0.75, 1e-12));
+    BALI_PHY_TEST_CHECK(close_in_log_space(ordered->path_P({ac,b,d,end}), 0.25, 1e-12));
+
+    auto reverse_ab = fill({B,A}, {C,D});
+    BALI_PHY_TEST_CHECK(close_in_log_space(reverse_ab->Pr_sum_all_paths(), 0.25, 1e-12));
+    BALI_PHY_TEST_CHECK(close_in_log_space(reverse_ab->path_P({bc_first,ad_last,end}), 1, 1e-12));
+
+    auto reverse_cd = fill({A,B}, {D,C});
+    BALI_PHY_TEST_CHECK(close_in_log_space(reverse_cd->Pr_sum_all_paths(), 0.25, 1e-12));
+    BALI_PHY_TEST_CHECK(close_in_log_space(reverse_cd->path_P({ad_first,bc_last,end}), 1, 1e-12));
+}
+
 // Initialize the power-of-two table before checking forward and traceback probabilities.
 int main()
 {
@@ -119,4 +163,5 @@ int main()
     check_silent_run_probabilities();
     check_array_origin();
     check_forward_scaling();
+    check_two_ordered_guides();
 }
