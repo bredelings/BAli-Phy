@@ -450,6 +450,9 @@ double DPmatrixEmit::emitMM(int i, int j) const
     if (B != 1.0)
         total = pow(total,B);
 
+    // At zero substitution rate, incompatible residues can have zero match likelihood
+    // even when other paths have positive weight. This shared square DP assumes
+    // every interior match has positive likelihood.
     assert(total > 0 or i < 2 or j < 2);
     return total;
 }
