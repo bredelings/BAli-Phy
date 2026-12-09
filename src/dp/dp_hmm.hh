@@ -31,7 +31,7 @@ along with BAli-Phy; see the file COPYING.  If not see
 /// This is an HMM with a "generalized" transition matrix without silent cycles for using in dynamic programming.
 class dp_HMM: public HMM
 {
-  /// Is each state part of the silent network?  (S: maybe.  E: no) If so, where is it in the order of such states?
+  /// Index of each internal silent state in the first-exit calculation, or -1.
   std::vector<int> silent_network_;
 
   /// Ordered list of states that are part of silent networks
@@ -55,7 +55,7 @@ public:
 
   bool connected(int S1,int S2) const {return GQ(S1,S2) != 0.0;}
 
-  /// Is state S part of a loop of silent states?  FIXME: s/network/cycle/...
+  /// Does the first-exit calculation include state S?
   bool silent_network(int S) const;
 
   int n_dp_states() const {return dp_order_.size();}

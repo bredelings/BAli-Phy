@@ -29,7 +29,7 @@ along with BAli-Phy; see the file COPYING.  If not see
 
 using std::vector;
 
-// Is this state silent and in a loop of silent states?
+// Is this an internal silent state included in the first-exit calculation?
 bool dp_HMM::silent_network(int S) const {
   assert(S <= n_states());
   return (silent_network_[S] != -1);
@@ -154,51 +154,17 @@ log_double_t dp_HMM::path_GQ_path(const vector<int>& g_path) const {
 }
 
 
-// The start state could be in this list, but only if its reachable from itself.
-// The end state should never be, because it is not reachable from itself.  Therefore it can't be in a cycle.
-void dp_HMM::find_and_index_silent_network_states() 
+// Sum paths through every internal silent state, including acyclic runs when a branch
+// forbids some transitions. Start and end are boundary markers, never steps in such a run.
+void dp_HMM::find_and_index_silent_network_states()
 {
-  vector<int>& S = silent_network_states;
-  vector<int>& s = silent_network_;
-
-  //--------------------- Find silent states ------------------------//
-  S.clear();
-  for(int i=0;i<n_states()-1;i++)
-    if (silent(i))
-      S.push_back(i);
-
-  //------------- Remove silent nodes if there are no cycles --------//
-  bool changed;
-
-  do {
-    changed=false;
-    for(int i = S.size()-1;i>=0;i--)
-    {
-      int a = S[i];
-
-      bool connected = false;
-      for(int j=0;j<S.size() and not connected;j++) {
-	int b = S[j];
-	if (connected_Q(a,b)) connected = true;
-      }
-
-      if (not connected) {
-	changed = true;
-	S.erase(S.begin()+i);
-      }
-    }
-  } while (changed);
-
-  //------------ Compute index of silent network states -------------//
-  for(int i=0;i<s.size();i++)
-    s[i] = -1;
-  for(int i=0;i<S.size();i++)
-  {
-    assert(S[i] != endstate());
-    s[S[i]] = i;
+  for (int state = 0; state < n_states(); ++state) {
+    silent_network_[state] = -1;
+    if (state == startstate() or state == endstate() or not silent(state)) continue;
+    silent_network_[state] = silent_network_states.size();
+    silent_network_states.push_back(state);
   }
 }
-
 
 // IF (and only if) T > 1, then GQ(i,j) can be > 0....
 void GQ_exit(Matrix& G,const vector<int>& silent,const vector<int>& non_silent) 
@@ -260,14 +226,6 @@ dp_HMM::dp_HMM(const HMM& H)
   dp_order_.reserve(n_states());
   for(int S1=0;S1<n_states();S1++) 
   {
-    // FIXME - Handle silent states that aren't in a network, and aren't the end state.
-    //
-    //         They could go after all the emitting states, but might have particular ordering
-    //         constraints relative to other silent-cycle states and silent-non-cycle states.
-
-    if (silent(S1))
-      assert(silent_network(S1) or S1 == startstate() or S1 == endstate());
-
     if (S1 == startstate())
       ;
     else if (S1 == endstate())
