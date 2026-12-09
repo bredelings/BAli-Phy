@@ -26,6 +26,7 @@
 #include <cmath>
 
 #include <climits>
+#include <ranges>
 #include "dp-cube.hh"
 #include "math/pow2.hh"
 #include "probability/choose.hh"
@@ -95,15 +96,8 @@ inline void DPcube::forward_first_cell(int i2,int j2,int k2)
 	(*this)(i2,j2,k2,S2) = temp;
     }
 
-    //------- if exponent is too high or too low, rescale ------//
-    if (maximum > fp_scale::hi_cutoff or (maximum > 0 and maximum < fp_scale::lo_cutoff))
-    {
-	int logs = -(int)log2(maximum);
-	double scale_ = pow2(logs);
-	for(int S2=0;S2<n_dp_states();S2++) 
-	    (*this)(i2,j2,k2,S2) *= scale_;
-	scale(i2,j2,k2) -= logs;
-    }
+    fp_scale::rescale_cell(maximum, scale(i2,j2,k2), std::views::iota(0, n_dp_states()),
+                           [&](int s) -> double& { return (*this)(i2,j2,k2,s); });
 } 
 
 inline void DPcube::forward_cube_first(int x1,int y1,int z1,int x2,int y2,int z2) {
@@ -589,13 +583,6 @@ void DPcubeSimple::forward_cell(int i2,int j2,int k2)
 	(*this)(i2,j2,k2,S2) = temp;
     }
 
-    //------- if exponent is too high or too low, rescale ------//
-    if (maximum > fp_scale::hi_cutoff or (maximum > 0 and maximum < fp_scale::lo_cutoff))
-    {
-	int logs = -(int)log2(maximum);
-	double scale_ = pow2(logs);
-	for(int S2=0;S2<n_dp_states();S2++) 
-	    (*this)(i2,j2,k2,S2) *= scale_;
-	scale(i2,j2,k2) -= logs;
-    }
+    fp_scale::rescale_cell(maximum, scale(i2,j2,k2), std::views::iota(0, n_dp_states()),
+                           [&](int s) -> double& { return (*this)(i2,j2,k2,s); });
 } 

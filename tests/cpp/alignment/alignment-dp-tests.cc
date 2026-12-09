@@ -1,9 +1,11 @@
 #include "dp/dp-array.hh"
 #include "dp/dp-cube.hh"
+#include "dp/dp-matrix.hh"
 #include "dp/dp_hmm.hh"
 #include "math/pow2.hh"
 #include "test-util.hh"
 
+#include <utility>
 #include <vector>
 
 // A gap-free branch can leave an acyclic silent run that positive-rate tests miss.
@@ -57,6 +59,12 @@ static void check_routes(const DPengine& table, double joint, double split)
         BALI_PHY_TEST_CHECK(close_in_log_space(table.path_P({0,3}), log_double_t(joint)*0.25/total, 1e-12));
     if (split)
         BALI_PHY_TEST_CHECK(close_in_log_space(table.path_P({1,2,3}), log_double_t(split)*0.25/total, 1e-12));
+    if (split == 0) {
+        if (joint == 0)
+            BALI_PHY_TEST_CHECK(!table.sample_path());
+        else
+            BALI_PHY_TEST_CHECK(table.sample_path() == std::vector<int>({0,3}));
+    }
 }
 
 // The 1D cutoff must retain a normal start weight even with a subnormal silent arrival.
@@ -75,17 +83,33 @@ static void check_array_origin()
     BALI_PHY_TEST_CHECK(table->Pr_sum_all_paths() == 0.0);
 }
 
-// The rare XY column is rescaled before the Z step. Using the destination plane's
-// scale for that predecessor changes both the total and the split path probability.
+// Ordinary weights rarely expose a wrong predecessor scale or an overflowing shared multiplier.
+// Compare forward and traceback weights with exact two-route sums. A reference DP checked
+// across the same exponent boundaries in both two and three dimensions could replace this test.
 static void check_forward_scaling()
 {
     DenseMatrix<double> frequencies(1,1);
     frequencies(0,0) = 1;
 
-    auto hmm = two_routes(7, 3, 0.25, 0x1p-600);
-    DPcubeSimple cube(hmm, unit_profile(1), unit_profile(1), unit_profile(1), frequencies);
-    cube.forward_cube();
-    check_routes(cube, 0.25, 0x1p-600);
+    for (auto [joint, split] : {std::pair{0.25, 0x1p-600}, {0x1p-1023, 0.0}, {0x1p-1024, 0.0},
+                                {0x1p-1030, 0.0}, {0x1p-1020, 0x1p-1030}, {0x1p-1030, 0x1p-1030}, {0.0, 0.0}})
+    {
+        auto cube_hmm = two_routes(7, 3, joint, split);
+        DPcubeSimple cube(cube_hmm, unit_profile(1), unit_profile(1), unit_profile(1), frequencies);
+        cube.forward_cube();
+        check_routes(cube, joint, split);
+
+        auto pair_hmm = two_routes(3, 1, joint, split);
+        DPmatrixSimple matrix(MatrixShape({3,3}, yboundaries_everything(1,1)), pair_hmm,
+                              unit_profile(1), unit_profile(1), frequencies);
+        matrix.forward_band();
+        check_routes(matrix, joint, split);
+
+        auto constrained = make_constrained_matrix(pair_hmm, unit_profile(1), unit_profile(1),
+                                                   frequencies, 1, {}, 2, {}, {});
+        constrained->forward_band();
+        check_routes(*constrained, joint, split);
+    }
 }
 
 // Initialize the power-of-two table before checking forward and traceback probabilities.

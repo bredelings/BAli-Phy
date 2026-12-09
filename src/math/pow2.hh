@@ -22,6 +22,7 @@ along with BAli-Phy; see the file COPYING.  If not see
 
 #include <cmath>
 #include <cstdlib>
+#include <limits>
 
 #ifdef HAVE_CONFIG_H
 #include "config.h"
@@ -72,6 +73,24 @@ namespace fp_scale {
   // 9 bits usable if we keep at half the exponent range: [0,512) 
   constexpr double hi_cutoff = 1.0e154;  // 2**-512 == 10**-154
   constexpr double lo_cutoff = 1.0/hi_cutoff;  // 2**-512 == 10**-154
+
+  // A cell represents weight[state] * 2^scale. Share the multiplier across states
+  // unless it would overflow, in which case scale each stored value directly.
+  inline void rescale_cell(double maximum, int& scale, const auto& states, auto weight)
+  {
+    if (!(maximum > hi_cutoff or (maximum > 0 and maximum < lo_cutoff))) return;
+
+    int shift = -static_cast<int>(log2(maximum));
+    if (shift < std::numeric_limits<double>::max_exponent) {
+      double factor = pow2(shift);
+      for (int state: states)
+        weight(state) *= factor;
+    } else {
+      for (int state: states)
+        weight(state) = std::scalbn(weight(state), shift);
+    }
+    scale -= shift;
+  }
 }
 
 using fp_scale::pow2;
