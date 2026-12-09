@@ -574,12 +574,21 @@ void walk_tree_sample_NNI_and_A(owned_ptr<context>& P, MoveStats& Stats)
 }
 
 
-// Redraw the two internal rows conditional on the ordered outer alignment. At a binary
-// quartet, the optional A5-pair-and-merge update can then propose a new outer alignment as well.
-static void sample_two_internal_nodes(Parameters& P, int b, double A5_pair_and_merge_fraction, MoveStats& stats)
+// Integrating over both internal rows requires unobserved centers in every variable partition.
+static bool can_redraw_centers(const Parameters& P, int u, int v)
 {
-    if (not P.variable_alignment()) return;
+    if (not P.variable_alignment()) return false;
+    for (int j = 0; j < P.n_data_partitions(); ++j)
+    {
+        auto part = P[j];
+        if (part.variable_alignment() and (part.get_node_CLV(u) or part.get_node_CLV(v))) return false;
+    }
+    return true;
+}
 
+// Redraw the two internal rows conditional on the ordered outer alignment.
+static void sample_two_internal_nodes(Parameters& P, int b)
+{
     auto t = P.t();
     int u = t.source(b), v = t.target(b);
     int du = t.degree(u), dv = t.degree(v);
@@ -590,43 +599,55 @@ static void sample_two_internal_nodes(Parameters& P, int b, double A5_pair_and_m
     }
     if (dv != 3 or (du != 2 and du != 3)) return;
 
-    // A4 and A5 integrate over both internal rows, which must be unobserved.
-    for (int j = 0; j < P.n_data_partitions(); ++j)
-    {
-        auto part = P[j];
-        if (part.variable_alignment() and (part.get_node_CLV(u) or part.get_node_CLV(v))) return;
-    }
+    if (not can_redraw_centers(P, u, v)) return;
 
     P.select_root(b);
     P.cache_likelihood_branches();
     if (du == 2)
         sample_A4(P, b);
     else
-    {
         sample_A5(P, b);
-        if (A5_pair_and_merge_fraction > 0 and uniform() < A5_pair_and_merge_fraction)
-            stats.inc("A5_pair_and_merge", MCMC::Result(sample_A5_pair_and_merge(P, b)));
-    }
 }
 
 void walk_tree_sample_alignments(owned_ptr<context>& P, MoveStats& Stats)
 {
     auto t = P.as<Parameters>()->t();
     double cube_fraction = get_setting_or("cube_fraction",0.00);
+    // A 1% chance per eligible edge visit may be a good long-term default.
     double A5_pair_and_merge_fraction = get_setting_or("A5_pair_and_merge_fraction",0.0);
     if (not (0 <= A5_pair_and_merge_fraction and A5_pair_and_merge_fraction <= 1))
         throw myexception() << "A5_pair_and_merge_fraction must be between 0 and 1";
 
+    // Choose the first alignment update for this edge, then redraw eligible internal rows
+    // even if the pair-and-merge proposal was rejected.
     walk_tree_edges(t, {}, [&](int edge, optional<int>)
     {
         int b = t.undirected(edge);
         if (log_verbose >= 3)
             std::cerr<<" <walk_tree_sample_alignments: branch "<<b<<"> start: Pr = "<<P->probability()<<"\n";
 
-        if (not (uniform() < 0.15 and sample_star_one(P, b, cube_fraction)))
+        auto& state = *P.as<Parameters>();
+        double p = 0;
+        if (A5_pair_and_merge_fraction > 0)
+        {
+            auto tree = state.t();
+            int u = tree.source(b), v = tree.target(b);
+            if (tree.degree(u) == 3 and tree.degree(v) == 3 and can_redraw_centers(state, u, v))
+                p = A5_pair_and_merge_fraction;
+        }
+
+        // Conditional on skipping A5-pair-and-merge, the star update keeps its 15% share.
+        double choice = uniform();
+        if (choice < p)
+        {
+            state.select_root(b);
+            state.cache_likelihood_branches();
+            Stats.inc("A5_pair_and_merge", MCMC::Result(sample_A5_pair_and_merge(state, b)));
+        }
+        else if (not (choice < p + (1-p)*0.15 and sample_star_one(P, b, cube_fraction)))
             sample_alignments_one(P,Stats,b);
 
-        sample_two_internal_nodes(*P.as<Parameters>(), b, A5_pair_and_merge_fraction, Stats);
+        sample_two_internal_nodes(*P.as<Parameters>(), b);
 
         if (log_verbose >= 3)
             std::cerr<<" <walk_tree_sample_alignments: branch "<<b<<"> end: Pr = "<<P->probability()<<"\n";

@@ -14,6 +14,10 @@ bali-phy -s 22081 --set A5_pair_and_merge_fraction=0 run quartet.hs long.fa off.
 bali-phy -s 22085 --set A5_pair_and_merge_fraction=1 run quartet.hs long.fa on.fastas 2000
 ```
 
+At zero, the central-edge visit uses the usual star or branch update. At one, it attempts
+the A5-pair-and-merge move on every central-edge visit. Both schedules follow that choice with an A5
+redraw, including when the A5-pair-and-merge proposal is rejected.
+
 Use `short.fa` to start from the deletion history. The model fixes all five branch
 lengths at 0.08, uses JC69, and fixes the RS07 rate at 0.04, mean indel length at two,
 and invariant fraction at zero. Each output includes the initial alignment and one
