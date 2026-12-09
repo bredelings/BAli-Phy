@@ -95,7 +95,7 @@ tri_sample_alignment_base(mutable_data_partition P, const vector<int>& nodes, co
     auto dists3 = P.cache(b3);
     auto dists23 = substitution::get_column_likelihoods({dists2, dists3}, get_indices_from_bitpath_w(a23, {1,2}, m23), *F, 2);
 
-    auto Matrices = make_constrained_matrix(m123, std::move(dists1), std::move(dists23), *F, a23, m23, bandwidth);
+    auto Matrices = make_constrained_matrix(m123, std::move(dists1), std::move(dists23), *F, 1, {}, m23, a23, bandwidth);
     Matrices->forward_band();
 
 /*

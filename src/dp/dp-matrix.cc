@@ -625,6 +625,15 @@ inline void DPmatrixConstrained::clear_cell(Cell C)
 
 inline void DPmatrixConstrained::forward_cell(int i2,int j2,Cell* cells)
 {
+    if (has_x_columns) fill_cell<false>(i2, j2, cells);
+    else fill_cell<true>(i2, j2, cells);
+}
+
+// With a free x sequence, only advancing y changes the allowed predecessor states.
+// Select both column lists once per cell, outside the loop over destination states.
+template<bool free_x>
+inline void DPmatrixConstrained::fill_cell(int i2, int j2, Cell* cells)
+{
     assert(0 < i2 and i2 < size1());
     assert(0 < j2 and j2 < size2());
 
@@ -638,9 +647,22 @@ inline void DPmatrixConstrained::forward_cell(int i2,int j2,Cell* cells)
 
     double maximum = 0;
 
-    for(int s2=0;s2<states(j2).size();s2++) 
+    const auto& dest = free_x ? allowed_states[y_masks[j2]] : states(i2,j2);
+    const auto& previous_y = free_x ? allowed_states[y_masks[j2-1]] : states(i2,j2-1);
+
+    // With two guides the x advance matters as well. Match the order of cells[delta].
+    const vector<int>* by_delta[4];
+    if constexpr (not free_x)
     {
-        int S2 = states(j2)[s2];
+        by_delta[0] = &dest;
+        by_delta[1] = &states(i2-1,j2);
+        by_delta[2] = &previous_y;
+        by_delta[3] = &states(i2-1,j2-1);
+    }
+
+    for(int s2=0;s2<dest.size();s2++)
+    {
+        int S2 = dest[s2];
 
         //--- Get (i1,j1) from (i2,j2) and S2
         int delta = 0;
@@ -661,12 +683,13 @@ inline void DPmatrixConstrained::forward_cell(int i2,int j2,Cell* cells)
         auto P = cells[delta];
 
         //--- Compute Arrival Probability ----
-        unsigned MAX = states(j1).size();
+        const auto& pred = free_x ? (dj(S2) ? previous_y : dest) : *by_delta[delta];
+        unsigned MAX = pred.size();
         if (not di(S2) and not dj(S2)) MAX = s2;
 
         double temp = 0.0;
         for(int s1=0;s1<MAX;s1++) {
-            int S1 = states(j1)[s1];
+            int S1 = pred[s1];
 
             temp += P.prob_for_state(S1) * GQ(S1,S2);
         }
@@ -691,7 +714,7 @@ inline void DPmatrixConstrained::forward_cell(int i2,int j2,Cell* cells)
     {
         int logs = -(int)log2(maximum);
         double scale_ = pow2(logs);
-        for(int S2: states(j2))
+        for(int S2: dest)
             C.prob_for_state(S2) *= scale_;
         C.scale() -= logs;
     }
@@ -705,8 +728,8 @@ void DPmatrixConstrained::compute_Pr_sum_all_paths()
     auto E = cell(I,J);
 
     double total = 0.0;
-    for(int s1=0;s1<states(J).size();s1++) {
-        int S1 = states(J)[s1];
+    for(int s1=0;s1<states(I,J).size();s1++) {
+        int S1 = states(I,J)[s1];
         total += E.prob_for_state(S1)*GQ(S1,endstate());
     }
 
@@ -743,16 +766,16 @@ log_double_t DPmatrixConstrained::path_P(const vector<int>& path) const
     //   is at path[-1]
     while (l>0) 
     {
-        transition.resize(states(j).size());
+        transition.resize(states(i,j).size());
         auto C = cell(i,j);
-        for(int s1=0;s1<states(j).size();s1++)
+        for(int s1=0;s1<states(i,j).size();s1++)
         {
-            int S1 = states(j)[s1];
+            int S1 = states(i,j)[s1];
             transition[s1] = C.prob_for_state(S1)*GQ(S1,S2);
         }
 
         int S1 = path[l-1];
-        auto s1 = find_index(states(j),S1);
+        auto s1 = find_index(states(i,j),S1);
 
         double p = choose_P(*s1,transition);
         assert(p > 0.0);
@@ -813,10 +836,10 @@ optional<vector<int>> DPmatrixConstrained::sample_path() const
         path.push_back(S2);
 
         auto C = cell(i,j);
-        transition.resize(states(j).size());
-        for(int s1=0;s1<states(j).size();s1++) 
+        transition.resize(states(i,j).size());
+        for(int s1=0;s1<states(i,j).size();s1++)
         {
-            int S1 = states(j)[s1];
+            int S1 = states(i,j)[s1];
             transition[s1] = C.prob_for_state(S1)*GQ(S1,S2);
         }
 
@@ -829,9 +852,9 @@ optional<vector<int>> DPmatrixConstrained::sample_path() const
             std::cerr<<"DPMatrixConstrained\n";
             std::cerr<<"(I,J) = ("<<I<<","<<J<<")\n";
             std::cerr<<"(i,j) = ("<<i<<","<<j<<")\n";
-            for(int s1=0;s1<states(j).size();s1++)
+            for(int s1=0;s1<states(i,j).size();s1++)
             {
-                int S1 = states(j)[s1];
+                int S1 = states(i,j)[s1];
                 std::cerr<<"transition["<<s1<<"] = "<<transition[s1]<<" = "<<C.prob_for_state(S1)<<" * "<<GQ(S1,S2)<<std::endl;
             }
 
@@ -849,7 +872,7 @@ optional<vector<int>> DPmatrixConstrained::sample_path() const
             c.prepend(__PRETTY_FUNCTION__);
             throw c;
         }
-        int S1 = states(j)[s1];
+        int S1 = states(i,j)[s1];
 
         if (di(S1)) i--;
         if (dj(S1)) j--;
@@ -867,64 +890,68 @@ optional<vector<int>> DPmatrixConstrained::sample_path() const
     return path;
 }
 
-int DPmatrixConstrained::order_of_computation() const {
-    unsigned total=0;
-    for(int c=0;c<allowed_states.size()-1;c++)
-        total += allowed_states[c].size() * allowed_states[c+1].size();
-
-    return total;
+// Padding and a free single row use mask zero (no constraint). Guide columns may carry
+// extra hidden bits for peeling; only the indicated boundary rows constrain the DP.
+static vector<unsigned char> guide_masks(int padded_size, HMM::bitmask_t bits,
+                                        const vector<HMM::bitmask_t>& columns)
+{
+    vector<unsigned char> masks(padded_size, 0);
+    if (columns.empty() and bits.count() == 1) return masks;
+    assert(columns.size() + 2 == padded_size);
+    for (int i = 0; i < columns.size(); ++i)
+    {
+        masks[i+2] = (columns[i] & bits).raw();
+        assert(masks[i+2]);
+    }
+    return masks;
 }
 
+// An advancing axis must emit exactly its guide column. Independent axes use disjoint bits,
+// so masks from the two coordinates form one lookup key. Filtering dp_order preserves the
+// within-cell predecessor order for silent states. At the origin the simulated start can emit.
+DPmatrixConstrained::DPmatrixConstrained(MatrixShape&& ms, const HMM& hmm,
+                                         EmissionProbs&& d1, EmissionProbs&& d2,
+                                         const DenseMatrix<double>& f,
+                                         bitmask_t x_bits, const vector<bitmask_t>& x_columns,
+                                         bitmask_t y_bits, const vector<bitmask_t>& y_columns):
+    DPmatrixEmit(std::move(ms),hmm,std::move(d1),std::move(d2),f),
+    has_x_columns(not x_columns.empty()),
+    x_masks(guide_masks(size1(), x_bits, x_columns)),
+    y_masks(guide_masks(size2(), y_bits, y_columns)),
+    allowed_states((x_bits | y_bits).raw() + 1)
+{
+    assert((x_bits & y_bits).none());
+    emit1 = x_bits;
+    emit2 = y_bits;
+    for (int key = 0; key < allowed_states.size(); ++key)
+    {
+        auto x = (bitmask_t(key) & x_bits).raw();
+        auto y = (bitmask_t(key) & y_bits).raw();
+        for (int state: dp_order())
+        {
+            auto dx = (state_emit[state] & x_bits).raw();
+            auto dy = (state_emit[state] & y_bits).raw();
+            if ((not x or not dx or x == dx) and (not y or not dy or y == dy))
+                allowed_states[key].push_back(state);
+        }
+    }
+}
 
-DPmatrixConstrained::DPmatrixConstrained(MatrixShape&& ms,
-                                         const HMM& M,
-                                         EmissionProbs&& d1,
-                                         EmissionProbs&& d2,
-                                         const DenseMatrix<double>& f):
-    DPmatrixEmit(std::move(ms),M,std::move(d1),std::move(d2),f),
-    allowed_states(dists2.n_columns())
-{ }
-
-// Build the padded 2D table for one sequence against a fixed projection of its neighbors.
-// Only native table setup can signal a refusal to the move that owns all the candidates.
+// Build the padded table for two ordered boundary projections. A single free sequence
+// needs only its row bit. Translate setup allocation failures at the owning move boundary.
 std::shared_ptr<DPmatrixConstrained> make_constrained_matrix(
     const HMM& hmm, DPmatrixEmit::EmissionProbs&& dists1, DPmatrixEmit::EmissionProbs&& dists2,
-    const DenseMatrix<double>& frequencies, const vector<HMM::bitmask_t>& columns,
-    HMM::bitmask_t emit2, optional<int> bandwidth)
+    const DenseMatrix<double>& frequencies,
+    HMM::bitmask_t x_bits, const vector<HMM::bitmask_t>& x_columns,
+    HMM::bitmask_t y_bits, const vector<HMM::bitmask_t>& y_columns, optional<int> bandwidth)
 try
 {
     MatrixSize size{dists1.n_columns(), dists2.n_columns()};
     auto boundaries = bandwidth ? yboundaries_simple_band(size.size1-2, size.size2-2, *bandwidth)
-                                : yboundaries_everything(size.size1-2, size.size2-2);
-    auto table = std::make_shared<DPmatrixConstrained>(MatrixShape(size, std::move(boundaries)), hmm,
-                                                       std::move(dists1), std::move(dists2), frequencies);
-    table->emit1 = 1;
-    table->emit2 = emit2;
-
-    // Bit 0 belongs to the free sequence. A state silent on the second axis is allowed in
-    // every column. Other states must match its projected bits, in the original DP order.
-    vector<vector<int>> allowed((emit2.raw() >> 1) + 1);
-    for (auto& states: allowed)
-        states.reserve(table->n_dp_states());
-    for (int state: table->dp_order())
-    {
-        auto mask = (hmm.state_emit[state] & emit2).raw() >> 1;
-        if (mask)
-            allowed[mask].push_back(state);
-        else
-            for (auto& states: allowed)
-                states.push_back(state);
-    }
-
-    table->states(1) = table->dp_order();
-    assert(columns.size() == std::size_t(size.size2-2));
-    for (int j=2; j<size.size2; ++j)
-    {
-        auto mask = (columns[j-2] & emit2).raw() >> 1;
-        assert(mask);
-        table->states(j) = allowed[mask];
-    }
-    return table;
+                               : yboundaries_everything(size.size1-2, size.size2-2);
+    return std::make_shared<DPmatrixConstrained>(MatrixShape(size, std::move(boundaries)), hmm,
+                                                 std::move(dists1), std::move(dists2), frequencies,
+                                                 x_bits, x_columns, y_bits, y_columns);
 }
 catch (const dp_table_allocation_failure&)
 {

@@ -129,7 +129,7 @@ sample_A5_2D_base(mutable_data_partition P, const vector<HMM::bitmask_t>& a12345
     assert(dists234.n_columns() == a234.size()+2);
 
     auto Matrices = make_constrained_matrix(m12345, std::move(dists1), std::move(dists234),
-                                            *frequencies_at_u, a234, bits234, bandwidth);
+                                            *frequencies_at_u, 1, {}, bits234, a234, bandwidth);
     Matrices->forward_band();
 
     // If the DP matrix ended up having probability 0, don't try to sample a path through it!

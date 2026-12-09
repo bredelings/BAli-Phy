@@ -284,9 +284,11 @@ public:
 /// Dynamic Programming matrix with constraints on the states
 class DPmatrixConstrained final: public DPmatrixEmit 
 {
-    int order_of_computation() const;
+    bool has_x_columns;
+    std::vector<unsigned char> x_masks, y_masks;
     std::vector< std::vector<int> > allowed_states;
 
+    template<bool free_x> void fill_cell(int i, int j, Cell* cells);
     virtual void compute_Pr_sum_all_paths();
 public:
 
@@ -295,8 +297,7 @@ public:
     /// Sample a path from the HMM
     std::optional<std::vector<int>> sample_path() const;
 
-    const std::vector<int>& states(int j) const {return allowed_states[j];}
-    std::vector<int>& states(int j) {return allowed_states[j];}
+    const std::vector<int>& states(int i, int j) const {return allowed_states[x_masks[i] | y_masks[j]];}
 
     void clear_cell(Cell);
     void forward_cell(int,int,Cell*);
@@ -305,14 +306,17 @@ public:
                         const HMM& M,
                         EmissionProbs&& d1,
                         EmissionProbs&& d2, 
-                        const DenseMatrix<double>& f);
+                        const DenseMatrix<double>& f,
+                        bitmask_t x_bits, const std::vector<bitmask_t>& x_columns,
+                        bitmask_t y_bits, const std::vector<bitmask_t>& y_columns);
 
     virtual ~DPmatrixConstrained() {}
 };
 
 std::shared_ptr<DPmatrixConstrained> make_constrained_matrix(
     const HMM&, DPmatrixEmit::EmissionProbs&&, DPmatrixEmit::EmissionProbs&&, const DenseMatrix<double>&,
-    const std::vector<HMM::bitmask_t>& columns, HMM::bitmask_t emit2, std::optional<int> bandwidth);
+    HMM::bitmask_t x_bits, const std::vector<HMM::bitmask_t>& x_columns,
+    HMM::bitmask_t y_bits, const std::vector<HMM::bitmask_t>& y_columns, std::optional<int> bandwidth);
 
 YBoundaries yboundaries_everything(int I, int J);
 YBoundaries yboundaries_simple_band(int I, int J, int bandwidth);
