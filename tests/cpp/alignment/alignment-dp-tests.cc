@@ -1,3 +1,4 @@
+#include "dp/dp-array.hh"
 #include "dp/dp-cube.hh"
 #include "dp/dp_hmm.hh"
 #include "math/pow2.hh"
@@ -58,6 +59,22 @@ static void check_routes(const DPengine& table, double joint, double split)
         BALI_PHY_TEST_CHECK(close_in_log_space(table.path_P({1,2,3}), log_double_t(split)*0.25/total, 1e-12));
 }
 
+// The 1D cutoff must retain a normal start weight even with a subnormal silent arrival.
+// Ordinary inputs rarely combine the two at the origin. A general cutoff test covering
+// both seeded and subsequently filled columns would subsume this case.
+static void check_array_origin()
+{
+    Matrix q(3, 3, 0.0);
+    q(0,1) = q(0,0) = 0x1p-1030;
+    q(0,2) = 0.5;
+    q(1,2) = 1;
+    HMM hmm({1,0,0}, {1,0,0}, q, 1);
+    auto table = make_constrained_array(hmm, {1});
+    table->forward();
+    BALI_PHY_TEST_CHECK(table->Pr_sum_all_paths_to_column(0) == 0.5);
+    BALI_PHY_TEST_CHECK(table->Pr_sum_all_paths() == 0.0);
+}
+
 // The rare XY column is rescaled before the Z step. Using the destination plane's
 // scale for that predecessor changes both the total and the split path probability.
 static void check_forward_scaling()
@@ -76,5 +93,6 @@ int main()
 {
     fp_scale::initialize();
     check_silent_run_probabilities();
+    check_array_origin();
     check_forward_scaling();
 }

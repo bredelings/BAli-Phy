@@ -326,7 +326,12 @@ inline void DParrayConstrained::forward(int i2)
             i1--;
 
         //----- don't go off the boundary -----//
-        if (i1<0) continue;
+        if (i1<0)
+        {
+            // The start weight is already stored at the origin and counts toward its maximum.
+            maximum = std::max(maximum, (*this)(i2,S2));
+            continue;
+        }
 
         //---- compute arrival probability ----//
         unsigned MAX = states(i1).size();
