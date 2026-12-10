@@ -104,7 +104,9 @@ See MODEL EXPRESSIONS AND PARTITIONS below.
 
 **`-A`** _ALPHABET_, **`--alphabet`** _ALPHABET_
 : Set the sequence alphabet, for example `DNA`, `RNA`, `Amino-Acids`, or `Codons`.
-  Otherwise, an alphabet is inferred from the input. Specify codons explicitly for codon analyses.
+  BAli-Phy can also infer the alphabet from the substitution model and the sequence data.
+  Use `-A Codons` to select the codon alphabet with its default substitution model.
+  A codon model such as `-S GY94` implies the codon alphabet.
 
 **`-S`** _MODEL_, **`--smodel`** _MODEL_
 : Set the substitution model. The default depends on the alphabet. Use **`bali-phy help smodel`**

@@ -262,10 +262,12 @@ string CommandLineHelpFormatter::make_post_options_help() const
         "Try bali-phy help smodel, or use bali-phy help help to browse topics.\n";
     if (level == CommandHelpLevel::basic)
         output += "\nExamples:\n"
-                  "  Alignment and tree:      bali-phy sequences.fasta\n"
-                  "  Fixed alignment:         bali-phy aligned.fasta -I none\n"
-                  "  Codon sequences:         bali-phy coding.fasta -A Codons\n"
-                  "  Run from a config file:  bali-phy --config analysis.config\n"
-                  "  Model per partition:     bali-phy gene1.fasta gene2.fasta -S 1:HKY85 -S 2:GTR\n";
+                  "  Estimate the alignment and tree:        bali-phy sequences.fasta\n"
+                  "  Infer a tree from a fixed alignment:    bali-phy aligned.fasta -I none\n"
+                  "  Use the codon alphabet:                 bali-phy coding.fasta -A Codons\n"
+                  "  Read settings from a config file:       bali-phy --config analysis.config\n"
+                  "  Use a different model per partition:    bali-phy gene1.fasta gene2.fasta -S 1:HKY85 -S 2:GTR\n"
+                  "  Share substitution-model parameters:    bali-phy gene1.fasta gene2.fasta -L 1,2:smodel\n"
+                  "  Rooted tree for a nonreversible model:  bali-phy dna.fasta -S nonRev -T \"~UniformRootedTree(taxa)\"\n";
     return output;
 }
