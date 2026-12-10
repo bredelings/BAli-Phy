@@ -26,7 +26,7 @@ jobs:
                macos-intel-NDEBUG_DP,
                macos-xcode-arm-sanitize,
                macos-xcode-arm-assertions,
-               macos-homebrew-llvm-libcxx,
+               macos-macports-llvm-libcxx,
                windows-cross,
                windows-native-mingw
                ]
@@ -92,7 +92,7 @@ jobs:
             assertions: true
             arch: "mac-arm64"
 
-          - name: macos-homebrew-llvm-libcxx
+          - name: macos-macports-llvm-libcxx
             os: macos-latest
             compiler: llvm
             version: "N/A"
@@ -251,6 +251,12 @@ jobs:
       with:
         xcode-version: ${{ matrix.version }}
 
+    - name: Install MacPorts dependencies
+      if: runner.os == 'macOS'
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: bash .github/install-macports.sh
+
     - name: Install (macOS)
       if: runner.os == 'macOS'
       run: |
@@ -267,25 +273,17 @@ jobs:
              echo "LDFLAGS=$LDFLAGS $MIN"   >> $GITHUB_ENV
           fi
 
-          export HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 # Don't try and install python3.12
-          brew install pandoc ccache coreutils
-          brew install eigen cairo cli11 fmt zstd jemalloc
-          brew install r
-          if [ "${{ matrix.compiler }}" = "llvm" ] ; then
-            brew install llvm
-            LLVM_PREFIX="$(brew --prefix llvm)"
-            echo "LLVM_PREFIX=${LLVM_PREFIX}" >> $GITHUB_ENV
-            echo "CC=ccache ${LLVM_PREFIX}/bin/clang" >> $GITHUB_ENV
-            echo "CXX=ccache ${LLVM_PREFIX}/bin/clang++" >> $GITHUB_ENV
-            "${LLVM_PREFIX}/bin/clang++" --version
+          sudo /opt/local/bin/port -N -b install boost188
+          echo "BOOST_ROOT=/opt/local/libexec/boost/1.88" >> "$GITHUB_ENV"
+          if [ "${{ matrix.compiler }}" = "llvm" ]; then
+            sudo /opt/local/bin/port -N -b install clang-22
+            echo "CC=ccache /opt/local/bin/clang-mp-22" >> "$GITHUB_ENV"
+            echo "CXX=ccache /opt/local/bin/clang++-mp-22" >> "$GITHUB_ENV"
+            /opt/local/bin/clang++-mp-22 --version
           else
-            echo "CC=ccache clang" >> $GITHUB_ENV
-            echo "CXX=ccache clang++" >> $GITHUB_ENV
+            echo "CC=ccache /usr/bin/clang" >> "$GITHUB_ENV"
+            echo "CXX=ccache /usr/bin/clang++" >> "$GITHUB_ENV"
           fi
-
-          brew install boost
-          if [[ $(uname -m) == 'arm64' ]] ; then echo "BOOST_ROOT=/opt/homebrew" >> $GITHUB_ENV ; fi
-          echo "BOOST_ROOT=${BOOST_ROOT}"
 
     - name: ccache
       uses: hendrikmuhs/ccache-action@v1.2.27
@@ -562,13 +560,12 @@ jobs:
       if: runner.os == 'macOS'
       run: |
         python3 scripts/package-jemalloc.py "$HOME/local" \
-          --license "$(brew --prefix jemalloc)/COPYING"
+          --license "$RUNNER_TEMP/jemalloc-COPYING"
 
     - name: Ad hoc sign Mac executables and libraries
       if: runner.os == 'macOS'
       run: |
         OUTPUT=$HOME/local
-        brew install findutils file-formula
         gfind "$OUTPUT/bin" "$OUTPUT/lib/bali-phy" -maxdepth 1 -type f -print0 |
         while IFS= read -r -d '' binary; do
           mime_type=$(file -b --mime-type "$binary")
@@ -587,7 +584,7 @@ jobs:
         export UBSAN_OPTIONS=halt_on_error=1
         test_wrapper=()
         # Installed macOS binaries locate packaged libraries through their rpath. A prefix-wide
-        # DYLD_LIBRARY_PATH also changes libraries loaded by unrelated Homebrew programs such as R.
+        # DYLD_LIBRARY_PATH also changes libraries loaded by unrelated programs such as R.
         if [ -n "${BOOST_ROOT}" ] && [ "${{ runner.os }}" != "macOS" ] ; then
           export LD_LIBRARY_PATH="${BOOST_ROOT}/lib"
         fi
