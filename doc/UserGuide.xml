@@ -719,9 +719,8 @@ GTTGGTGGTGAGACCCTGGGCAGGCTGCTGGTTGTCTACCCATGGACCCAGAGGTTCTTC
     </para>
     <para>Use <userinput>bali-phy --help</userinput> or <userinput>bali-phy help</userinput>
       for commonly used options. For more specialized options, use
-      <userinput>bali-phy help advanced</userinput>, <userinput>bali-phy help expert</userinput>,
-      or <userinput>bali-phy help developer</userinput>. Each level includes the options
-      from the preceding levels.</para>
+      <userinput>bali-phy help advanced</userinput>. To include compiler and debugging options as well,
+      use <userinput>bali-phy help developer</userinput>.</para>
 
     </section>
 

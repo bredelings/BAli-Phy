@@ -25,7 +25,6 @@ std::optional<CommandHelpLevel> help_level(const string& name)
 {
     if (name == "basic") return CommandHelpLevel::basic;
     if (name == "advanced") return CommandHelpLevel::advanced;
-    if (name == "expert") return CommandHelpLevel::expert;
     if (name == "developer") return CommandHelpLevel::developer;
     return {};
 }
@@ -186,10 +185,10 @@ class CLI11CommandParser
                 CommandHelpLevel::advanced)->type_name("SEED");
         auto* package_paths = composing_option(show_at(app.add_option("-P,--package-path", global.package_paths,
                                                                       "Directories to search for packages"),
-                                                       CommandHelpLevel::expert)->type_name("DIR"));
+                                                       CommandHelpLevel::advanced)->type_name("DIR"));
         help_formatter->set_package_paths(package_paths);
         composing_option(show_at(app.add_option("--set", global.settings, "Set key=<value>"),
-                                 CommandHelpLevel::expert)->type_name("KEY=VALUE"));
+                                 CommandHelpLevel::advanced)->type_name("KEY=VALUE"));
 
         show_at(app.add_flag("--dump-parsed", compiler.dump_parsed, "Show parser output"),
                 CommandHelpLevel::developer);
@@ -287,13 +286,13 @@ class CLI11CommandParser
                                  CommandHelpLevel::basic)->type_name("TARGET"));
         composing_option(show_at(infer_options->add_option("--variables", infer.variables,
                                                            "Variable definitions"),
-                                 CommandHelpLevel::basic)->type_name("DEFINITIONS"));
+                                 CommandHelpLevel::advanced)->type_name("DEFINITIONS"));
         composing_option(show_at(infer_options->add_option("-L,--link", infer.links, "Link partitions"),
                                  CommandHelpLevel::basic)->type_name("PARTITIONS"));
         show_at(infer_options->add_option("--subst-rates", infer.subst_rates, "Substitution rates model"),
-                CommandHelpLevel::basic)->type_name("MODEL")->capture_default_str();
+                CommandHelpLevel::advanced)->type_name("MODEL")->capture_default_str();
         show_at(infer_options->add_option("--indel-rates", infer.indel_rates, "Indel rates model"),
-                CommandHelpLevel::basic)->type_name("MODEL")->capture_default_str();
+                CommandHelpLevel::advanced)->type_name("MODEL")->capture_default_str();
     }
 
     /// CLI11 processes config files at the root; present this option as part of the inference interface.

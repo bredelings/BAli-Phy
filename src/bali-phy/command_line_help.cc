@@ -17,7 +17,6 @@ string to_string(CommandHelpLevel level)
     {
         case CommandHelpLevel::basic: return "basic";
         case CommandHelpLevel::advanced: return "advanced";
-        case CommandHelpLevel::expert: return "expert";
         case CommandHelpLevel::developer: return "developer";
     }
     std::terminate();

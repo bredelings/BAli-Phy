@@ -69,9 +69,8 @@ Look at the list of command line options:
 % bali-phy -h     | less
 % bali-phy --help | less
 % bali-phy help   | less
-By default, not all the options are shown.  To see more options, try:
+For more specialized options, try:
 % bali-phy help advanced | less
-% bali-phy help expert   | less
 </para>
 <para>All bali-phy tools also take <userinput>--help</userinput>.
 % alignment-thin --help | less

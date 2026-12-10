@@ -213,9 +213,9 @@ assigning a model twice to the same partition.
 
 # ADVANCED COMMANDS
 
-These commands support standalone programming and compiler inspection. For additional help,
-**`bali-phy help advanced`**, **`bali-phy help expert`**, and **`bali-phy help developer`** show
-successively more detailed command-line help.
+These commands support standalone programming and compiler inspection. Run **`bali-phy help advanced`**
+for the basic and advanced options. Run **`bali-phy help developer`** to include compiler and debugging
+options as well.
 
 **bali-phy run** _PROGRAM_ [_ARGUMENT_ ...]
 : Load a standalone Haskell program and evaluate its `main` function. Put BAli-Phy options

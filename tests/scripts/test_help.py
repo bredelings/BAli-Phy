@@ -105,7 +105,7 @@ def main():
     before_examples, _, examples = top_level.partition("\nExamples:\n")
     if "bali-phy help help" not in before_examples or "bali-phy sequences.fasta" not in examples:
         raise AssertionError("basic help should show analysis examples after the topic guidance")
-    for higher_level in (advanced, run_help(args, "expert"), developer):
+    for higher_level in (advanced, developer):
         if "bali-phy help help" not in higher_level or "\nExamples:\n" in higher_level:
             raise AssertionError("higher help levels should end with topic guidance")
 
@@ -122,10 +122,26 @@ def main():
     ):
         if usage not in advanced:
             raise AssertionError(f"advanced help omitted usage: {usage}")
-    if "`bali-phy help` to see fewer options" not in advanced:
-        raise AssertionError("advanced help did not point back to basic help")
-    if "to see more options" not in advanced:
-        raise AssertionError("advanced help did not point to the next help level")
+    # A missing or misplaced option can still parse successfully. Check the displayed sections
+    # while specialized inference and global options first appear at the advanced level.
+    for section, options in (
+        ("Global options:", ("--package-path DIR", "--set KEY=VALUE")),
+        ("Infer options:", ("--variables DEFINITIONS", "--subst-rates MODEL", "--indel-rates MODEL")),
+    ):
+        for option in options:
+            if option in top_level:
+                raise AssertionError(f"basic help included {option}")
+            for page in (advanced, developer):
+                if page.count(option) != 1 or option not in between(page, section, "\n\n"):
+                    raise AssertionError(f"expected {option} once under {section}")
+
+    # Each link should name the adjacent level while help pages provide more/fewer navigation.
+    for page, command, direction in (
+        (top_level, "help advanced", "more"), (advanced, "help developer", "more"),
+        (advanced, "help", "fewer"), (developer, "help advanced", "fewer"),
+    ):
+        if f"`bali-phy {command}` to see {direction} options" not in re.sub(r"\x1b\[[0-9;]*m", "", page):
+            raise AssertionError(f"missing navigation to bali-phy {command}")
 
     for usage in (
         "bali-phy [OPTIONS] type NAME",
@@ -180,6 +196,15 @@ def main():
         # Wine uses Windows path-list separators; relative paths work in its mapped working directory.
         separator = ";" if args.wrapper or os.name == "nt" else ":"
         local_args.package_path = args.package_path + separator + temporary
+
+        # A hidden level alias could still intercept package help even if navigation is correct.
+        # Keep this lookup while packages can supply a topic named expert.
+        package_help = Path(temporary) / "help"
+        package_help.mkdir()
+        (package_help / "expert.txt").write_text("Expert topic from the test package.")
+        if "Expert topic from the test package." not in run_help(local_args, "expert"):
+            raise AssertionError("help expert did not display the package topic")
+
         text = re.sub(r"\x1b\[[0-9;]*m", "", run_help(local_args, "%+%"))
         if "(x: a) %+% (y: a) -> a" not in text or "Arguments" in text:
             raise AssertionError("operator help required fixity or displayed empty argument details")

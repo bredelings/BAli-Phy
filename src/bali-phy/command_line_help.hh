@@ -11,7 +11,6 @@ enum class CommandHelpLevel
 {
     basic,
     advanced,
-    expert,
     developer
 };
 
