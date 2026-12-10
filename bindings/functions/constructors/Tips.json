@@ -15,6 +15,8 @@
     "title": "Condition on the tip count",
     "description": "Conditions the process on having n tips. The count must match the supplied taxa.",
     "see": [
+        "Unconditioned",
+        "Surviving",
         "Yule",
         "BirthDeath"
     ]

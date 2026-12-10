@@ -9,6 +9,9 @@
     "title": "Condition on survival",
     "description": "Conditions an origin start on leaving sampled descendants. Redundant for Crown, and for the Yule process without extinction.",
     "see": [
+        "Origin",
+        "Crown",
+        "Unconditioned",
         "Yule",
         "BirthDeath"
     ]

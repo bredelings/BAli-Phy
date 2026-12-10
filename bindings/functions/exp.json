@@ -11,5 +11,6 @@
     ],
     "title": "The exponential function",
     "description": "Returns e raised to the power x.",
-    "examples": ["exp(0)  # Returns 1"]
+    "examples": ["exp(0)  # Returns 1"],
+    "see": ["log", "pow"]
 }

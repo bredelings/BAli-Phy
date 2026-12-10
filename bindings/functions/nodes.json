@@ -13,5 +13,6 @@
             "description": "The tree"
         }
     ],
-    "description": "Return the set of node identifiers, including both tips and internal nodes."
+    "description": "Return the set of node identifiers, including both tips and internal nodes.",
+    "see": ["branches"]
 }

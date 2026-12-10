@@ -17,5 +17,6 @@
         }
     ],
     "title":"The scaleBy function",
-    "description": "Returns a version of `submodel` with the rate multiplied by `factor`."
+    "description": "Returns a version of `submodel` with the rate multiplied by `factor`.",
+    "see": ["scaleTo"]
 }

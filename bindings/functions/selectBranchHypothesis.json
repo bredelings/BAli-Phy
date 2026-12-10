@@ -17,5 +17,6 @@
             "description": "Category assignments for each branch, one entry per hypothesis"
         }
     ],
-    "description": "Select the category at the given zero-based position in each branch vector. Empty vectors give category 0. Nonempty vectors must have the same length."
+    "description": "Select the category at the given zero-based position in each branch vector. Empty vectors give category 0. Nonempty vectors must have the same length.",
+    "see": ["numberBranchHypotheses", "BranchModel_test"]
 }

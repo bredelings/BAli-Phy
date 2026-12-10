@@ -11,5 +11,6 @@
             "description": "The numbered category assigned to each branch."
         }
     ],
-    "description": "Return the number of branch categories, which must be numbered consecutively from 0."
+    "description": "Return the number of branch categories, which must be numbered consecutively from 0.",
+    "see": ["numberHypothesisBranchCategories", "BranchModel"]
 }

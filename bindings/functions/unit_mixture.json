@@ -22,6 +22,7 @@
         "n_components(unit_mixture(HKY85))"
     ],
     "see": [
-        "n_components"
+        "n_components",
+        "mixture"
     ]
 }

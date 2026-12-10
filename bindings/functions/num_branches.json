@@ -12,5 +12,6 @@
         }
     ],
     "description": "Get the number of branches of a tree.",
-    "examples" : ["num_branches(tree)"]
+    "examples" : ["num_branches(tree)"],
+    "see": ["branches", "branches_list"]
 }

@@ -12,5 +12,6 @@
             "description": "Category assignments for each branch, one entry per hypothesis"
         }
     ],
-    "description": "Return the number of branch categories used across all hypotheses, including category 0. Categories must be numbered consecutively from 0."
+    "description": "Return the number of branch categories used across all hypotheses, including category 0. Categories must be numbered consecutively from 0.",
+    "see": ["numberBranchHypotheses", "numberBranchCategories", "BranchModel_test"]
 }

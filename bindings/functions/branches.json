@@ -17,6 +17,7 @@
     "see": [
         "branches_list",
         "num_branches",
-        "branch_length"
+        "branch_length",
+        "nodes"
     ]
 }

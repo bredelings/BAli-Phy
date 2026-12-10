@@ -19,6 +19,7 @@
     ],
     "see": [
         "ordered_letter_pairs",
+        "GTR_sym",
         "number_pairs"
     ]
 }

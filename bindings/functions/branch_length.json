@@ -18,5 +18,5 @@
     ],
     "title": "The length of a branch",
     "description": "Return the length of branch b in tree. Units depend on how the tree was constructed; they are not necessarily substitutions per site.",
-    "see": ["branches_list"]
+    "see": ["branches_list", "branches"]
 }

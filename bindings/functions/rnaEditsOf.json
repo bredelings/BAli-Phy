@@ -18,7 +18,8 @@
         "ordered_letters(rnaEditsOf(RNA))"
     ],
     "see": [
-        "RNA",
-        "getNucleotides"
+        "RNAEdit",
+        "getNucleotides",
+        "RNA"
     ]
 }

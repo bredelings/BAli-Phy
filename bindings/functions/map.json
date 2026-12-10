@@ -16,5 +16,6 @@
         }
     ],
     "description": "Apply f to each element of xs, preserving the container's structure. For a list, the result has the same length and element order. The function may change the element type.",
-    "examples": ["map(|x: x+1|, [1,2,3])  # Returns [2,3,4]"]
+    "examples": ["map(|x: x+1|, [1,2,3])  # Returns [2,3,4]"],
+    "see": ["zipWith"]
 }

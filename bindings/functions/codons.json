@@ -27,8 +27,8 @@
         "length(ordered_letters(codons(DNA)))"
     ],
     "see": [
-        "triplets",
         "standard_code",
+        "triplets",
         "getAminoAcids"
     ]
 }

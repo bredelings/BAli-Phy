@@ -22,5 +22,6 @@
     ],
     "description": "Apply f to corresponding pairs of elements from xs and ys, preserving their order. The result stops at the end of the shorter list; unmatched elements are ignored.",
     "examples": ["zipWith(|x y: x+y|, [1,2,3], [4,5])  # Returns [5,7]"],
-    "title": "Combine corresponding list elements"
+    "title": "Combine corresponding list elements",
+    "see": ["zip", "map"]
 }
