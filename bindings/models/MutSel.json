@@ -20,7 +20,7 @@
 	    "description": "Scaled selection coefficients (2Ns), keyed by stateNames(submodel)"
         }
     ],
-    "examples": ["GTR +> x3 +> MutSel +> dNdS","GTR +> x2 +> MutSel"],
+    "examples": ["HKY85 +> x3 +> dNdS +> MutSel  # FMutSel (CODEML CodonFreq=7)","GTR +> x2 +> MutSel"],
     "extract": "all",
     "see": ["FMutSel", "MutSelAA", "stateNames", "MNM"],
     "citation":{"type": "article",
