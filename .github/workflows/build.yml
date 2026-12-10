@@ -134,8 +134,8 @@ jobs:
         x86_64-w64-mingw32ucrt-g++ -v
         dpkg-query -W g++-mingw-w64-ucrt64 gcc-mingw-w64-ucrt64-runtime wine64
 
-    - uses: actions/checkout@v6
-    - uses: actions/setup-python@v6
+    - uses: actions/checkout@v7
+    - uses: actions/setup-python@v7
       if: matrix.name != 'windows-cross'
       with:
         python-version: 3.12
@@ -288,7 +288,7 @@ jobs:
           echo "BOOST_ROOT=${BOOST_ROOT}"
 
     - name: ccache
-      uses: hendrikmuhs/ccache-action@v1.2.23
+      uses: hendrikmuhs/ccache-action@v1.2.27
       with:
          install: ${{ runner.os == 'Linux' && 'binary' || 'detect' }}
          max-size: ${{ matrix.name == 'ubuntu-gcc-15-sanitize' && '1G' || '500M' }}
@@ -393,7 +393,7 @@ jobs:
         meson setup build --prefix=$HOME/local --buildtype=release -Dtest_seed="$seed" "${cpp_options[@]}" ${ARGS}
 
     - name: Upload meson log if configure failed
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       if: failure()
       with:
         name: meson-log-${{ matrix.name }}
@@ -649,7 +649,7 @@ jobs:
         fi
 
     - name: Upload tests if they failed
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       if: failure() && env.INSTALLS_COMPLETE == 'true'
       with:
         name: tests-${{ matrix.name }}
@@ -658,7 +658,7 @@ jobs:
     - name: Get committer email
       if: failure() && env.INSTALLS_COMPLETE == 'true'
       id: get_email
-      uses: actions/github-script@v7
+      uses: actions/github-script@v9
       with:
         script: |
           const commit = await github.rest.repos.getCommit({
@@ -671,7 +671,7 @@ jobs:
 
     - name: Email notification for upterm session
       if: failure() && env.INSTALLS_COMPLETE == 'true'
-      uses: dawidd6/action-send-mail@v3
+      uses: dawidd6/action-send-mail@v24
       with:
         server_address: smtp.gmail.com
         server_port: 465
@@ -693,7 +693,7 @@ jobs:
 
     - name: Setup upterm session on failure
       if: failure() && env.INSTALLS_COMPLETE == 'true'
-      uses: owenthereal/action-upterm@v1
+      uses: owenthereal/action-upterm@v2
       with:
         limit-access-to-actor: true
         wait-timeout-minutes: 30
