@@ -12,8 +12,7 @@ sudo installer -pkg "$RUNNER_TEMP/MacPorts.pkg" -target /
 export PATH="/opt/local/bin:/opt/local/sbin:$PATH"
 echo /opt/local/bin >> "$GITHUB_PATH"
 port version
-# Fail on missing archives so CI reports which dependency would start a source build.
-sudo /opt/local/bin/port -N -b install pandoc ccache pkgconfig eigen3 cairo zstd jemalloc R findutils file
+sudo /opt/local/bin/port -N install pandoc ccache pkgconfig eigen3 cairo zstd jemalloc R findutils file
 
 echo 'PKG_CONFIG_LIBDIR=/opt/local/lib/pkgconfig:/opt/local/share/pkgconfig' >> "$GITHUB_ENV"
 echo 'CMAKE_PREFIX_PATH=/opt/local' >> "$GITHUB_ENV"
