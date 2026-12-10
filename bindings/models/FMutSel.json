@@ -34,6 +34,10 @@
     ],
     "description": "FMutSel is the mutation-selection codon model of Yang and Nielsen (2008), with a separate fitness for each codon.\n\nFMutSel can be constructed as submodel +> x3 +> dNdS +> MutSel. MutSel is the fitness modifier applied to an input rate matrix. FMutSel supplies the complete model.\n\nStationary nucleotide inputs produce stationary codon models, whether reversible or not.\n\nFor non-equilibrium inputs, codon root frequencies are calculated from the nucleotide root frequencies; fitnesses and omega do not change them.",
     "extract": "all",
+    "examples": [
+        "FMutSel(submodel=HKY85)",
+        "HKY85 +> x3 +> dNdS +> MutSel  # The same model built from its components"
+    ],
     "see": ["MutSel", "FMutSel0", "dNdS", "x3"],
     "citation":{"type": "article",
 		"title": "Mutation-Selection Models of Codon Substitution and Their Use to Estimate Selective Strengths on Codon Usage",
