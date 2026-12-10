@@ -5,6 +5,7 @@
 #include <set>
 #include <regex>
 #include <list>
+#include <numeric>
 #include <string_view>
 #include <filesystem>
 #include <boost/algorithm/string/replace.hpp>
@@ -534,6 +535,36 @@ string excerpt(const std::u32string& line, size_t pos, size_t length)
     return result;
 }
 
+// Optimal string alignment distance between prefixes. The last edit is an insertion,
+// deletion, substitution, or one swap of the last two characters. A swap uses the row
+// from two steps back so overlapping transpositions cannot reuse a character.
+optional<size_t> spelling_distance(const std::u32string& a, const std::u32string& b)
+{
+    if (a.empty()) return {};
+    if (a == b) return 0;
+    size_t shorter = std::min(a.size(), b.size());
+    if (shorter < 3) return {};
+    size_t limit = shorter < 6 ? 1 : 2;
+    if (std::max(a.size(), b.size()) - shorter > limit) return {};
+
+    vector<size_t> previous(b.size()+1), older(b.size()+1), row(b.size()+1);
+    std::iota(previous.begin(), previous.end(), size_t{0});
+    for (size_t i = 1; i <= a.size(); ++i)
+    {
+        row[0] = i;
+        for (size_t j = 1; j <= b.size(); ++j)
+        {
+            row[j] = std::min({previous[j]+1, row[j-1]+1, previous[j-1]+(a[i-1] != b[j-1])});
+            if (i >= 2 and j >= 2 and a[i-1] == b[j-2] and a[i-2] == b[j-1])
+                row[j] = std::min(row[j], older[j-2]+1);
+        }
+        older.swap(previous);
+        previous.swap(row);
+    }
+    if (previous.back() > limit) return {};
+    return previous.back();
+}
+
 enum Field {name_field, title_field, body_field, detail_field};
 
 struct HelpSearch
@@ -543,6 +574,7 @@ struct HelpSearch
     // Retain one excerpt per canonical topic even when several fields or aliases match.
     using Rank = std::pair<int,Field>;
     map<string,std::pair<Rank,string>> matches;
+    map<string,size_t> spellings;
 
     // A later whole-term occurrence outranks an earlier substring in the same field.
     void consider(const string& topic, Field field, const string& text, const string& title = {})
@@ -550,6 +582,12 @@ struct HelpSearch
         if (query.empty()) return;
         auto line = search_line(text);
         auto lower = lowercase(line);
+        if (field == name_field)
+            if (auto distance = spelling_distance(query, lower))
+            {
+                auto [it, inserted] = spellings.emplace(topic, *distance);
+                if (not inserted) it->second = std::min(it->second, *distance);
+            }
         size_t best = lower.find(query);
         if (best == string::npos) return;
         int quality = 2;
@@ -603,17 +641,47 @@ struct HelpSearch
         for (const auto& [topic, hit]: matches)
             ordered.emplace_back(hit.first, topic);
         std::sort(ordered.begin(), ordered.end());
-        if (ordered.empty())
+        // A direct lookup can offer both kinds of help. Leave room for a literal hit
+        // when there is one and show each destination once across the two lists.
+        std::set<string> shown;
+        if (not explicit_search or ordered.empty())
         {
-            cout<<"No matching help topics. Run `bali-phy help topics` to browse.\n";
-            return;
+            vector<std::pair<size_t,string>> nearest;
+            for (const auto& [topic, distance]: spellings)
+                nearest.emplace_back(distance, topic);
+            std::sort(nearest.begin(), nearest.end());
+            size_t limit = ordered.empty() ? 5 : 4;
+            if (nearest.size() > limit) nearest.resize(limit);
+            if (not nearest.empty()) cout<<"Did you mean?\n";
+            for (const auto& [distance, topic]: nearest)
+            {
+                cout<<"  "<<topic<<"\n";
+                shown.insert(topic);
+            }
         }
-        cout<<"Matching help topics:\n";
-        if (not explicit_search and ordered.size() > 5) ordered.resize(5);
+        bool heading = false;
+        size_t omitted = 0;
         for (const auto& [rank, topic]: ordered)
+        {
+            if (shown.contains(topic)) continue;
+            if (not explicit_search and shown.size() == 5)
+            {
+                ++omitted;
+                continue;
+            }
+            if (not heading)
+            {
+                if (not shown.empty()) cout<<"\n";
+                cout<<"Matching help topics:\n";
+                heading = true;
+            }
             cout<<"  "<<topic<<"    "<<matches.at(topic).second<<"\n";
-        if (matches.size() > ordered.size())
-            cout<<"Use `bali-phy help --search TERM` to see all "<<matches.size()<<" matches.\n";
+            shown.insert(topic);
+        }
+        if (omitted)
+            cout<<omitted<<" more matches. Run `bali-phy help --search TERM` to see them all.\n";
+        if (shown.empty())
+            cout<<"No matching help topics. Run `bali-phy help topics` to browse.\n";
     }
 };
 
@@ -621,7 +689,7 @@ struct HelpSearch
 void search_help(const string& term, const map<vector<string>,string>& files, const Rules& rules,
                  const CommandLineHelpFormatter& formatter, bool explicit_search)
 {
-    HelpSearch search{lowercase(search_line(term)), {}};
+    HelpSearch search{lowercase(search_line(term)), {}, {}};
     std::set<string> option_topics;
     for (const auto& [path, text]: files)
     {

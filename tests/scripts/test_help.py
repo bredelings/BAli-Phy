@@ -274,6 +274,19 @@ def main():
         if command_result(args, "help", *arguments).returncode == 0:
             raise AssertionError(f"accepted invalid search arguments {arguments}")
 
+    # Misspellings belong to topic names, including their aliases. In particular a typo
+    # in an example's CODEML setting must never lead to the other fitness model.
+    for term in ("MutSe1", "MutSle", "MUtsEL", "MutXSelY"):
+        if "Did you mean?\n  MutSel\n" not in run_help(args, term):
+            raise AssertionError(f"missing spelling suggestion for {term}")
+    if "  pdf\n" not in run_help(args, "--search", "densitty"):
+        raise AssertionError("misspelled synonym did not suggest its canonical topic")
+    for term in ("M9", "CodonFreq=9", "no-such-binding-12345"):
+        if "No matching help topics" not in run_help(args, term):
+            raise AssertionError(f"spurious suggestions for {term}")
+    if "Did you mean?" in run_help(args, "--search", "MutSel"):
+        raise AssertionError("explicit search mixed spelling suggestions into literal matches")
+
     models = run_help(args, "models")
     if "Covarion/" not in models:
         raise AssertionError("model help did not mark Covarion as having subtopics")
