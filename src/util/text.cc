@@ -7,25 +7,49 @@
 #include "util/string/convert.hh"
 #include <cstdlib>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <sys/ioctl.h>
+#include <unistd.h>
+#endif
+
 using std::string;
 using std::vector;
 using std::list;
 using std::optional;
 
-// Read the configured terminal width before applying margins specific to a layout.
+// Read the width configured for output that may be redirected to a file or pipe.
+static int configured_columns()
+{
+    if (const char* value = std::getenv("COLUMNS"))
+        return can_be_converted_to<int>(value).value_or(80);
+    return 80;
+}
+
+// Help search prints directly to stdout. Its actual window size takes precedence over COLUMNS.
 int terminal_columns()
 {
-    string col_string;
-    const char* s = std::getenv( "COLUMNS" );
-    if (s)
-        col_string = s;
-
-    return can_be_converted_to<int>(col_string).value_or(80);
+#ifdef _WIN32
+    CONSOLE_SCREEN_BUFFER_INFO info;
+    if (GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &info) and
+        info.srWindow.Right >= info.srWindow.Left)
+        return info.srWindow.Right - info.srWindow.Left + 1;
+#else
+    winsize size{};
+    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0 and size.ws_col > 0)
+        return size.ws_col;
+#endif
+    int width = configured_columns();
+    return width > 0 ? width : 80;
 }
 
 int terminal_width()
 {
-    return std::max(50, terminal_columns()) - 2;
+    return std::max(50, configured_columns()) - 2;
 }
 
 string pad(const string& s, int n)
