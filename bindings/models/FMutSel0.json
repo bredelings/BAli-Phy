@@ -33,7 +33,7 @@
 	}
     ],
     "extract": "all",
-    "description": "FMutSel0 is the mutation-selection codon model of Yang and Nielsen (2008), with one fitness per amino acid, shared by synonymous codons.\n\nWith default arguments, it is equivalent to GTR +> x3 +> MutSelAA +> dNdS. MutSelAA is the fitness modifier applied to an input rate matrix; FMutSel0 supplies the complete model.\n\nStationary nucleotide inputs produce stationary codon models, whether reversible or not.\n\nFor non-equilibrium inputs, codon root frequencies are calculated from the nucleotide root frequencies; fitnesses and omega do not change them.",
+    "description": "FMutSel0 is the mutation-selection codon model of Yang and Nielsen (2008), with one fitness per amino acid, shared by synonymous codons.\n\nFMutSel0 can be constructed as submodel +> x3 +> dNdS +> MutSelAA. MutSelAA is the fitness modifier applied to an input rate matrix. FMutSel0 supplies the complete model.\n\nStationary nucleotide inputs produce stationary codon models, whether reversible or not.\n\nFor non-equilibrium inputs, codon root frequencies are calculated from the nucleotide root frequencies; fitnesses and omega do not change them.",
     "see": ["MutSelAA", "FMutSel", "dNdS", "x3"],
     "citation":{"type": "article",
 		"title": "Mutation-Selection Models of Codon Substitution and Their Use to Estimate Selective Strengths on Codon Usage",
