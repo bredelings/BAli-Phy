@@ -1,4 +1,4 @@
-# 4.4 (unreleased)
+# 4.4 (Dec 10, 2026)
 
 ## Breaking changes
 

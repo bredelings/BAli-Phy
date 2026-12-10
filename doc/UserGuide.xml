@@ -1,5 +1,5 @@
 <!DOCTYPE article [
-<!ENTITY  version        "4.3"         >
+<!ENTITY  version        "4.4"         >
 
 <!ENTITY  source.file       "&version;.tar.gz"         >
 <!ENTITY  ubuntu2604.file   "bali-phy-&version;-ubuntu-26.04.tar.gz"         >
