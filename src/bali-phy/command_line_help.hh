@@ -3,6 +3,7 @@
 
 #include <filesystem>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -54,6 +55,9 @@ public:
     void set_displayed_global_options(const CLI::App* command, std::vector<const CLI::Option*> options);
     void show_with(const CLI::App* command, const CLI::Option* option,
                    CommandHelpLevel minimum_level);
+
+    bool uses_command_help_file(const std::string& name) const;
+    std::map<std::string, std::vector<std::string>> searchable_help(const std::set<std::string>& option_topics) const;
 
     std::string make_help(const CLI::App* app, std::string name, CLI::AppFormatMode mode) const override;
     std::string make_usage(const CLI::App* app, std::string name) const override;

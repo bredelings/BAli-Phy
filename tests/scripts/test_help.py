@@ -195,6 +195,23 @@ def main():
         separator = ";" if args.wrapper or os.name == "nt" else ":"
         local_args.package_path = args.package_path + separator + temporary
 
+        # Direct help and search must select the same package when command pages overlap.
+        # A single installed print page cannot exercise package order.
+        markers = ("amberCommandPage", "violetCommandPage")
+        for marker in markers:
+            commands = Path(temporary) / marker / "help" / "commands"
+            commands.mkdir(parents=True)
+            (commands / "print.txt").write_text(marker)
+        for first, second in (markers, markers[::-1]):
+            packages = separator.join(str(Path(temporary) / marker) for marker in (first, second))
+            command_args = argparse.Namespace(**vars(args))
+            command_args.package_path = "--package-path=" + packages
+            direct = run_help(command_args, "print")
+            if (first not in direct or second in direct
+                    or "print" not in run_help(command_args, "--search", first)
+                    or "print" in run_help(command_args, "--search", second)):
+                raise AssertionError(f"command help and search disagree for package order {packages}")
+
         # A hidden level alias could still intercept package help even if navigation is correct.
         # Keep this lookup while packages can supply a topic named expert.
         package_help = Path(temporary) / "help"
@@ -217,6 +234,9 @@ def main():
                 "z: An explanation." not in details or "explanation.." in details):
             raise AssertionError("argument help lost defaults or retained empty/duplicate punctuation")
 
+        if "  helpDetailsTest " not in run_help(local_args, "--search", "an explanation"):
+            raise AssertionError("search missed an argument description in the active package")
+
         # Rule loading must reject result-dependent construction before Haskell evaluation.
         # Existing catalogue rules exercise successful reports but cannot cover invalid dependencies.
         base = {"name": "resultReferenceTest", "result_type": "Double", "call": "1.0", "args": [],
@@ -238,6 +258,21 @@ def main():
             result = command_result(local_args, "help", "resultReferenceTest")
             if result.returncode == 0 or diagnostic not in result.stderr:
                 raise AssertionError("missing @result diagnostic: " + result.stdout + result.stderr)
+
+    # Whole-name mentions in examples must survive competition from longer model names.
+    # An explicit search can list them all, including when direct lookup opens a binding.
+    results = run_help(args, "--search", "FMutSel").splitlines()
+    if not (results[1].startswith("  FMutSel ") and results[2].startswith("  MutSel ") and len(results) > 6):
+        raise AssertionError(f"search lost the exact name or its modular construction: {results}")
+    matches = run_help(args, "CodonFreq=7")
+    if "HKY85 +> x3 +> dNdS +> MutSel" not in matches or "CodonFreq=6" in matches:
+        raise AssertionError("literal search lost punctuation or clipped a short example")
+    for term, topic in (("Show parser output", "developer"), ("--smodel", "smodel")):
+        if f"  {topic} " not in run_help(args, "--search", term):
+            raise AssertionError(f"no help destination for CLI option matching {term}")
+    for arguments in (("--search", ""), ("M7", "--search", "M3"), ("--search",)):
+        if command_result(args, "help", *arguments).returncode == 0:
+            raise AssertionError(f"accepted invalid search arguments {arguments}")
 
     models = run_help(args, "models")
     if "Covarion/" not in models:

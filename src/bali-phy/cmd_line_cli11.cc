@@ -139,6 +139,7 @@ class CLI11CommandParser
     TypeCommand type;
     TestModuleCommand test_module;
     HelpCommand help;
+    std::optional<string> search_term;
 
     CLI::Option* verbosity_option = nullptr;
     CLI::Option* config_option = nullptr;
@@ -340,8 +341,9 @@ class CLI11CommandParser
 
         help_app = show_command(app.add_subcommand("help", "Show command or model-language help"),
                                 CommandHelpLevel::basic, "help [TOPIC]");
-        show_at(help_app->add_option("TOPIC", help.topic, "Help topic"),
-                CommandHelpLevel::basic)->type_name("");
+        auto* topic = help_app->add_option("TOPIC", help.topic, "Help topic");
+        show_at(topic, CommandHelpLevel::basic)->type_name("");
+        help_app->add_option("--search", search_term, "Search all help topics")->type_name("TERM")->excludes(topic);
     }
 
     /// Print level or command help requested through the help subcommand; other topics continue to main.
@@ -349,6 +351,13 @@ class CLI11CommandParser
     {
         if (not help_app->parsed()) return;
 
+        if (search_term)
+        {
+            if (search_term->find_first_not_of(" \t\r\n") == string::npos)
+                throw myexception()<<"--search requires a nonempty search term";
+            show_help(*search_term, get_package_paths(result.global.package_paths), *help_formatter, true);
+            std::exit(0);
+        }
         if (not help.topic)
         {
             help_formatter->set_level(CommandHelpLevel::basic);
@@ -367,7 +376,7 @@ class CLI11CommandParser
             std::exit(0);
         }
 
-        show_help(*help.topic, get_package_paths(result.global.package_paths));
+        show_help(*help.topic, get_package_paths(result.global.package_paths), *help_formatter);
         std::exit(0);
     }
 

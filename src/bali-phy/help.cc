@@ -1,8 +1,11 @@
 #include "help.hh"
+#include "command_line_help.hh"
 
 #include <algorithm>
+#include <set>
 #include <regex>
 #include <list>
+#include <string_view>
 #include <filesystem>
 #include <boost/algorithm/string/replace.hpp>
 #include <boost/algorithm/string.hpp>
@@ -19,6 +22,8 @@
 #include "models/parse.hh"
 #include "computation/haskell/ids.hh"
 #include "util/text.hh"
+#include "util/utf8.hh"
+#include "util/unicode.hh"
 #include "util/ptree.hh"
 
 using std::string;
@@ -398,9 +403,11 @@ void show_topic_list(std::ostream& o, const vector<string>& topics)
 	o<<"\nA trailing / marks a topic with subtopics; it may be included or omitted.\n";
 }
 
-ptree load_help_files(const std::vector<fs::path>& package_paths)
+// Keep package prose in source form until either displaying it or searching its contents.
+static map<vector<string>,string> read_help_files(const vector<fs::path>& package_paths,
+                                                const CommandLineHelpFormatter* formatter = nullptr)
 {
-    ptree help;
+    map<vector<string>,string> files;
 
     // 1. Load help from Markdown files in the help/ directory
     for(auto& package_path: package_paths)
@@ -413,32 +420,55 @@ ptree load_help_files(const std::vector<fs::path>& package_paths)
 		auto abs_path = fs::canonical(dir_entry.path());
 		if (not fs::is_directory(abs_path) and abs_path.extension() == ".txt")
 		{
-		    string content = boost::trim_copy(read_file(abs_path, "help file"));
-
-		    auto rel_path = fs::relative(dir_entry.path(), path);
-		    content = pseudo_markdown(content)+"\n";
-		    help.make_path(get_path(rel_path)).put_value(content);
+		    auto rel_path = dir_entry.path().lexically_relative(path);
+		    if (formatter and rel_path.parent_path() == "commands" and
+		        formatter->uses_command_help_file(rel_path.stem().string()))
+		    {
+		        // Use the same package file as direct command help. Other topics allow later
+		        // packages to replace earlier pages. The topic listing only uses the keys.
+		        if (dir_entry.path() != check_file_in_path(package_paths, "help" / rel_path))
+		            continue;
+		    }
+		    else
+		        rel_path = fs::relative(dir_entry.path(), path);
+		    files[get_path(rel_path)] = boost::trim_copy(read_file(abs_path, "help file"));
 		}
 	    }
     }
 
-    // 2. Load help from JSON files in the bindings/ directory
-    Rules R(package_paths);
-    for(auto& [_,rule]: R.get_rules())
-    {
-	vector<string> category = rule.docs.category;
-	category.push_back(rule.name);
-	string text = get_help_for_rule(rule);
-	help.make_path(category).put_value(text);
-        // Ordinary synonyms share the canonical help; actual binding names take precedence.
-        for (const auto& synonym: rule.synonyms)
-            if (R.get_rule_for_func(synonym)->name == rule.name)
-            {
-                category.back() = synonym;
-                help.make_path(category).put_value(text);
-            }
-    }
+    return files;
+}
 
+// Build all paths for browsing and exact lookup. Only the requested page needs terminal
+// formatting; a trailing slash can request subtopics unless the full name is itself a topic.
+static ptree make_help_tree(const map<vector<string>,string>& files, const Rules& rules, std::string_view requested = {})
+{
+    auto wants_text = [requested](const string& name)
+    {
+        return name == requested or (requested.ends_with('/') and name == requested.substr(0, requested.size()-1));
+    };
+    ptree help;
+    for (const auto& [path, text]: files)
+    {
+        auto& page = help.make_path(path);
+        if (wants_text(path.back())) page.put_value(pseudo_markdown(text)+"\n");
+    }
+    for (const auto& [_, rule]: rules.get_rules())
+    {
+        auto path = rule.docs.category;
+        path.push_back(rule.name);
+        // Ordinary synonyms share the canonical help; actual binding names take precedence.
+        auto add_page = [&](const string& name)
+        {
+            path.back() = name;
+            auto& page = help.make_path(path);
+            if (wants_text(name)) page.put_value(get_help_for_rule(rule));
+        };
+        add_page(rule.name);
+        for (const auto& synonym: rule.synonyms)
+            if (rules.get_rule_for_func(synonym)->name == rule.name)
+                add_page(synonym);
+    }
     return help;
 }
 
@@ -453,13 +483,180 @@ void help_topics(std::ostream& o, const ptree& help)
 
 void help_topics(std::ostream& o, const std::vector<fs::path>& package_paths)
 {
-    help_topics(o, load_help_files(package_paths));
+    help_topics(o, make_help_tree(read_help_files(package_paths), Rules(package_paths)));
 }
 
-void show_help(const string& topic, const vector<fs::path>& package_paths)
+namespace
+{
+// Search and clip in characters so multibyte names count like ASCII names. Collapse
+// whitespace to let a phrase span source lines without depending on the terminal width.
+std::u32string search_line(const string& text)
+{
+    std::u32string line;
+    bool space = false;
+    for (size_t i = 0; i < text.size();)
+    {
+        const auto decoded = utf8::decode_next(text, i);
+        char32_t ch = decoded ? decoded->code_point : U'\ufffd';
+        i = decoded ? decoded->next_byte : i+1;
+        if (ch == U' ' or (ch >= U'\t' and ch <= U'\r') or unicode::is_separator(unicode::category(ch)))
+            space = true;
+        else
+        {
+            if (space and not line.empty()) line += U' ';
+            space = false;
+            line += ch;
+        }
+    }
+    return line;
+}
+
+std::u32string lowercase(std::u32string text)
+{
+    std::transform(text.begin(), text.end(), text.begin(), unicode::to_lower);
+    return text;
+}
+
+bool word_char(char32_t ch)
+{
+    auto category = unicode::category(ch);
+    return unicode::is_letter(category) or unicode::is_number(category) or unicode::is_mark(category) or ch == U'_';
+}
+
+// Keep a short example intact. In a long paragraph, include context on both sides of the match.
+string excerpt(const std::u32string& line, size_t pos, size_t length)
+{
+    size_t begin = line.size() > 110 and pos > 45 ? pos - 45 : 0;
+    size_t end = std::min(line.size(), std::max(begin + 110, pos + length));
+    string result = begin ? "..." : "";
+    for (size_t i = begin; i < end; ++i) result += utf8::encode(line[i]);
+    if (end < line.size()) result += "...";
+    return result;
+}
+
+enum Field {name_field, title_field, body_field, detail_field};
+
+struct HelpSearch
+{
+    std::u32string query;
+    // (match quality, field) orders exact names, whole terms, then substrings.
+    // Retain one excerpt per canonical topic even when several fields or aliases match.
+    using Rank = std::pair<int,Field>;
+    map<string,std::pair<Rank,string>> matches;
+
+    // A later whole-term occurrence outranks an earlier substring in the same field.
+    void consider(const string& topic, Field field, const string& text, const string& title = {})
+    {
+        if (query.empty()) return;
+        auto line = search_line(text);
+        auto lower = lowercase(line);
+        size_t best = lower.find(query);
+        if (best == string::npos) return;
+        int quality = 2;
+        for (size_t pos = best; pos != string::npos; pos = lower.find(query, pos+1))
+        {
+            auto end = pos + query.size();
+            if ((pos == 0 or not word_char(lower[pos-1])) and (end == lower.size() or not word_char(lower[end])))
+            {
+                best = pos;
+                quality = 1;
+                break;
+            }
+        }
+        if (field == name_field and lower == query) quality = 0;
+        Rank rank{quality, field};
+        auto entry = matches.find(topic);
+        if (entry == matches.end() or rank < entry->second.first)
+            matches[topic] = {rank, title.empty() ? excerpt(line, best, query.size()) : title};
+    }
+
+    // Match the same user-visible rule fields as terminal help, before wrapping and styling.
+    void rule_fields(const Rule& rule, const Rules& rules)
+    {
+        const auto& topic = rule.name;
+        auto title = rule.docs.title.value_or("");
+        consider(topic, name_field, topic, title);
+        for (const auto& alias: rule.synonyms)
+            if (rules.get_rule_for_func(alias)->name == topic)
+                consider(topic, name_field, alias, title);
+        consider(topic, title_field, title);
+        for (const auto& example: rule.docs.examples)
+            consider(topic, body_field, example);
+        if (rule.docs.description) consider(topic, body_field, *rule.docs.description);
+        for (const auto& arg: rule.args)
+        {
+            consider(topic, detail_field, arg.name + ": " + unparse_type(arg.type));
+            if (arg.description) consider(topic, detail_field, arg.name + ": " + *arg.description);
+            if (arg.default_value) consider(topic, detail_field, arg.name + " default " + show_model(*arg.default_value));
+        }
+        consider(topic, detail_field, unparse_type(rule.result_type));
+        if (auto citation = get_citation(rule, true)) consider(topic, detail_field, *citation);
+        if (auto url = get_citation_url(rule)) consider(topic, detail_field, *url);
+        for (const auto& related: rule.docs.see)
+            consider(topic, detail_field, "See also: " + related);
+    }
+
+    // Sort by match quality and use the topic name as a stable tie-breaker.
+    void print(bool explicit_search) const
+    {
+        vector<std::pair<Rank,string>> ordered;
+        for (const auto& [topic, hit]: matches)
+            ordered.emplace_back(hit.first, topic);
+        std::sort(ordered.begin(), ordered.end());
+        if (ordered.empty())
+        {
+            cout<<"No matching help topics. Run `bali-phy help topics` to browse.\n";
+            return;
+        }
+        cout<<"Matching help topics:\n";
+        if (not explicit_search and ordered.size() > 5) ordered.resize(5);
+        for (const auto& [rank, topic]: ordered)
+            cout<<"  "<<topic<<"    "<<matches.at(topic).second<<"\n";
+        if (matches.size() > ordered.size())
+            cout<<"Use `bali-phy help --search TERM` to see all "<<matches.size()<<" matches.\n";
+    }
+};
+
+// Search the active packages once per query. CLI descriptions contribute to their existing help topics.
+void search_help(const string& term, const map<vector<string>,string>& files, const Rules& rules,
+                 const CommandLineHelpFormatter& formatter, bool explicit_search)
+{
+    HelpSearch search{lowercase(search_line(term)), {}};
+    std::set<string> option_topics;
+    for (const auto& [path, text]: files)
+    {
+        for (const auto& part: path) search.consider(part, name_field, part);
+        for (const auto& line: get_lines(text)) search.consider(path.back(), body_field, line);
+        search.consider(path.back(), body_field, text);
+        if (path.front() == "commands") option_topics.insert(path.back());
+    }
+    for (const auto& [name, rule]: rules.get_rules())
+    {
+        for (const auto& category: rule.docs.category) search.consider(category, name_field, category);
+        search.rule_fields(rule, rules);
+    }
+    search.consider("topics", name_field, "topics");
+    for (const auto& [name, lines]: formatter.searchable_help(option_topics))
+    {
+        search.consider(name, name_field, name);
+        for (const auto& line: lines) search.consider(name, body_field, line);
+    }
+    search.print(explicit_search);
+}
+}
+
+void show_help(const string& topic, const vector<fs::path>& package_paths,
+               const CommandLineHelpFormatter& formatter, bool search)
 {
     // 1. Load help from Markdown files (in help/) and JSON files (in bindings/)
-    auto help = load_help_files(package_paths);
+    auto files = read_help_files(package_paths, &formatter);
+    Rules rules(package_paths);
+    if (search)
+    {
+        search_help(topic, files, rules, formatter, true);
+        return;
+    }
+    auto help = make_help_tree(files, rules, topic);
 
     // 3. Show a top-level overview of categories
     if (topic == "topics")
@@ -482,7 +679,7 @@ void show_help(const string& topic, const vector<fs::path>& package_paths)
     if (not found)
     {
 	cout<<"Help topic '"<<topic<<"' not found.\n\n";
-	help_topics(cout,help);
+	search_help(lookup_topic, files, rules, formatter, false);
 	return;
     }
 

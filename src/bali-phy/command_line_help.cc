@@ -123,7 +123,7 @@ string CommandLineHelpFormatter::make_option_section(const string& title,
 string CommandLineHelpFormatter::make_help(const CLI::App* app, string name, CLI::AppFormatMode mode) const
 {
     if (app->get_name() == "help")
-        return make_usage(app, name)+"\nRun `bali-phy help` without a topic to see basic inference help.\n\n"+
+        return make_usage(app, name)+"  "+root->get_name()+" [OPTIONS] help --search TERM\n\nRun `bali-phy help` without a topic to see basic inference help.\n\n"+
                make_topic_guidance();
 
     bool was_filtering = filtering;
@@ -206,13 +206,57 @@ string CommandLineHelpFormatter::make_subcommands(const CLI::App* app, CLI::AppF
     if (default_command)
         output<<make_option_section("Infer options", command_options(default_command));
     for(auto* command: app->get_subcommands({}))
-        if (not command->get_name().empty() and visible(command))
+        if (not command->get_name().empty() and command->get_name() != "help" and visible(command))
         {
             string title = command->get_name();
             title[0] = std::toupper(static_cast<unsigned char>(title[0]));
             output<<make_option_section(title+" options", command_options(command));
         }
     return output.str();
+}
+
+// The help command generates its own guide; other registered commands append package prose.
+bool CommandLineHelpFormatter::uses_command_help_file(const string& name) const
+{
+    return name != "help" and command_synopses.contains(root->get_subcommand_no_throw(name));
+}
+
+// Associate CLI descriptions with a page that presents the option. Prefer a dedicated
+// package topic, then the owning command, then the earliest overview that displays it.
+std::map<string, vector<string>> CommandLineHelpFormatter::searchable_help(const std::set<string>& option_topics) const
+{
+    std::map<string, vector<string>> pages;
+    for (auto level: {CommandHelpLevel::basic, CommandHelpLevel::advanced, CommandHelpLevel::developer})
+        pages[to_string(level)].push_back(to_string(level) + " command line options");
+
+    // Several options are accepted by multiple commands. Send their spellings and description
+    // to the dedicated topic when one is installed with the current packages.
+    auto add_option = [&](string target, const CLI::Option* option)
+    {
+        for (const auto& name: option->get_lnames())
+            if (option_topics.contains(name))
+            {
+                target = name;
+                break;
+            }
+        pages[target].push_back(option->get_name(false, true) + "  " + option->get_description());
+    };
+    for (auto* command: root->get_subcommands({}))
+    {
+        const auto& name = command->get_name();
+        if (name.empty()) continue;
+        pages[name].push_back(command->get_description());
+        pages[name].push_back(command_synopses.at(command));
+        for (auto* option: command_options(command)) add_option(name, option);
+    }
+    for (auto* owner: {root, default_command})
+        for (auto* option: owner->get_options())
+        {
+            if (option->get_group().empty() or option->get_positional()) continue;
+            const auto level = option_levels.find(option);
+            add_option(to_string(level == option_levels.end() ? CommandHelpLevel::developer : level->second), option);
+        }
+    return pages;
 }
 
 /// Explain how to move between cumulative levels without duplicating option declarations.
@@ -257,7 +301,8 @@ string CommandLineHelpFormatter::make_topic_guidance() const
           <<"  Help on an option:        bali-phy help "<<bold("smodel")<<"\n"
           <<"  Help on a model:          bali-phy help "<<bold("TN93")<<"\n"
           <<"  Help on a distribution:   bali-phy help "<<bold("Normal")<<"\n"
-          <<"  Help on a function:       bali-phy help "<<bold("log")<<"\n\n";
+          <<"  Help on a function:       bali-phy help "<<bold("log")<<"\n"
+          <<"  Search topic text:        bali-phy help --search "<<bold("CodonFreq=7")<<"\n\n";
     help_topics(output, active_package_paths());
     return output.str();
 }
