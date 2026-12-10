@@ -219,7 +219,7 @@ for commit in commits:
     logging.info(f"Building executable {commit}")
     exe = build(args.repo, build_dir, install_dir, args.allocator)
 
-    cmd = [exe, '48-muscle.fasta', '--pre-burnin=0', '--iterations=25']
+    cmd = [exe, '48-muscle.fasta', '--iterations=25']
     #cmd = ['ls','/dev/']
     #cmd = ['ls','/usr/share/doc/']
 

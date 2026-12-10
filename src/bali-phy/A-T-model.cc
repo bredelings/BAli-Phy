@@ -9,7 +9,6 @@
 #include <utility>                                  // for tuple_element<>::...
 #include "alignment/alignment-constraint.hh"         // for load_alignment_co...
 #include "alignment/alignment.hh"                    // for alignment, sequen...
-#include "alignment/index-matrix.hh"                 // for get_alignment
 #include "alignment/load.hh"                         // for load_alignment
 #include "computation/object.hh"                     // for intrusive_ptr_rel...
 #include "computation/program.hh"                    // for class Program
@@ -425,15 +424,6 @@ vector<int> load_alignment_branch_constraints(const string& filename, const Sequ
 
 
     return branches;
-}
-
-alignment unalign_A(const alignment& A)
-{
-    vector<int> L;
-    for(int i=0;i<A.n_sequences();i++)
-        L.push_back(A.seqlength(i));
-
-    return get_alignment(unaligned_matrix(L),A);
 }
 
 bool needs_constant_alignment(const alphabet& a)

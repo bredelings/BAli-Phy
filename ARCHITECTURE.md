@@ -25,7 +25,11 @@ This directory is the BAli-Phy source tree: a C++23 phylogenetics and MCMC appli
 
 ## Runtime Flow
 
-The `bali-phy` executable parses CLI/config options, initializes settings and the random number generator, sets up the module loader, builds a `Program` from one of the requested modes (`--run`, `--print`, or `--align`), initializes the graph-machine runtime, and runs `main`.
+The `bali-phy` executable parses CLI/config options, initializes settings and the random number
+generator, and sets up the module loader. For inference, it builds a `Program` from the sequence
+files supplied as positional arguments or as `:align` entries in a command file. The `run` and
+`print` subcommands build a `Program` from a Haskell program or a model expression, respectively.
+The executable then initializes the graph-machine runtime and runs `main`.
 
 For alignment runs, it also creates the output directory, records run metadata, emits initial alignments, reports the log files that will be written, and then starts MCMC computation. Standalone model programs run with `bali-phy run` perform their own model-specific output and MCMC setup.
 

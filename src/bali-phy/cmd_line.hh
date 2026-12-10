@@ -53,9 +53,7 @@ struct InferOptions
     std::optional<std::string> name;
     int subsample = 1;
     std::optional<std::string> log_format;
-    int pre_burnin = 3;
     std::optional<std::string> tree;
-    bool unalign = false;
     std::vector<std::string> alphabets;
     std::vector<std::string> smodels;
     std::vector<std::string> imodels;

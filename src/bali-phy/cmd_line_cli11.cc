@@ -266,13 +266,8 @@ class CLI11CommandParser
         show_at(infer_options->add_option("-l,--log-format", infer.log_format,
                                           "Log format: tsv, json, or tsv,json"),
                 CommandHelpLevel::advanced)->type_name("FORMAT");
-        show_at(infer_options->add_option("--pre-burnin", infer.pre_burnin,
-                                          "Iterations to refine the initial tree"),
-                CommandHelpLevel::advanced)->type_name("N")->capture_default_str();
         show_at(infer_options->add_option("-T,--tree", infer.tree, "Tree prior"),
                 CommandHelpLevel::basic)->type_name("MODEL");
-        show_at(infer_options->add_flag("-U,--unalign", infer.unalign,
-                                        "Unalign alignments that are not fixed"), CommandHelpLevel::advanced);
         composing_option(show_at(infer_options->add_option("-A,--alphabet", infer.alphabets, "Alphabet"),
                                  CommandHelpLevel::basic)->type_name("ALPHABET"));
         composing_option(show_at(infer_options->add_option("-S,--smodel", infer.smodels, "Substitution model"),
