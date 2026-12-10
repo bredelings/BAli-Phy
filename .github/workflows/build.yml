@@ -564,18 +564,22 @@ jobs:
         python3 scripts/package-jemalloc.py "$HOME/local" \
           --license "$(brew --prefix jemalloc)/COPYING"
 
-    - name: Ad hoc sign Mac executables
+    - name: Ad hoc sign Mac executables and libraries
       if: runner.os == 'macOS'
       run: |
         OUTPUT=$HOME/local
         brew install findutils file-formula
-        for exe in $(gfind ${OUTPUT} -type f -executable -exec file --mime-type '{}' \; | grep x-mach-binary | sed 's/: application.*//') ; do
-           echo codesign --sign - --force --timestamp=none ${exe}
-           codesign --sign - --force --timestamp=none ${exe}
+        gfind "$OUTPUT/bin" "$OUTPUT/lib/bali-phy" -maxdepth 1 -type f -print0 |
+        while IFS= read -r -d '' binary; do
+          mime_type=$(file -b --mime-type "$binary")
+          if [[ "$mime_type" == application/x-mach-binary ]]; then
+            echo "Signing $binary"
+            codesign --sign - --force --timestamp=none "$binary"
+          fi
         done
-        otool -L ${OUTPUT}/bin/bali-phy
-        # otool -l ${OUTPUT}/bin/bali-phy
-        codesign -d --verbose=4 ${OUTPUT}/bin/bali-phy
+        otool -L "$OUTPUT/bin/bali-phy"
+        # otool -l "$OUTPUT/bin/bali-phy"
+        codesign -d --verbose=4 "$OUTPUT/bin/bali-phy"
 
     - name: Test
       if: matrix.name != 'windows-native-mingw'
