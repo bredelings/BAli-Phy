@@ -74,6 +74,6 @@
     ],
     "description": "Mixes two Huelsenbeck ON/OFF covarion regimes. A fraction fraction1 of sites uses r1 and pi1; the remaining sites use r2 and pi2. Both regimes use the same base substitution model or rate mixture. Sites retain their regime throughout the tree, but switch between ON and OFF within that regime.\n\nThe computed switchingDist reports the equilibrium ON/OFF switching rates of the two regimes, weighted by their fractions of sites, before overall substitution-rate normalization.",
     "examples": ["GTR +> ASRV.Gamma +> Covarion.Huelsenbeck02Two", "GTR +> ASRV.Free(n=5) +> Covarion.Huelsenbeck02Two"],
-    "see": ["Covarion.TuffleySteel98","Covarion.Huelsenbeck02"],
+    "see": ["Covarion.Huelsenbeck02","Covarion.Huelsenbeck02_test"],
     "extract": "all"
 }

@@ -22,6 +22,6 @@
 		"identifier": [{"type":"doi","id":"10.1093/molbev/msn067"}]
 	       },
     "examples": ["LG +> F(LG_freq)"],
-    "see": ["LG"],
+    "see": ["LG", "F"],
     "extract": "all"
 }

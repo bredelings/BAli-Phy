@@ -35,5 +35,6 @@
     ],
     "description":"Symmetric exchangeability matrix with relative rate kappaPur for A↔G transitions and kappaPyr for C↔T transitions (C↔U for RNA). Transversions have relative rate 1. Combine with F to supply equilibrium frequencies, or FE for equal frequencies.",
     "extract": "all",
-    "examples": ["TN93_sym(kappaPur=2,kappaPyr=3) +> FE"]
+    "examples": ["TN93_sym(kappaPur=2,kappaPyr=3) +> FE"],
+    "see": ["F", "FE", "TN93"]
 }

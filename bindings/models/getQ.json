@@ -13,5 +13,6 @@
     ],
     "title": "The substitution rate matrix",
     "description": "Returns the model’s rate matrix. Off-diagonal entry Q(i,j) is the rate of changing from state i to state j; diagonal entries make each row sum to zero.",
-    "examples": ["getQ(JC69)"]
+    "examples": ["getQ(JC69)"],
+    "see": ["stateNames"]
 }

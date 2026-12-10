@@ -46,6 +46,6 @@
     ],
     "description": "Estimates the fraction of sites that follow the Huelsenbeck ON/OFF covarion model. The remaining sites follow the base model without ON/OFF switching, retaining any across-site rate variation in that model.",
     "examples": ["GTR +> ASRV.Gamma +> Covarion.Huelsenbeck02_test","GTR +> ASRV.Free(n=5) +> Covarion.Huelsenbeck02_test"],
-    "see": ["Covarion.TuffleySteel98","Covarion.Huelsenbeck02"],
+    "see": ["Covarion.Huelsenbeck02","Covarion.Huelsenbeck02Two"],
     "extract": "all"
 }

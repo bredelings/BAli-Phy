@@ -21,5 +21,5 @@
     ],
     "description":"Construct a doublet substitution model by applying the same nucleotide model at both positions. Each instantaneous substitution changes one nucleotide. Root frequencies are the products of the nucleotide root frequencies; stationary inputs produce stationary doublet models.",
     "examples": ["F81 +> x2","GTR +> x2"],
-    "see": ["x2_sym"]
+    "see": ["x2x2", "x2_sym", "doublets"]
 }

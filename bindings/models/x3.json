@@ -21,5 +21,5 @@
     ],
     "description":"Construct a rate matrix on a triplet alphabet, including a codon alphabet, from a nucleotide rate matrix. The same nucleotide model applies at all three positions. Each instantaneous substitution changes one nucleotide; the target alphabet determines which triplets are allowed.\n\nStationary inputs produce stationary models. For stationary non-reversible inputs, equilibrium frequencies are recalculated from the constructed rates.\n\nFor non-equilibrium inputs, root frequencies are calculated by multiplying the nucleotide frequencies at the three positions, then normalizing over the allowed triplets or codons.",
     "examples": ["F81 +> x3 +> dNdS      # equivalent to MG94","GTR +> x3"],
-    "see": ["MG94","MG94_ext"]
+    "see": ["MG94","dNdS","x3x3","MNM","MG94_ext"]
 }

@@ -47,6 +47,6 @@
     ],
     "description": "Allows sites to switch between an OFF state, in which substitutions do not occur, and an ON state, in which they follow the base substitution model.\n\nWhen the base model includes rate variation among sites, substitution rates differ among categories but ON/OFF switching rates do not. Unlike scaling the entire Tuffley-Steel covarion model, this lets rapidly evolving sites have the same switching rates as slowly evolving sites.\n\nThe OFF-to-ON rate is s01 = r*pi1, and the ON-to-OFF rate is s10 = r*(1-pi1). The computed field rate = 2*r*pi1*(1-pi1) is the equilibrium switching rate before overall substitution-rate normalization.",
     "examples": ["GTR +> ASRV.Gamma +> Covarion.Huelsenbeck02","GTR +> ASRV.Free +> Covarion.Huelsenbeck02"],
-    "see": ["Covarion.TuffleySteel98"],
+    "see": ["Covarion.TuffleySteel98", "Covarion.Huelsenbeck02_test", "Covarion.Huelsenbeck02Two"],
     "extract": "all"
 }

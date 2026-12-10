@@ -22,5 +22,6 @@
     ],
     "description": "Symmetric matrix with a separate relative exchangeability for each unordered pair of letters. Pair keys concatenate the letters, such as AC or CA; supply one entry per pair. Combine with F to supply equilibrium frequencies, or FE for equal frequencies.",
     "extract": "all",
-    "examples": ["GTR_sym +> F"]
+    "examples": ["GTR_sym +> F"],
+    "see": ["F", "FE", "letter_pairs", "GTR"]
 }

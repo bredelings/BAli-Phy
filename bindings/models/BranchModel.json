@@ -1,5 +1,5 @@
 {
-    "see": ["GTR", "MNM", "MutSelAA", "dNdS"],
+    "see": ["BranchModel_test", "GTR", "MNM", "MutSelAA", "dNdS"],
     "name": "BranchModel",
     "deprecated-synonyms": ["branch_model"],
     "title": "Multiple-omega branch model",

@@ -40,5 +40,6 @@
         }
     ],
     "description":"Nucleotide rate matrix with separate A↔G and C↔T transition rates (C↔U for RNA) and specified equilibrium frequencies. Before accounting for base frequencies, transversions have relative rate 1.",
-    "extract": "all"
+    "extract": "all",
+    "see": ["TN93_sym", "HKY85", "GTR"]
 }

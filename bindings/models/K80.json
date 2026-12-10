@@ -29,5 +29,6 @@
 		"journal": {"name": "Journal of molecular evolution", "volume": "16", "number": "2", "pages": "111--120"},
 		"identifier": [{"type":"doi","id":"10.1007%2FBF01731581"}]
 	       },
-    "extract": "all"
+    "extract": "all",
+    "see": ["HKY85", "JC69"]
 }

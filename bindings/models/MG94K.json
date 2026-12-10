@@ -41,6 +41,6 @@
 	"link": [{"url":"https://academic.oup.com/mbe/article/11/5/715/1008710"}]
     },
     "description": "The MG94K model extends MG94 to allow different transition and transversion exchangeabilities. Rates depend on the frequency of the affected nucleotide; nonsynonymous rates are multiplied by omega.\n\nMG94K is equivalent to:\n\n    HKY85 +> x3 +> dNdS\n    MG94_ext(HKY85)",
-    "see": ["MG94","MG94_ext"],
+    "see": ["MG94","MG94_ext","HKY85","x3","dNdS"],
     "extract": "all"
 }

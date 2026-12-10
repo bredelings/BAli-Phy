@@ -29,5 +29,6 @@
     ],
     "description":"Symmetric exchangeability matrix with relative rate kappa for transitions and 1 for transversions. Combine with F to supply equilibrium frequencies, or FE for equal frequencies.",
     "extract": "all",
-    "examples": ["HKY85_sym(kappa=2) +> F"]
+    "examples": ["HKY85_sym(kappa=2) +> F"],
+    "see": ["F", "FE", "HKY85"]
 }

@@ -20,5 +20,6 @@
 		"journal": {"name": "Molecular Biology and Evolution", "volume": "18", "number": "5", "pages": "691--699"},
 		"identifier": [{"type":"doi","id":"10.1093/oxfordjournals.molbev.a003851"}]
 	       },
-    "examples": ["WAG","WAG +> F","WAG +> F(WAG_freq)"]
+    "examples": ["WAG","WAG +> F","WAG +> F(WAG_freq)"],
+    "see": ["F", "WAG_freq", "LG"]
 }

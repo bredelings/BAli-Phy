@@ -29,5 +29,6 @@
         "|k:HKY85(kappa=k)| +> ParameterMixture([1.0,2.0],[0.5,0.5])",
         "|k:HKY85(k)| +> ParameterMixture(~IID(4,LogNormal(0,1)),~SymmetricDirichlet(4,1))"
     ],
-    "extract": "all"
+    "extract": "all",
+    "see": ["mixture", "ASRV.Free"]
 }

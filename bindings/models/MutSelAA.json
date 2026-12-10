@@ -24,7 +24,7 @@
     ],
     "examples": ["GTR +> x3 +> dNdS +> MutSelAA"],
     "extract": "all",
-    "see": ["MutSel", "FMutSel0"],
+    "see": ["FMutSel0", "MutSel", "MNM"],
     "citation":{"type": "article",
 		"title": "Mutation-Selection Models of Codon Substitution and Their Use to Estimate Selective Strengths on Codon Usage",
 		"year": "2008",

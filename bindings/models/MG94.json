@@ -35,6 +35,6 @@
 	"link": [{"url":"https://academic.oup.com/mbe/article/11/5/715/1008710"}]
     },
     "description": "The MG94 model describes codon frequencies in terms of four nucleotide frequencies. It is thus similar to GY94 with F1x4 frequencies. However, in MG94, rates from codon i to codon j depend on the frequency of the affected nucleotide, not on the frequencies of its neighbors. Each instantaneous substitution changes one nucleotide, and nonsynonymous rates are multiplied by omega.\n\nThe original MG94 model did not distinguish transition and transversion exchangeabilities. MG94K adds this distinction, and MG94_ext accepts an arbitrary nucleotide substitution model.\n\nMG94 is equivalent to:\n\n    F81 +> x3 +> dNdS\n    MG94K(kappa=1)\n    MG94_ext(F81)",
-    "see": ["MG94K","MG94_ext"],
+    "see": ["MG94K","MG94_ext","F81","x3","dNdS","GY94"],
     "extract": "all"
 }

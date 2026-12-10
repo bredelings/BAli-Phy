@@ -14,5 +14,6 @@
     "examples": ["HKY85(pi=Frequencies.uniform)"],
     "extract": "all",
     "title": "Equal letter frequencies",
-    "description": "Returns a map from each alphabet symbol to its frequency, with equal frequencies summing to one."
+    "description": "Returns a map from each alphabet symbol to its frequency, with equal frequencies summing to one.",
+    "see": ["FE", "F"]
 }

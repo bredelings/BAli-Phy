@@ -19,5 +19,6 @@
     ],
     "title": "Mixture model",
     "description": "A weighted mixture of substitution models across sites. Each site uses one component model throughout the tree. Component rates are preserved when the mixtures are combined.",
-    "extract": "all"
+    "extract": "all",
+    "see": ["ParameterMixture", "unit_mixture"]
 }

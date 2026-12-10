@@ -41,6 +41,6 @@
     ],
     "description": "Allows the insertion-deletion rate to vary among branches. Each branch receives an independent multiplier whose logarithm has mean zero and standard deviation sigma. The multipliers have median 1; rate sets the common rate scale. Indel lengths are geometrically distributed with a shared mean, measured in alignment symbols. Insertions and deletions are symmetric.\n\nBranch rates also include any multipliers supplied through `--indel-rates`. The default `--indel-rates` already introduces lognormal branch variation; use `--indel-rates=constant` to use only the variation supplied by this model.",
     "examples": ["-I RelaxedRS07 --indel-rates=constant"],
-    "see": ["RS07", "RS05", "MultiRS07"],
+    "see": ["RS07", "RS07RelaxedRates", "MultiRS07", "RS05"],
     "extract": "all"
 }

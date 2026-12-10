@@ -40,5 +40,6 @@
     ],
     "description": "This model allows insertions and deletions (indels) of multiple residues.  Indel lengths are geometrically distributed. Insertions and deletions are symmetric in this model.\nNote that the insertion-deletion rate is normalized to the substitution rate, so that if rate=1.0, then the insertion-deletion rate is the same as the substitution rate. The insertion-deletion rate is averaged across variable and invariable residues.\nIndel lengths are measured in alignment symbols (for example, nucleotides for a DNA alignment or codons for a codon alignment).",
     "examples": ["-I RS07"],
-    "extract": "all"
+    "extract": "all",
+    "see": ["RS05", "MultiRS07", "RelaxedRS07"]
 }

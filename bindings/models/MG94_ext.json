@@ -36,6 +36,6 @@
     },
     "description": "This is a version of the MG94 model that has been extended to use a user-supplied rate matrix `nucModel` on nucleotides.  The original MG94 model is equivalent to `MG94_ext(F81)`.",
     "examples": ["MG94_ext(HKY85(kappa=2),omega=2)","MG94_ext(GTR)"],
-    "see": ["MG94"],
+    "see": ["MG94", "F81", "MG94K", "x3"],
     "extract": "all"
 }

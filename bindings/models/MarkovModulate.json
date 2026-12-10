@@ -25,6 +25,6 @@
     ],
     "description": "Constructs a Markov-modulated model that switches between components of a mixture at a rate controlled by `nu`. The switching methods coincide when component equilibrium frequencies are equal. With different frequencies, `AlwaysSwitch` can require a rooted tree even when the input models are reversible.",
     "examples": ["GTR +> ASRV.Gamma +> MarkovModulate", "GTR +> ASRV.Free +> MarkovModulate", "GTR +> ASRV.Gamma +> MarkovModulate(method=MetropolisSwitching)"],
-    "see": ["Covarion.Galtier01", "AlwaysSwitch", "MetropolisSwitching"],
+    "see": ["AlwaysSwitch", "MetropolisSwitching", "Covarion.Galtier01", "Covarion.GTR"],
     "extract": "all"
 }

@@ -43,5 +43,6 @@
         }
     ],
     "description": "Allows composition to vary among branches of a rooted tree. Each node selects a frequency vector from a weighted collection of n vectors. A branch uses the vector assigned to its child node to construct its substitution model; the root assignment determines the starting frequencies. These branch-specific equilibrium frequencies need not equal the actual frequencies reached along the tree.",
-    "examples": ["|pi:TN93(pi=pi)| +> MultiFreq(n=3) +> ASRV.Gamma"]
+    "examples": ["|pi:TN93(pi=pi)| +> MultiFreq(n=3) +> ASRV.Gamma"],
+    "see": ["Covarion.MultiFreq"]
 }

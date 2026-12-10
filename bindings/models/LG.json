@@ -21,5 +21,6 @@
 		"journal": {"name": "Molecular Biology and Evolution", "volume": "25", "number": "7", "pages": "1307--1320"},
 		"identifier": [{"type":"doi","id":"10.1093/molbev/msn067"}]
 	       },
-    "examples": ["LG","LG +> F","LG +> F(LG_freq)"]
+    "examples": ["LG","LG +> F","LG +> F(LG_freq)"],
+    "see": ["F", "LG_freq", "WAG"]
 }

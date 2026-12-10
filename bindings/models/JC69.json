@@ -20,5 +20,6 @@
 		"author": [{"name": "Jukes, Thomas H."}, {"name": "Cantor, Charles R."}],
 		"journal": {"name": "Mammalian protein metabolism", "volume": "3", "pages": "21--132"},
 		"identifier": [{"type":"doi","id":"10.1016/B978-1-4832-3211-9.50009-7"}]
-	       }
+	       },
+    "see": ["F81", "K80"]
 }

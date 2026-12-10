@@ -70,5 +70,5 @@
     "description": "Combines ON/OFF switching with switching between rate categories while ON. A fraction pi of sites follows this covarion process; the remaining sites stay ON and retain their rate category throughout the tree. Both fractions use the supplied rate mixture, which is discrete Gamma in the published model.\n\nBefore overall substitution-rate normalization, nonswitching sites have mean rate 1 and covarion sites have mean rate pi1. Thus the mixture has mean rate (1-pi) + pi*pi1. The method argument controls switching between rate categories, not ON/OFF switching. The switching methods coincide when component equilibrium frequencies are equal. With different frequencies, AlwaysSwitch can require a rooted tree even when the input models are reversible.",
     "examples": ["GTR +> ASRV.Gamma +> Covarion.Wang07","GTR +> ASRV.Free +> Covarion.Wang07"],
     "extract": "all",
-    "see": ["AlwaysSwitch", "MetropolisSwitching"]
+    "see": ["AlwaysSwitch", "MetropolisSwitching", "Covarion.Galtier01", "Covarion.Huelsenbeck02"]
 }

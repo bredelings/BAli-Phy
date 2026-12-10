@@ -34,5 +34,6 @@
     ],
     "description": "A reversible rate matrix with a separate exchangeability for each unordered pair of letters and specified equilibrium frequencies. Off-diagonal rates are proportional to sym(i,j) * pi[j]; the matrix is scaled to have mean substitution rate 1. For codon alphabets, the rate is measured per nucleotide site. Pair keys concatenate the letters, such as AC or CA; supply one entry per pair.",
     "examples": ["GTR({\"AC\":1,\"AG\":2,\"AT\":3,\"CG\":4,\"CT\":5,\"GT\":6},pi={\"A\":0.1,\"C\":0.2,\"T\":0.3,\"G\":0.4})"],
-    "extract": "all"
+    "extract": "all",
+    "see": ["letter_pairs", "GTR_sym", "F", "nonRev"]
 }

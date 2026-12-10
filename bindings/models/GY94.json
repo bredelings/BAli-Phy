@@ -35,7 +35,7 @@
     ],
     "examples": ["GY94(kappa=2,omega=2)","GY94(pi=F1x4)","GY94(pi=F3x4)"],
     "citation": {"type": "article", "title": "A codon-based model of nucleotide substitution for protein-coding DNA sequences", "author": [{"name": "Goldman, Nick"}, {"name": "Yang, Ziheng"}], "journal": {"name": "Molecular biology and evolution", "volume": "11", "number": "5", "pages": "725--736"}, "year": "1994", "link": [{"url": "https://doi.org/10.1093/oxfordjournals.molbev.a040153"}]},
-    "see": ["GY94_ext","MG94"],
+    "see": ["F1x4","F3x4","F61","GY94_ext","MG94"],
     "extract": "all",
     "description": "A codon substitution model allowing different rates for transitions and transversions and for synonymous and nonsynonymous changes. Each instantaneous substitution changes one nucleotide. Rates are proportional to the destination codon frequency, multiplied by kappa for transitions and by omega for nonsynonymous changes.\n\nCodon frequencies can be specified freely or constructed from nucleotide frequencies with F1x4 or F3x4."
 }

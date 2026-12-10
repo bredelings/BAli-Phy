@@ -34,5 +34,6 @@
 		"journal": {"name": "Genetics", "volume": "139", "number": "2", "pages": "993--1005"},
 		"identifier": [{"type":"pmid","id":"7713447"},
 			       {"type":"pmcid","id":"PMC1206396"}]
-	       }
+	       },
+    "see": ["ASRV.Gamma", "MultiRate"]
 }

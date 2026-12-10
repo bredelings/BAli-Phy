@@ -27,6 +27,6 @@
 	"nonRev +> nonEq",
 	"nonRev +> nonEq +> ASRV.Gamma(4) +> Inv"
     ],
-    "see": ["GTR","nonRev","stateNames"],
+    "see": ["stateNames","nonRev","Covarion.TuffleySteel98","GTR"],
     "extract": "all"
 }

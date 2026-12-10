@@ -20,5 +20,6 @@
 		"journal": {"name": "Molecular Biology and Evolution", "volume": "29", "number": "10", "pages": "2921--2936"},
 		"identifier": [{"type":"doi","id":"10.1093/molbev/mss112"}]
 	       },
-    "examples": ["LG4X"]
+    "examples": ["LG4X"],
+    "see": ["LG4M"]
 }

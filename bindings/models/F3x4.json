@@ -33,7 +33,7 @@
     ],
     "description": "Construct frequencies on a triplet alphabet, including a codon alphabet, from separate nucleotide frequencies for each position. The frequency of ijk is proportional to pi1[i]*pi2[j]*pi3[k]. Frequencies are normalized over the supplied alphabet; for codon alphabets, stop codons are excluded.",
     "examples": ["GY94(pi=F3x4)","F3x4(a=codons(DNA))"],
-    "see": ["F1x4","GY94"],
+    "see": ["F1x4","F61","GY94"],
     "extract": "all",
     "title": "F3x4 codon frequencies"
 }

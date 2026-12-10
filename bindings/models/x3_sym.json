@@ -21,5 +21,5 @@
     ],
     "description": "Construct exchangeabilities on a triplet alphabet, including a codon alphabet, from nucleotide exchangeabilities. Each instantaneous substitution changes one nucleotide, with the same exchangeabilities at all three positions. Combine with F to supply triplet or codon frequencies and obtain a substitution model.",
     "examples": ["HKY85_sym +> x3_sym +> F +> dNdS      # equivalent to GY94", "GTR_sym +> x3_sym +> F", "x3_sym(HKY85_sym)"],
-    "see": ["GY94","GY94_ext"]
+    "see": ["F","GY94","dNdS","GY94_ext","x3"]
 }

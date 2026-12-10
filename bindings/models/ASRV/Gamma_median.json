@@ -32,5 +32,6 @@
                 "author": [{"name": "Yang, Ziheng"}],
                 "journal": {"name": "Journal of molecular evolution", "volume": "39", "number": "3", "pages": "306--314"},
                 "identifier": [{"type":"doi","id":"10.1007/BF00160154"}]
-               }
+               },
+    "see": ["ASRV.Gamma_mean", "ASRV.Gamma_quadrature", "MultiRate"]
 }

@@ -21,5 +21,5 @@
     ],
     "description": "Construct doublet exchangeabilities from nucleotide exchangeabilities. Each instantaneous substitution changes one nucleotide, with the same exchangeabilities at both positions. Combine with F to supply doublet frequencies and obtain a substitution model.",
     "examples": ["HKY85_sym +> x2_sym +> F", "GTR_sym +> x2_sym +> F","x2_sym(HKY85_sym)"],
-    "see": ["x2"]
+    "see": ["F", "x2", "RNA.M16A"]
 }

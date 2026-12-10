@@ -75,5 +75,6 @@
 	}
     ],
     "description": "Allows composition to vary among branches of a rooted tree. Each node selects a frequency vector from a weighted collection of n vectors. A branch uses the vector assigned to its child node to construct its substitution model; the root assignment determines the starting frequencies. These branch-specific equilibrium frequencies need not equal the actual frequencies reached along the tree.\n\nAlso allows ON/OFF switching and rate variation among sites. Each site retains its rate category throughout the tree; its rate is zero while OFF. The ON/OFF switching rates are shared across branches and rate categories.",
-    "examples": ["|pi:TN93(pi=pi)| +> Covarion.MultiFreq(n=3)"]
+    "examples": ["|pi:TN93(pi=pi)| +> Covarion.MultiFreq(n=3)"],
+    "see": ["MultiFreq", "Covarion.Huelsenbeck02"]
 }

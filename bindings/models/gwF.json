@@ -31,5 +31,6 @@
     "extract": "all",
     "title": "Generalized frequency weighting",
     "description": "Attaches equilibrium frequencies to an exchangeability matrix using off-diagonal rates Q(i,j) = s(i,j) * pi[i]^(f-1) * pi[j]^f, where s is the exchangeability matrix. At f=1 this has the +F form; at f=0 rates are proportional to the inverse source frequency. Unlike F, this modifier does not scale the matrix to mean rate 1.",
-    "examples": ["HKY85_sym +> gwF(f=0.5)"]
+    "examples": ["HKY85_sym +> gwF(f=0.5)"],
+    "see": ["F", "scaleTo"]
 }

@@ -32,5 +32,6 @@
         }
     ],
     "description":"Construct a substitution model whose states pair a genomic nucleotide with its RNA product. The edits map specifies the RNA product for each edited nucleotide; omitted nucleotides are unchanged. Only states consistent with this map have nonzero root frequencies or substitution rates.\n\nRates come from the genomic nucleotide model. Substitutions that also change the RNA product are multiplied by rnaRate. The RNA-edit alphabet supports C-to-U and U-to-C editing, with T replacing U for DNA.\n\nStationary inputs produce stationary models. Non-equilibrium inputs retain their root frequencies, mapped onto the editing states.",
-    "examples": ["HKY85 +> RNAEdit({})                  # no editing", "HKY85 +> RNAEdit({\"C\":\"U\"})           # C-to-U editing with an RNA alphabet"]
+    "examples": ["HKY85 +> RNAEdit({})                  # no editing", "HKY85 +> RNAEdit({\"C\":\"U\"})           # C-to-U editing with an RNA alphabet"],
+    "see": ["rnaEditsOf", "getNucleotides"]
 }

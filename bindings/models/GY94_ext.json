@@ -35,6 +35,6 @@
     "description": "This is a version of the GY94 model extended to use a user-supplied nucleotide exchangeability matrix nucModel. GY94 distinguishes only transitions and transversions and is equivalent to GY94_ext(HKY85_sym). Rates are proportional to the destination codon frequency and are multiplied by omega for nonsynonymous changes.",
     "examples": ["GY94_ext(HKY85_sym(kappa=2),omega=2)","GY94_ext(GTR_sym,pi=F1x4)"],
     "citation": {"type": "article", "title": "A codon-based model of nucleotide substitution for protein-coding DNA sequences", "author": [{"name": "Goldman, Nick"}, {"name": "Yang, Ziheng"}], "journal": {"name": "Molecular biology and evolution", "volume": "11", "number": "5", "pages": "725--736"}, "year": "1994", "link": [{"url": "https://doi.org/10.1093/oxfordjournals.molbev.a040153"}]},
-    "see": ["GY94"],
+    "see": ["GY94", "HKY85_sym", "GTR_sym"],
     "extract": "all"
 }

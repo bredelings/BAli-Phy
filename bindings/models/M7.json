@@ -42,7 +42,7 @@
         }
     ],
     "description": "M7 approximates a Beta distribution of omega across sites using n categories, all with 0 < omega < 1.\n\nThe default background uses GTR, MNM, and MutSelAA. Here omega scales nonsynonymous rates after accounting for amino-acid fitnesses. Thus omega=1 retains these fitness effects; neutrality and positive selection are assessed relative to this background.\n\nThe Beta shape parameters are:\n\n  concentration = 1/v - 1\n  a = concentration*mu\n  b = concentration*(1-mu)\n\nThe Beta component uses Gauss-Jacobi quadrature with generally unequal category weights.",
-    "see": ["M8", "M8a", "M8a_test", "GTR", "MNM", "MutSelAA", "dNdS"],
+    "see": ["Beta", "M8", "M8a", "M8a_test", "GTR", "MNM", "MutSelAA", "dNdS"],
     "citation": {"type": "article",
 		 "title": "Codon-Substitution Models for Heterogeneous Selection Pressure at Amino Acid Sites",
 		 "year": "2000",

@@ -26,6 +26,6 @@
     ],
     "description": "Switches between mixture components using a general reversible switching matrix. The switching methods coincide when component equilibrium frequencies are equal. With different frequencies, `AlwaysSwitch` can require a rooted tree even when the input models are reversible.",
     "examples": ["GTR +> ASRV.Gamma +> Covarion.GTR"],
-    "see": ["MarkovModulate", "AlwaysSwitch", "MetropolisSwitching"],
+    "see": ["AlwaysSwitch", "MetropolisSwitching", "MarkovModulate"],
     "extract": "all"
 }
