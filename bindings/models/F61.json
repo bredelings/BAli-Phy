@@ -20,7 +20,7 @@
     ],
     "extract": "all",
     "title": "Freely specified codon frequencies",
-    "description": "Supply a separate frequency for each codon, rather than deriving codon frequencies from nucleotide frequencies. By default, the frequencies are inferred jointly under a symmetric Dirichlet prior. The name refers to the 61 sense codons of the standard genetic code; the supplied alphabet determines the actual set of states.",
+    "description": "F61 estimates or accepts a separate frequency for each codon. F1x4 and F3x4 derive codon frequencies from nucleotide frequencies. The name refers to the 61 sense codons of the standard genetic code; the supplied alphabet determines the actual set of states.",
     "examples": ["GY94(pi=F61)"],
     "see": ["F1x4", "F3x4", "GY94"]
 }

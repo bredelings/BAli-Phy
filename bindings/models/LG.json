@@ -13,7 +13,7 @@
             "description": "The alphabet"
         }
     ],
-    "description": "Empirically derived amino-acid exchangeability matrix for general proteins.\n\nLG supplies the symmetric exchangeabilities, not the equilibrium frequencies. When used as a complete substitution model, frequencies are estimated automatically; LG +> F makes this explicit. Use LG +> F(LG_freq) to fix frequencies to the values estimated in the paper.",
+    "description": "Empirically derived amino-acid exchangeability matrix for general proteins.\n\nLG supplies the symmetric exchangeabilities. When LG is used as a complete substitution model, BAli-Phy estimates equilibrium frequencies from the data. LG +> F makes this explicit. Use LG +> F(LG_freq) to fix the frequencies to the published values.",
     "citation":{"type": "article",
 		"title": "An Improved General Amino Acid Replacement Matrix",
 		"year": "2008",
