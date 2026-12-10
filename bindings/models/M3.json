@@ -33,7 +33,12 @@
 		 "journal": {"name": "Genetics", "volume": "155", "number": "1", "pages": "431--449"},
 		 "link": [{"url":"http://www.genetics.org/content/155/1/431.full"}]
 		},
-    "examples": ["|w:GY94(omega=w,pi=F1x4)| +> M3","|w:MG94(omega=w)| +> M3","|w:FMutSel0(omega=w)| +> M3"],
+    "examples": [
+        "|w:GY94(omega=w,pi=F1x4)| +> M3",
+        "|w:MG94(omega=w)| +> M3",
+        "|w:FMutSel0(omega=w)| +> M3",
+        "M3(omegaDist=discrete([(0.2,0.9),(2.0,0.1)]))  # Give the omega=2 category 10% weight"
+    ],
     "extract": "all",
     "see": ["M3_test", "dNdS"]
 }
