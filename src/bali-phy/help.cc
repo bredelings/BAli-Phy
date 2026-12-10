@@ -802,7 +802,7 @@ struct HelpSearch
             cout<<"\n";
         }
         if (omitted)
-            cout<<omitted<<" more matches. Run `bali-phy help --search TERM` to see them all.\n";
+            cout<<"\n"<<omitted<<" more matches. Run `bali-phy help --search TERM` to see them all.\n";
         if (shown.empty() and ordered.empty())
             cout<<"No matching help topics. Run `bali-phy help topics` to browse.\n";
     }
