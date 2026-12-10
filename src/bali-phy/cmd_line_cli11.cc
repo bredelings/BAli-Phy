@@ -351,9 +351,9 @@ class CLI11CommandParser
     {
         if (not help_app->parsed()) return;
 
-        if (search_term)
+        if (help_app->count("--search"))
         {
-            if (search_term->find_first_not_of(" \t\r\n") == string::npos)
+            if (not search_term or search_term->find_first_not_of(" \t\r\n") == string::npos)
                 throw myexception()<<"--search requires a nonempty search term";
             show_help(*search_term, get_package_paths(result.global.package_paths), *help_formatter, true);
             std::exit(0);
