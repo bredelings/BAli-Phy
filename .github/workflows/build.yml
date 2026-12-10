@@ -273,8 +273,8 @@ jobs:
              echo "LDFLAGS=$LDFLAGS $MIN"   >> $GITHUB_ENV
           fi
 
-          sudo /opt/local/bin/port -N install boost188
-          echo "BOOST_ROOT=/opt/local/libexec/boost/1.88" >> "$GITHUB_ENV"
+          sudo /opt/local/bin/port -N install boost191
+          echo "BOOST_ROOT=/opt/local/libexec/boost/1.91" >> "$GITHUB_ENV"
           if [ "${{ matrix.compiler }}" = "llvm" ]; then
             sudo /opt/local/bin/port -N install clang-22
             echo "CC=ccache /opt/local/bin/clang-mp-22" >> "$GITHUB_ENV"
