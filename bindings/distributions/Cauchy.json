@@ -22,5 +22,6 @@
         "~Cauchy(0,1)",
         "~IID(10, Cauchy(0,1))",
         "cdf(Cauchy(0,1),0)  # Returns 0.5"
-    ]
+    ],
+    "see": ["LogCauchy", "Normal"]
 }

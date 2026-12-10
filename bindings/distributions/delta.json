@@ -15,5 +15,6 @@
     "examples": [
         "~delta(0)           # Always return 0",
         "~IID(10, delta(1))  # Return ten 1s"
-    ]
+    ],
+    "see": ["pdf"]
 }
