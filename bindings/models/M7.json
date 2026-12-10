@@ -42,6 +42,7 @@
         }
     ],
     "description": "M7 approximates a Beta distribution of omega across sites using n categories, all with 0 < omega < 1.\n\nBAli-Phy's default codon model allows multinucleotide mutations and scales nonsynonymous rates by omega after accounting for amino-acid fitness differences. To compare with a GY94-based CODEML analysis, choose GY94 as the submodel and match the codon frequencies.\n\nThe Beta shape parameters are:\n\n  concentration = 1/v - 1\n  a = concentration*mu\n  b = concentration*(1-mu)\n\nThe Beta component uses Gauss-Jacobi quadrature with generally unequal category weights.",
+    "examples": ["|w:GY94(omega=w,pi=F3x4)| +> M7"],
     "see": ["Beta", "M8", "M8a", "M8a_test", "dNdS"],
     "citation": {"type": "article",
 		 "title": "Codon-Substitution Models for Heterogeneous Selection Pressure at Amino Acid Sites",
