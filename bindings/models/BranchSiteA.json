@@ -3,9 +3,6 @@
         "BranchSiteA_test",
         "BranchModel",
         "BranchModel_test",
-        "GTR",
-        "MNM",
-        "MutSelAA",
         "dNdS"
     ],
     "name": "BranchSiteA",
@@ -88,7 +85,7 @@
             "description": "Number of background categories, including the neutral category, when omegas is not supplied; at least 1"
         }
     ],
-    "description": "Branch-site model A of Zhang, Nielsen, and Yang (2005), with an estimated conserved category (0 < omega < 1) and a neutral category (omega=1). A fraction posP of sites switches from its background omega to posW on foreground branches. Other sites retain their background omega on every branch.\n\nUse n to add background categories, extending model A. Supplying omegas instead determines the category count and the default length of fs; the neutral category remains last. For random n, use --log-format=json to allow the number of logged parameters to change. The foreground and background mixtures are each normalized to mean rate 1. All component models must share equilibrium frequencies. Use a fixed topology when branch categories come from tree annotations.\n\nThe default background uses GTR, MNM, and MutSelAA. Here omega scales nonsynonymous rates after accounting for amino-acid fitnesses. Thus omega=1 retains these fitness effects; neutrality and positive selection are assessed relative to this background.",
+    "description": "Branch-site model A of Zhang, Nielsen, and Yang (2005), with an estimated conserved category (0 < omega < 1) and a neutral category (omega=1). A fraction posP of sites switches from its background omega to posW on foreground branches. Other sites retain their background omega on every branch. Under the default codon model, foreground and background branches share amino-acid fitnesses, and those fitness differences still affect substitutions in the category with omega=1.\n\nUse n to add background categories, extending model A. Supplying omegas instead determines the category count and the default length of fs; the neutral category remains last. For random n, use --log-format=json to allow the number of logged parameters to change. The foreground and background mixtures are each normalized to mean rate 1. All component models must share equilibrium frequencies. Use a fixed topology when branch categories come from tree annotations.",
     "extract": "all",
     "examples": ["BranchSiteA(n=3)", "BranchSiteA(omegas=[0.1,0.5])"]
 }

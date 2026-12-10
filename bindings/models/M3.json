@@ -25,7 +25,7 @@
         }
     ],
     "title": "The M3 model",
-    "description": "A mixture of site categories with different omega values; by default these lie between zero and one.\n\nThe default background uses GTR, MNM, and MutSelAA. Here omega scales nonsynonymous rates after accounting for amino-acid fitnesses. Thus omega=1 retains these fitness effects; neutrality and positive selection are assessed relative to this background.",
+    "description": "A mixture of site categories with different omega values; by default these lie between zero and one.\n\nBAli-Phy's default codon model allows multinucleotide mutations and scales nonsynonymous rates by omega after accounting for amino-acid fitness differences. To compare with a GY94-based CODEML analysis, choose GY94 as the submodel and match the codon frequencies.",
     "citation": {"type": "article",
 		 "title": "Codon-Substitution Models for Heterogeneous Selection Pressure at Amino Acid Sites",
 		 "year": "2000",
@@ -35,5 +35,5 @@
 		},
     "examples": ["|w:GY94(omega=w,pi=F1x4)| +> M3","|w:MG94(omega=w)| +> M3","|w:FMutSel0(omega=w)| +> M3"],
     "extract": "all",
-    "see": ["M3_test", "GTR", "MNM", "MutSelAA", "dNdS"]
+    "see": ["M3_test", "dNdS"]
 }
