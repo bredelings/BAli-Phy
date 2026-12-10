@@ -1,15 +1,24 @@
 # The `--tree` command:
 
 -T     <prior>                              Tree prior.
---tree <file>
+--tree <prior>
 
-This selects the prior on the tree.  The implicit parameter `taxa` can
-be used to construct the tree.
+Set the tree prior. The default, `~UniformTree(taxa)`, draws an unrooted
+tree. The variable `taxa` contains the taxon names from the input sequences.
 
-# Examples:
+Models such as `nonRev` and `nonEq` require a rooted tree because their
+likelihood depends on the root location. To estimate the root along with
+the tree, use a rooted prior:
 
-   bali-phy dna.fasta '--tree=~UniformTree(taxa)'
+   bali-phy dna.fasta -S nonRev -T "~UniformRootedTree(taxa)"
 
-# See also:
+`UniformRootedTree` draws a uniform labelled unrooted topology and
+independent branch lengths, then chooses the root uniformly among the
+existing nodes, including the tips.
 
-   fix
+For a rooted time tree, `Yule` models speciation and `BirthDeath` models
+speciation and extinction. For their arguments and examples, run
+`bali-phy help Yule` or `bali-phy help BirthDeath`.
+
+For details of the uniform rooted prior, run `bali-phy help UniformRootedTree`.
+To supply a fixed tree or topology, see `bali-phy help fix`.
