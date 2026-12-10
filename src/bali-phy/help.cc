@@ -12,6 +12,7 @@
 #include "util/string/split.hh"
 #include "util/string/pred.hh"
 #include "util/io.hh"
+#include "util/file-paths.hh"
 #include "util/io/optional.hh"
 #include "version.hh"
 #include "models/rules.hh"
@@ -356,6 +357,14 @@ string pseudo_markdown(const string& text)
     }
 
     return marked.str();
+}
+
+/// Read just the requested command's prose so built-in CLI help also works without package files.
+string command_help_text(const string& command, const vector<fs::path>& package_paths)
+{
+    auto file = check_file_in_path(package_paths, fs::path("help") / "commands" / (command+".txt"));
+    if (not file) return {};
+    return "\n"+pseudo_markdown(boost::trim_copy(read_file(*file, "help file")));
 }
 
 const ptree* find(const string& key0, const ptree& p)

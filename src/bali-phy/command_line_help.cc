@@ -60,6 +60,11 @@ void CommandLineHelpFormatter::set_synopsis(const CLI::App* command, string syno
     command_synopses[command] = std::move(synopsis);
 }
 
+void CommandLineHelpFormatter::set_displayed_global_options(const CLI::App* command, vector<const CLI::Option*> options)
+{
+    displayed_global_options[command] = std::move(options);
+}
+
 /// Present an internally root-owned option as part of one command's interface.
 void CommandLineHelpFormatter::show_with(const CLI::App* command, const CLI::Option* option,
                                          CommandHelpLevel minimum_level)
@@ -69,16 +74,15 @@ void CommandLineHelpFormatter::show_with(const CLI::App* command, const CLI::Opt
     extra_command_options[command].push_back(option);
 }
 
-/// Return one command's positional and named options in a single display order.
+/// Collect the command's named options. Its synopsis already identifies its positional arguments.
 vector<const CLI::Option*>
-CommandLineHelpFormatter::command_options(const CLI::App* command, bool include_help,
-                                          bool include_positionals) const
+CommandLineHelpFormatter::command_options(const CLI::App* command) const
 {
     auto local_options = command->get_options();
     if (auto* parent = command->get_parent())
     {
         // CLI11 2.7 includes parent options here for fallthrough commands.  They remain accepted by the
-        // parser, but the formatter presents them once in the separate global-options section.
+        // parser; the command page adds its selected global options separately.
         auto parent_options = parent->get_options();
         std::erase_if(local_options, [&parent_options](const auto* option) {
             return std::find(parent_options.begin(), parent_options.end(), option) != parent_options.end();
@@ -91,16 +95,11 @@ CommandLineHelpFormatter::command_options(const CLI::App* command, bool include_
         if (not filtering or visible(option)) options.push_back(option);
     };
 
-    if (include_positionals)
-        for(auto* option: local_options)
-            if (option->get_positional()) add(option);
-
     if (auto extras = extra_command_options.find(command); extras != extra_command_options.end())
         for(auto* option: extras->second) add(option);
 
     for(auto* option: local_options)
-        if (not option->get_positional() and
-            (include_help or option != command->get_help_ptr()) and
+        if (not option->get_positional() and option != command->get_help_ptr() and
             not option_commands.contains(option))
             add(option);
 
@@ -120,14 +119,6 @@ string CommandLineHelpFormatter::make_option_section(const string& title,
     return output.str();
 }
 
-string CommandLineHelpFormatter::make_command_options(const CLI::App* command, bool include_help,
-                                                      bool include_positionals) const
-{
-    string title = command->get_name();
-    if (not title.empty()) title[0] = std::toupper(static_cast<unsigned char>(title[0]));
-    return make_option_section(title+" options", command_options(command, include_help, include_positionals));
-}
-
 /// Show the topic guide for the help command and apply cumulative filtering to root help.
 string CommandLineHelpFormatter::make_help(const CLI::App* app, string name, CLI::AppFormatMode mode) const
 {
@@ -140,6 +131,8 @@ string CommandLineHelpFormatter::make_help(const CLI::App* app, string name, CLI
     auto output = CLI::Formatter::make_help(app, std::move(name), mode);
     if (filtering)
         output += make_post_options_help();
+    else if (command_synopses.contains(app))
+        output += command_help_text(app->get_name(), active_package_paths());
     current_app = previous_app;
     filtering = was_filtering;
     return output;
@@ -151,8 +144,7 @@ string CommandLineHelpFormatter::make_usage(const CLI::App* app, string name) co
     if (app != root)
     {
         if (auto synopsis = command_synopses.find(app); synopsis != command_synopses.end())
-            return "Usage:\n  "+root->get_name()+" [OPTIONS] "+synopsis->second+"\n"+
-                   make_option_section("Global options", command_options(root, false, true));
+            return "Usage:\n  "+root->get_name()+" [OPTIONS] "+synopsis->second+"\n";
         return CLI::Formatter::make_usage(app, std::move(name));
     }
 
@@ -166,7 +158,7 @@ string CommandLineHelpFormatter::make_usage(const CLI::App* app, string name) co
     return output.str();
 }
 
-/// Positional arguments are rendered with their command's named options.
+/// Each registered command's usage line already describes its positional arguments.
 string CommandLineHelpFormatter::make_positionals(const CLI::App* app) const
 {
     if (command_synopses.contains(app)) return {};
@@ -186,7 +178,12 @@ string CommandLineHelpFormatter::make_group(string group, bool positional,
                                             vector<const CLI::Option*> options) const
 {
     if (current_app != root and command_synopses.contains(current_app) and group == "OPTIONS")
-        return make_command_options(current_app, true, true);
+    {
+        auto selected = command_options(current_app);
+        if (auto globals = displayed_global_options.find(current_app); globals != displayed_global_options.end())
+            selected.insert(selected.end(), globals->second.begin(), globals->second.end());
+        return make_option_section("Options", selected);
+    }
 
     if (filtering)
         std::erase_if(options, [this](const auto* option) {
@@ -205,10 +202,14 @@ string CommandLineHelpFormatter::make_subcommands(const CLI::App* app, CLI::AppF
 
     std::ostringstream output;
     if (default_command)
-        output<<make_option_section("Infer options", command_options(default_command, false, false));
+        output<<make_option_section("Infer options", command_options(default_command));
     for(auto* command: app->get_subcommands({}))
         if (not command->get_name().empty() and visible(command))
-            output<<make_command_options(command, false, false);
+        {
+            string title = command->get_name();
+            title[0] = std::toupper(static_cast<unsigned char>(title[0]));
+            output<<make_option_section(title+" options", command_options(command));
+        }
     return output.str();
 }
 
@@ -237,20 +238,25 @@ string CommandLineHelpFormatter::make_level_guidance() const
     return output.str();
 }
 
-/// Show example topic lookups followed by the categories available from the active packages.
-string CommandLineHelpFormatter::make_topic_guidance() const
+/// Read -P from CLI11's parsed results, including when --help exits before option callbacks run.
+vector<std::filesystem::path> CommandLineHelpFormatter::active_package_paths() const
 {
     vector<string> path_arguments;
     if (package_paths and package_paths->count())
         path_arguments = package_paths->as<vector<string>>();
+    return get_package_paths(path_arguments);
+}
 
+/// Show example topic lookups followed by the categories available from the active packages.
+string CommandLineHelpFormatter::make_topic_guidance() const
+{
     std::ostringstream output;
     output<<"Examples:\n"
           <<"  Help on an option:        bali-phy help "<<bold("smodel")<<"\n"
           <<"  Help on a model:          bali-phy help "<<bold("TN93")<<"\n"
           <<"  Help on a distribution:   bali-phy help "<<bold("Normal")<<"\n"
           <<"  Help on a function:       bali-phy help "<<bold("log")<<"\n\n";
-    help_topics(output, get_package_paths(path_arguments));
+    help_topics(output, active_package_paths());
     return output.str();
 }
 

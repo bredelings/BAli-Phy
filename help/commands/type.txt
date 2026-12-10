@@ -1,0 +1,4 @@
+Supply a Haskell name qualified by its module. For example, to see the type
+of the identity function in Data.Function, run:
+
+   bali-phy type Data.Function.id

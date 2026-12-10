@@ -1,0 +1,6 @@
+Supply a module name or a Haskell source file to inspect the types of its
+exported symbols. To inspect its foreign imports, use `--dump-ffi`.
+
+# Example:
+
+   bali-phy test-module Main.hs

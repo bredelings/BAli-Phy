@@ -1,15 +1,9 @@
-# The `run` command:
+BAli-Phy loads PROGRAM and evaluates its `main` function. Put BAli-Phy options
+before PROGRAM. Every argument after PROGRAM is passed to the Haskell program,
+including arguments beginning with `-` or `/`.
 
-run <file>.hs                              Run a standalone Haskell program.
-
-Load `<file>.hs` and evaluate its `main` function.  The first non-option after
-`run` is the program.  Every later argument is passed to the Haskell program,
-including arguments beginning with `-` or `/`.  BAli-Phy compiler options must
-therefore occur before `<file>.hs`; no `--` separator is needed.
-
-Custom probabilistic models are ordinary standalone programs and should parse
-their own model and MCMC options, for example with `Options.Applicative`.
-
-# Examples:
+# Example:
 
    bali-phy --seed=1 run Model.hs --iterations=1000 data.fasta
+
+Here BAli-Phy sets the seed. Model.hs receives --iterations=1000 and data.fasta.

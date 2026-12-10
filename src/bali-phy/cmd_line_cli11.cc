@@ -305,6 +305,8 @@ class CLI11CommandParser
     {
         run_app = show_command(app.add_subcommand("run", "Run a Haskell program"),
                                CommandHelpLevel::advanced, "run PROGRAM [ARGUMENT ...]");
+        help_formatter->set_displayed_global_options(run_app,
+            {verbosity_option, app.get_option("--seed"), app.get_option("--package-path")});
         run_app->fallthrough();
         run_app->positionals_at_end();
         show_at(run_app->add_option("PROGRAM", run.program, "Haskell program"),
@@ -314,6 +316,7 @@ class CLI11CommandParser
 
         print_app = show_command(app.add_subcommand("print", "Evaluate and print a model-language expression"),
                                  CommandHelpLevel::advanced, "print [PRINT-OPTIONS] EXPRESSION");
+        help_formatter->set_displayed_global_options(print_app, {app.get_option("--seed")});
         print_app->fallthrough();
         show_at(print_app->add_option("EXPRESSION", print.expression, "Expression to evaluate"),
                 CommandHelpLevel::advanced)->type_name("")->required();
@@ -322,12 +325,15 @@ class CLI11CommandParser
 
         type_app = show_command(app.add_subcommand("type", "Show the type of a qualified Haskell name"),
                                 CommandHelpLevel::developer, "type NAME");
+        help_formatter->set_displayed_global_options(type_app, {app.get_option("--package-path")});
         type_app->fallthrough();
         show_at(type_app->add_option("NAME", type.name, "Qualified Haskell name"),
                 CommandHelpLevel::developer)->type_name("")->required();
 
         test_module_app = show_command(app.add_subcommand("test-module", "Compile and inspect a Haskell module"),
                                        CommandHelpLevel::developer, "test-module MODULE");
+        help_formatter->set_displayed_global_options(test_module_app,
+            {verbosity_option, app.get_option("--package-path"), app.get_option("--dump-ffi")});
         test_module_app->fallthrough();
         show_at(test_module_app->add_option("MODULE", test_module.module, "Module name or source file"),
                 CommandHelpLevel::developer)->type_name("")->required();

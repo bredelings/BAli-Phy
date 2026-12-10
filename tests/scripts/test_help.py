@@ -68,7 +68,7 @@ def main():
         if unwanted in top_level:
             raise AssertionError(f"top-level help retained the {unwanted} presentation")
     infer_options = between(top_level, "Infer options:", "Showing ")
-    # Root usage already names positionals; retain their descriptions only in focused command help.
+    # The inference synopsis already names sequence files.
     if "SEQUENCE-FILE ..." in infer_options or "Help options:" in top_level:
         raise AssertionError("top-level help redundantly described positional arguments")
     if "--align" in infer_options:
@@ -150,28 +150,24 @@ def main():
         if usage not in developer:
             raise AssertionError(f"developer help omitted usage: {usage}")
 
-    for command, usage, positional in (
-        ("run", "bali-phy [OPTIONS] run PROGRAM [ARGUMENT ...]", "ARGUMENT ..."),
-        ("print", "bali-phy [OPTIONS] print [PRINT-OPTIONS] EXPRESSION", "EXPRESSION"),
+    # Direct help can inherit every CLI11 parent option even when overview filtering works.
+    # Check both entry points while command pages select globals and include package examples.
+    for command, synopsis, options, example in (
+        ("run", "run PROGRAM [ARGUMENT ...]", ["--verbose", "--seed", "--package-path"],
+         "bali-phy --seed=1 run Model.hs"),
+        ("print", "print [PRINT-OPTIONS] EXPRESSION", ["--alphabet", "--seed"], "bali-phy print -A DNA HKY85"),
+        ("type", "type NAME", ["--package-path"], "bali-phy type Data.Function.id"),
+        ("test-module", "test-module MODULE", ["--verbose", "--package-path", "--dump-ffi"],
+         "bali-phy test-module Main.hs"),
     ):
-        command_help = run_help(args, command)
-        if usage not in command_help:
-            raise AssertionError(f"direct {command} help omitted its semantic usage")
-        if "POSITIONALS:" in command_help:
-            raise AssertionError(f"direct {command} help separated positional arguments")
-        if "Global options:" not in command_help or "--seed SEED" not in command_help:
-            raise AssertionError(f"direct {command} help omitted applicable global options")
-        if command_help.count("--seed SEED") != 1:
-            raise AssertionError(f"direct {command} help repeated applicable global options")
-        if f"{command.capitalize()} options:" not in command_help:
-            raise AssertionError(f"direct {command} help omitted its combined option section")
-        if positional not in command_help:
-            raise AssertionError(f"direct {command} help omitted positional argument {positional}")
-
-    # Both help entry points should use the same local/global option split for a fallthrough command.
-    run_option_help = run_command(args, "run", "--help")
-    if "Run options:" not in run_option_help or run_option_help.count("--seed SEED") != 1:
-        raise AssertionError("run --help did not separate local and global options")
+        page = run_help(args, command)
+        if page != run_command(args, command, "--help"):
+            raise AssertionError(f"help {command} differs from {command} --help")
+        if f"Usage:\n  bali-phy [OPTIONS] {synopsis}\n" not in page or example not in page:
+            raise AssertionError(f"help {command} omitted its usage or example")
+        option_rows = re.findall(r"^ +(?:-\w, +)?(--[\w-]+)\b", page, re.MULTILINE)
+        if option_rows != options:
+            raise AssertionError(f"help {command} displayed {option_rows}, expected {options}")
 
     # Inference is the unnamed default, so it must not remain addressable as a command-help topic;
     # mixed default/named inputs must fail before help dispatch can hide the conflict.

@@ -1,6 +1,7 @@
 #ifndef BALI_PHY_COMMAND_LINE_HELP_H
 #define BALI_PHY_COMMAND_LINE_HELP_H
 
+#include <filesystem>
 #include <map>
 #include <string>
 #include <vector>
@@ -24,6 +25,7 @@ class CommandLineHelpFormatter : public CLI::Formatter
     std::map<const CLI::Option*, CommandHelpLevel> option_levels;
     std::map<const CLI::App*, CommandHelpLevel> command_levels;
     std::map<const CLI::App*, std::string> command_synopses;
+    std::map<const CLI::App*, std::vector<const CLI::Option*>> displayed_global_options;
     std::map<const CLI::Option*, const CLI::App*> option_commands;
     std::map<const CLI::App*, std::vector<const CLI::Option*>> extra_command_options;
     mutable CommandHelpLevel level = CommandHelpLevel::basic;
@@ -32,12 +34,10 @@ class CommandLineHelpFormatter : public CLI::Formatter
 
     bool visible(const CLI::Option* option) const;
     bool visible(const CLI::App* command) const;
-    std::vector<const CLI::Option*> command_options(const CLI::App* command, bool include_help,
-                                                    bool include_positionals) const;
+    std::vector<const CLI::Option*> command_options(const CLI::App* command) const;
     std::string make_option_section(const std::string& title,
                                     const std::vector<const CLI::Option*>& options) const;
-    std::string make_command_options(const CLI::App* command, bool include_help,
-                                     bool include_positionals) const;
+    std::vector<std::filesystem::path> active_package_paths() const;
     std::string make_level_guidance() const;
     std::string make_topic_guidance() const;
     std::string make_post_options_help() const;
@@ -51,6 +51,7 @@ public:
     void show_at(const CLI::App* command, CommandHelpLevel minimum_level);
     void set_default_command(const CLI::App* command, std::string synopsis);
     void set_synopsis(const CLI::App* command, std::string synopsis);
+    void set_displayed_global_options(const CLI::App* command, std::vector<const CLI::Option*> options);
     void show_with(const CLI::App* command, const CLI::Option* option,
                    CommandHelpLevel minimum_level);
 
