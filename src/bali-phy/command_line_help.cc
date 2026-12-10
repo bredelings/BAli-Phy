@@ -129,9 +129,11 @@ string CommandLineHelpFormatter::make_command_options(const CLI::App* command, b
     return make_option_section(title+" options", command_options(command, include_help, include_positionals));
 }
 
-/// Apply cumulative filtering to root help; direct command help remains complete.
+/// Show the topic guide for the help command and apply cumulative filtering to root help.
 string CommandLineHelpFormatter::make_help(const CLI::App* app, string name, CLI::AppFormatMode mode) const
 {
+    if (app->get_name() == "help") return make_topic_guidance();
+
     bool was_filtering = filtering;
     auto* previous_app = current_app;
     filtering = app == root;
@@ -236,7 +238,7 @@ string CommandLineHelpFormatter::make_level_guidance() const
     return output.str();
 }
 
-/// Reuse the existing package-aware topic listing in root command-line help.
+/// Show example topic lookups followed by the categories available from the active packages.
 string CommandLineHelpFormatter::make_topic_guidance() const
 {
     vector<string> path_arguments;
@@ -244,11 +246,11 @@ string CommandLineHelpFormatter::make_topic_guidance() const
         path_arguments = package_paths->as<vector<string>>();
 
     std::ostringstream output;
-    output<<"\nSee `bali-phy help "<<underline("option")<<"` for help on "<<underline("option")<<".  For example,\n"
-          <<"  * `bali-phy help "<<bold("alphabet")<<"` shows help on the "<<bold("--alphabet")<<" command.\n"
-          <<"  * `bali-phy help "<<bold("Normal")<<"` shows help on the normal distribution.\n"
-          <<"  * `bali-phy help "<<bold("TN93")<<"` shows help on the TN93 model.\n"
-          <<"  * `bali-phy help "<<bold("log")<<"` shows help on the log function.\n\n";
+    output<<"Examples:\n"
+          <<"  Help on an option:        bali-phy help "<<bold("smodel")<<"\n"
+          <<"  Help on a model:          bali-phy help "<<bold("TN93")<<"\n"
+          <<"  Help on a distribution:   bali-phy help "<<bold("Normal")<<"\n"
+          <<"  Help on a function:       bali-phy help "<<bold("log")<<"\n\n";
     help_topics(output, get_package_paths(path_arguments));
     return output.str();
 }
@@ -256,5 +258,7 @@ string CommandLineHelpFormatter::make_topic_guidance() const
 /// Add BAli-Phy's preformatted guidance after CLI11 has rendered its own help.
 string CommandLineHelpFormatter::make_post_options_help() const
 {
-    return make_level_guidance()+make_topic_guidance();
+    return make_level_guidance()+
+        "\nLook up options, models, distributions, and functions with bali-phy help TOPIC.\n"
+        "Try bali-phy help smodel, or use bali-phy help help to browse topics.\n";
 }

@@ -437,7 +437,7 @@ void help_topics(std::ostream& o, const ptree& help)
 {
     auto subtopics = get_subtopics(help);
     
-    o<<"To see help on one of the following topics, run `bali-phy help "<<underline("topic")<<"`\n\n";
+    o<<"To see help on one of the following topics, run `bali-phy help "<<underline("TOPIC")<<"`:\n\n";
     show_topic_list(o, subtopics);
     o<<"\n";
 }

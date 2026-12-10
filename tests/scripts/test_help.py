@@ -78,16 +78,22 @@ def main():
     global_options = between(top_level, "Global options:", "Infer options:")
     if "--config" in global_options:
         raise AssertionError("--config was presented as a global option")
-    if "models/" not in top_level:
-        raise AssertionError("top-level help did not mark models as having subtopics")
-    if "  * `bali-phy help " not in top_level:
-        raise AssertionError("top-level help lost its indented help guidance")
-    for example in ("alphabet", "Normal", "TN93", "log"):
-        if f"help \x1b[1m{example}\x1b[0m" not in top_level:
-            raise AssertionError(f"top-level help omitted or did not emphasize the {example} example")
-    topic_line = next((line for line in top_level.splitlines() if "alphabets/" in line), "")
+
+    # Both routes to the topic guide should bypass generated command help. Keep these checks
+    # while the main screen directs readers to a separate guide to the active packages.
+    if "bali-phy help help" not in top_level or "models/" in top_level:
+        raise AssertionError("top-level help should direct readers to the topic guide")
+    guide = run_help(args, "help")
+    if run_help(args, "--help") != guide or any(title in guide for title in ("Global options:", "Help options:")):
+        raise AssertionError("help help and help --help should both display the topic guide")
+    if "models/" not in guide or not guide.endswith(run_help(args, "topics")):
+        raise AssertionError("topic guide did not list the active packages' topics")
+    for example in ("smodel", "TN93", "Normal", "log"):
+        if f"help \x1b[1m{example}\x1b[0m" not in guide:
+            raise AssertionError(f"topic guide omitted or did not emphasize the {example} example")
+    topic_line = next((line for line in guide.splitlines() if "alphabets/" in line), "")
     if not topic_line.startswith("   ") or "   commands/" not in topic_line:
-        raise AssertionError("top-level help lost topic indentation or column alignment")
+        raise AssertionError("topic guide lost topic indentation or column alignment")
 
     advanced = run_help(args, "advanced")
     if "Run options:" in advanced or "Help options:" in advanced:
