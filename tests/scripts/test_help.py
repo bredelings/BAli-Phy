@@ -79,13 +79,15 @@ def main():
     if "--config" in global_options:
         raise AssertionError("--config was presented as a global option")
 
-    # Both routes to the topic guide should bypass generated command help. Keep these checks
-    # while the main screen directs readers to a separate guide to the active packages.
+    # Both routes should show the help command's usage and topic guide. The basic inference
+    # page tests do not cover this guide to the active packages.
     if "bali-phy help help" not in top_level or "models/" in top_level:
         raise AssertionError("top-level help should direct readers to the topic guide")
     guide = run_help(args, "help")
     if run_help(args, "--help") != guide or any(title in guide for title in ("Global options:", "Help options:")):
         raise AssertionError("help help and help --help should both display the topic guide")
+    if not guide.startswith("Usage:\n  bali-phy [OPTIONS] help [TOPIC]\n"):
+        raise AssertionError("topic guide omitted the help command's usage")
     if "models/" not in guide or not guide.endswith(run_help(args, "topics")):
         raise AssertionError("topic guide did not list the active packages' topics")
     for example in ("smodel", "TN93", "Normal", "log"):

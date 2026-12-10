@@ -122,7 +122,9 @@ string CommandLineHelpFormatter::make_option_section(const string& title,
 /// Show the topic guide for the help command and apply cumulative filtering to root help.
 string CommandLineHelpFormatter::make_help(const CLI::App* app, string name, CLI::AppFormatMode mode) const
 {
-    if (app->get_name() == "help") return make_topic_guidance();
+    if (app->get_name() == "help")
+        return make_usage(app, name)+"\nRun `bali-phy help` without a topic to see basic inference help.\n\n"+
+               make_topic_guidance();
 
     bool was_filtering = filtering;
     auto* previous_app = current_app;
