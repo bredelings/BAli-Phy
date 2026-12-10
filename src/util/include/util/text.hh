@@ -5,6 +5,7 @@
 #include <list>
 #include <vector>
 
+int terminal_columns();
 int terminal_width();
 
 namespace ANSI

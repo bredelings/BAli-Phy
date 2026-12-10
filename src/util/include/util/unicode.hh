@@ -41,6 +41,7 @@ enum class Category
 };
 
 Category category(char32_t c);
+int column_width(char32_t c);
 
 char32_t to_upper(char32_t c);
 char32_t to_lower(char32_t c);

@@ -60,6 +60,11 @@ Category category(char32_t c)
     return convert_category(utf8proc_category(static_cast<utf8proc_int32_t>(c)));
 }
 
+int column_width(char32_t c)
+{
+    return utf8proc_charwidth(static_cast<utf8proc_int32_t>(c));
+}
+
 // Apply utf8proc's simple uppercase mapping for one code point.  Multi-code
 // point case mappings are deliberately outside the Runtime Char operation.
 char32_t to_upper(char32_t c)

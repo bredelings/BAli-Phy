@@ -12,20 +12,20 @@ using std::vector;
 using std::list;
 using std::optional;
 
-int terminal_width()
+// Read the configured terminal width before applying margins specific to a layout.
+int terminal_columns()
 {
     string col_string;
     const char* s = std::getenv( "COLUMNS" );
     if (s)
         col_string = s;
 
-    int width = 80;
-    if (auto columns = can_be_converted_to<int>(col_string))
-        width = *columns;
-    if (width < 50)
-        width = 50;
+    return can_be_converted_to<int>(col_string).value_or(80);
+}
 
-    return width-2;
+int terminal_width()
+{
+    return std::max(50, terminal_columns()) - 2;
 }
 
 string pad(const string& s, int n)

@@ -524,15 +524,115 @@ bool word_char(char32_t ch)
     return unicode::is_letter(category) or unicode::is_number(category) or unicode::is_mark(category) or ch == U'_';
 }
 
-// Keep a short example intact. In a long paragraph, include context on both sides of the match.
-string excerpt(const std::u32string& line, size_t pos, size_t length)
+// Measure the unstyled text in terminal cells, including wide and combining characters.
+int columns(std::u32string_view text)
 {
-    size_t begin = line.size() > 110 and pos > 45 ? pos - 45 : 0;
-    size_t end = std::min(line.size(), std::max(begin + 110, pos + length));
-    string result = begin ? "..." : "";
-    for (size_t i = begin; i < end; ++i) result += utf8::encode(line[i]);
-    if (end < line.size()) result += "...";
+    int width = 0;
+    for (char32_t ch: text) width += unicode::column_width(ch);
+    return width;
+}
+
+// Work in original character offsets so that clipping or a case-insensitive match never
+// changes the spelling. A match may extend beyond the visible slice on very narrow terminals.
+string highlighted(const std::u32string& text, const std::u32string& query, size_t begin, size_t end, bool name = false)
+{
+    auto folded = lowercase(text);
+    string result;
+    size_t match = folded.find(query, begin);
+    while (begin < end)
+    {
+        bool selected = begin == match;
+        size_t stop = selected ? std::min(end, match + query.size()) : std::min(end, match);
+        string run;
+        while (begin < stop) run += utf8::encode(text[begin++]);
+        if (selected)
+        {
+            result += bold_red(run);
+            match = folded.find(query, begin);
+        }
+        else
+            result += name ? bold(run) : run;
+    }
     return result;
+}
+
+constexpr int context_width = 8;
+
+// Print the winning passage using only this row's remaining columns. Preserve eight cells
+// of context on either side where available. Give the match priority if even a fresh line is narrow.
+void print_excerpt(const std::u32string& text, const std::u32string& query, size_t pos, bool prose,
+                   int prefix, int gap, int width)
+{
+    // Cell offsets let us clip at character boundaries without counting UTF-8 bytes or ANSI escapes.
+    vector<int> offsets{0};
+    for (char32_t ch: text) offsets.push_back(offsets.back() + unicode::column_width(ch));
+    size_t match_end = pos == string::npos ? 0 : pos + query.size();
+    if (pos == string::npos) pos = 0;  // The name matched; display its title from the beginning.
+    int left = offsets[pos], right = offsets.back() - offsets[match_end];
+    int match = offsets[match_end] - left;
+    // Round each context boundary out to a whole character and budget a cell for each
+    // omission mark. Otherwise clipping a wide character can silently lose a context cell.
+    auto left_edge = std::upper_bound(offsets.begin(), offsets.begin()+pos+1, std::max(0,left-context_width)) - 1;
+    auto right_edge = std::lower_bound(offsets.begin()+match_end, offsets.end(),
+                                       offsets[match_end] + std::min(right,context_width));
+    int need_left = left - *left_edge + (*left_edge > 0);
+    int need_right = *right_edge - offsets[match_end] + (*right_edge < offsets.back());
+    int needed = match + need_left + need_right;
+    if (width - prefix < needed)
+    {
+        int indent = std::min(4, width-1);
+        cout<<"\n"<<string(indent,' ');
+        prefix = indent;
+    }
+    else cout<<string(gap,' ');
+    int room = std::max(1, width-prefix);
+    size_t begin = 0, end = text.size();
+    bool leading_mark = false, trailing_mark = false;
+    if (offsets.back() > room)
+    {
+        // Spend the spare cells evenly, borrowing unused context from either end. Prefer
+        // the beginning of the matching sentence if it still leaves the desired right context.
+        int spare = std::max(0, room-match);
+        int left_room = std::min(left, std::max(spare/2, spare-right));
+        if (spare >= need_left + need_right)
+            left_room = std::clamp(left_room, need_left, spare - need_right);
+        size_t sentence = 0;
+        if (prose)
+            for (size_t i = pos; i > 1; --i)
+                if (text[i-1] == U' ' and std::u32string_view(U".!?").find(text[i-2]) != string::npos)
+                {
+                    sentence = i;
+                    break;
+                }
+        int sentence_left = left-offsets[sentence];
+        if (sentence_left >= std::min(context_width, left) and sentence_left + need_right <= spare)
+            begin = sentence;
+        else if (left > left_room)
+        {
+            leading_mark = left_room > 0;
+            int first_col = left - left_room + int(leading_mark);
+            begin = std::lower_bound(offsets.begin(), offsets.begin()+pos+1, first_col) - offsets.begin();
+            auto space = text.find(U' ', begin);
+            if (begin and text[begin-1] != U' ' and space < pos and left-offsets[space+1] >= context_width)
+                begin = space+1;
+        }
+        int last_col = offsets[begin] + room - int(leading_mark);
+        if (last_col < offsets.back())
+        {
+            // When the match itself fills the row, keep its last character ahead of an omission mark.
+            trailing_mark = last_col != offsets[match_end];
+            end = std::upper_bound(offsets.begin(), offsets.end(), last_col-int(trailing_mark)) - offsets.begin()-1;
+            if (end > match_end and text[end] != U' ')
+            {
+                auto space = text.rfind(U' ', end);
+                if (space != string::npos and space >= match_end and offsets[space]-offsets[match_end] >= context_width)
+                    end = space;
+            }
+        }
+    }
+    if (leading_mark) cout<<"…";
+    cout<<highlighted(text, query, begin, end);
+    if (trailing_mark) cout<<"…";
 }
 
 // Optimal string alignment distance between prefixes. The last edit is an insertion,
@@ -573,11 +673,18 @@ struct HelpSearch
     // (match quality, field) orders exact names, whole terms, then substrings.
     // Retain one excerpt per canonical topic even when several fields or aliases match.
     using Rank = std::pair<int,Field>;
-    map<string,std::pair<Rank,string>> matches;
+    struct Match
+    {
+        Rank rank;
+        std::u32string text;
+        size_t position;
+        bool prose;
+    };
+    map<string,Match> matches;
     map<string,size_t> spellings;
 
     // A later whole-term occurrence outranks an earlier substring in the same field.
-    void consider(const string& topic, Field field, const string& text, const string& title = {})
+    void consider(const string& topic, Field field, const string& text, const string& title = {}, bool prose = false)
     {
         if (query.empty()) return;
         auto line = search_line(text);
@@ -604,8 +711,20 @@ struct HelpSearch
         if (field == name_field and lower == query) quality = 0;
         Rank rank{quality, field};
         auto entry = matches.find(topic);
-        if (entry == matches.end() or rank < entry->second.first)
-            matches[topic] = {rank, title.empty() ? excerpt(line, best, query.size()) : title};
+        if (entry == matches.end() or rank < entry->second.rank)
+        {
+            if (not title.empty())
+            {
+                // An alias may be the only place the term appears. Show that spelling alongside the title.
+                if (text != topic) line += U" — " + search_line(title);
+                else
+                {
+                    line = search_line(title);
+                    best = lowercase(line).find(query);
+                }
+            }
+            matches[topic] = {rank, std::move(line), best, prose};
+        }
     }
 
     // Match the same user-visible rule fields as terminal help, before wrapping and styling.
@@ -620,7 +739,7 @@ struct HelpSearch
         consider(topic, title_field, title);
         for (const auto& example: rule.docs.examples)
             consider(topic, body_field, example);
-        if (rule.docs.description) consider(topic, body_field, *rule.docs.description);
+        if (rule.docs.description) consider(topic, body_field, *rule.docs.description, {}, true);
         for (const auto& arg: rule.args)
         {
             consider(topic, detail_field, arg.name + ": " + unparse_type(arg.type));
@@ -639,7 +758,7 @@ struct HelpSearch
     {
         vector<std::pair<Rank,string>> ordered;
         for (const auto& [topic, hit]: matches)
-            ordered.emplace_back(hit.first, topic);
+            ordered.emplace_back(hit.rank, topic);
         std::sort(ordered.begin(), ordered.end());
         // A direct lookup can offer both kinds of help. Leave room for a literal hit
         // when there is one and show each destination once across the two lists.
@@ -659,28 +778,32 @@ struct HelpSearch
                 shown.insert(topic);
             }
         }
-        bool heading = false;
-        size_t omitted = 0;
+        std::erase_if(ordered, [&](const auto& item) { return shown.contains(item.second); });
+        size_t count = explicit_search ? ordered.size() : std::min(ordered.size(), 5-shown.size());
+        size_t omitted = ordered.size()-count;
+        ordered.resize(count);
+        int width = std::max(1, terminal_columns());
+        int name_width = 0;
+        for (const auto& [rank, topic]: ordered)
+            name_width = std::max(name_width, std::min(18, columns(search_line(topic))));
+        if (not ordered.empty())
+        {
+            if (not shown.empty()) cout<<"\n";
+            cout<<"Matching help topics:\n\n";
+        }
         for (const auto& [rank, topic]: ordered)
         {
-            if (shown.contains(topic)) continue;
-            if (not explicit_search and shown.size() == 5)
-            {
-                ++omitted;
-                continue;
-            }
-            if (not heading)
-            {
-                if (not shown.empty()) cout<<"\n";
-                cout<<"Matching help topics:\n";
-                heading = true;
-            }
-            cout<<"  "<<topic<<"    "<<matches.at(topic).second<<"\n";
-            shown.insert(topic);
+            auto name = search_line(topic);
+            int used = columns(name);
+            int gap = std::max(0, name_width-used) + 2;
+            const auto& hit = matches.at(topic);
+            cout<<"  "<<highlighted(name, query, 0, name.size(), true);
+            print_excerpt(hit.text, query, hit.position, hit.prose, 2+used+gap, gap, width);
+            cout<<"\n";
         }
         if (omitted)
             cout<<omitted<<" more matches. Run `bali-phy help --search TERM` to see them all.\n";
-        if (shown.empty())
+        if (shown.empty() and ordered.empty())
             cout<<"No matching help topics. Run `bali-phy help topics` to browse.\n";
     }
 };
@@ -695,7 +818,7 @@ void search_help(const string& term, const map<vector<string>,string>& files, co
     {
         for (const auto& part: path) search.consider(part, name_field, part);
         for (const auto& line: get_lines(text)) search.consider(path.back(), body_field, line);
-        search.consider(path.back(), body_field, text);
+        search.consider(path.back(), body_field, text, {}, true);
         if (path.front() == "commands") option_topics.insert(path.back());
     }
     for (const auto& [name, rule]: rules.get_rules())

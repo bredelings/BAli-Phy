@@ -10,24 +10,29 @@ import subprocess
 
 
 # Run a BAli-Phy command while retaining its status and diagnostics for positive and negative checks.
-def command_result(args, *arguments):
+def command_result(args, *arguments, width=80):
     return subprocess.run(
         args.wrapper + [args.executable, args.package_path, *arguments],
         encoding="utf-8",
         capture_output=True,
+        env={**os.environ, "COLUMNS": str(width)},
     )
 
 
 # Return standard output for commands that are required to succeed.
-def run_command(args, *arguments):
-    result = command_result(args, *arguments)
+def run_command(args, *arguments, width=80):
+    result = command_result(args, *arguments, width=width)
     if result.returncode != 0:
         raise AssertionError(result.stdout + result.stderr)
     return result.stdout
 
 
-def run_help(args, *topics):
-    return run_command(args, "help", *topics)
+def run_help(args, *topics, width=80):
+    return run_command(args, "help", *topics, width=width)
+
+
+def plain(text):
+    return re.sub(r"\x1b\[[0-9;]*m", "", text)
 
 
 def between(text, first, second):
@@ -234,8 +239,19 @@ def main():
                 "z: An explanation." not in details or "explanation.." in details):
             raise AssertionError("argument help lost defaults or retained empty/duplicate punctuation")
 
-        if "  helpDetailsTest " not in run_help(local_args, "--search", "an explanation"):
+        if "  helpDetailsTest " not in plain(run_help(local_args, "--search", "an explanation")):
             raise AssertionError("search missed an argument description in the active package")
+
+        # A long topic must not shift short rows, and a match near the end should retain
+        # context even when the topic uses up most of the available columns.
+        long_name = "longSearchLayoutExample"
+        for name in ("shortExample", long_name):
+            (package_help / (name + ".txt")).write_text("start " * 18 + "abcdefgh Needle42 ijklmnop")
+        rows = plain(run_help(local_args, "--search", "Needle42", width=50)).splitlines()
+        if ("  " + long_name not in rows or not any(line.startswith("    …") for line in rows)
+                or not any(line.startswith("  shortExample" + " " * 8 + "…") for line in rows)
+                or sum("abcdefgh Needle42 ijklmnop" in line for line in rows) != 2):
+            raise AssertionError(f"long-name alignment or match context lost: {rows}")
 
         # Rule loading must reject result-dependent construction before Haskell evaluation.
         # Existing catalogue rules exercise successful reports but cannot cover invalid dependencies.
@@ -261,14 +277,25 @@ def main():
 
     # Whole-name mentions in examples must survive competition from longer model names.
     # An explicit search can list them all, including when direct lookup opens a binding.
-    results = run_help(args, "--search", "FMutSel").splitlines()
-    if not (results[1].startswith("  FMutSel ") and results[2].startswith("  MutSel ") and len(results) > 6):
+    results = plain(run_help(args, "--search", "FMutSel")).splitlines()
+    if not (results[2].startswith("  FMutSel ") and results[3].startswith("  MutSel ") and len(results) > 6):
         raise AssertionError(f"search lost the exact name or its modular construction: {results}")
-    matches = run_help(args, "CodonFreq=7")
-    if "HKY85 +> x3 +> dNdS +> MutSel" not in matches or "CodonFreq=6" in matches:
-        raise AssertionError("literal search lost punctuation or clipped a short example")
+    matches = plain(run_help(args, "CodonFreq=7"))
+    if not re.search(r"^  MutSel\s+.*CodonFreq=7", matches, re.MULTILINE) or "CodonFreq=6" in matches:
+        raise AssertionError("literal search missed the MutSel example for CodonFreq=7")
+    # Check the styled spans separately from layout so ANSI bytes cannot affect alignment.
+    # These hits exercise both long prose and complete executable examples on the same page.
+    for width in (80, 60, 40):
+        page = run_help(args, "codeml", width=width).split("Matching help topics:\n\n", 1)[1]
+        rows = plain(page).splitlines()
+        if len(rows) != 5 or any(len(row) > width or not row[15:].startswith(("To ", "HKY85", "…")) for row in rows):
+            raise AssertionError(f"misaligned results at {width} columns: {rows}")
+        if page.count("\x1b[1;31mCODEML\x1b[0m") != 5 or "\x1b[1mBranchModel\x1b[0m" not in page:
+            raise AssertionError("search lost its bold topic names or case-insensitive red matches")
+        if width == 80 and not rows[-1].endswith("FMutSel0 (CODEML CodonFreq=6)"):
+            raise AssertionError("a short example was clipped at 80 columns")
     for term, topic in (("Show parser output", "developer"), ("--smodel", "smodel")):
-        if f"  {topic} " not in run_help(args, "--search", term):
+        if f"  {topic} " not in plain(run_help(args, "--search", term)):
             raise AssertionError(f"no help destination for CLI option matching {term}")
     for arguments in (("--search", ""), ("M7", "--search", "M3"), ("--search",)):
         if command_result(args, "help", *arguments).returncode == 0:
