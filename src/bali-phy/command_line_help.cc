@@ -258,7 +258,15 @@ string CommandLineHelpFormatter::make_topic_guidance() const
 /// Add BAli-Phy's preformatted guidance after CLI11 has rendered its own help.
 string CommandLineHelpFormatter::make_post_options_help() const
 {
-    return make_level_guidance()+
+    string output = make_level_guidance()+
         "\nLook up options, models, distributions, and functions with bali-phy help TOPIC.\n"
         "Try bali-phy help smodel, or use bali-phy help help to browse topics.\n";
+    if (level == CommandHelpLevel::basic)
+        output += "\nExamples:\n"
+                  "  Alignment and tree:      bali-phy sequences.fasta\n"
+                  "  Fixed alignment:         bali-phy aligned.fasta -I none\n"
+                  "  Codon sequences:         bali-phy coding.fasta -A Codons\n"
+                  "  Run from a config file:  bali-phy --config analysis.config\n"
+                  "  Model per partition:     bali-phy gene1.fasta gene2.fasta -S 1:HKY85 -S 2:GTR\n";
+    return output;
 }

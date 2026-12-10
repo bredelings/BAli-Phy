@@ -96,6 +96,19 @@ def main():
         raise AssertionError("topic guide lost topic indentation or column alignment")
 
     advanced = run_help(args, "advanced")
+    developer = run_help(args, "developer")
+
+    # CLI11 and topic dispatch reach basic help separately. Check both routes while analysis
+    # examples belong at the end of basic help and the other levels point to the topic guide.
+    if plain_help != top_level or run_help(args, "basic") != top_level:
+        raise AssertionError("basic help differs between entry points")
+    before_examples, _, examples = top_level.partition("\nExamples:\n")
+    if "bali-phy help help" not in before_examples or "bali-phy sequences.fasta" not in examples:
+        raise AssertionError("basic help should show analysis examples after the topic guidance")
+    for higher_level in (advanced, run_help(args, "expert"), developer):
+        if "bali-phy help help" not in higher_level or "\nExamples:\n" in higher_level:
+            raise AssertionError("higher help levels should end with topic guidance")
+
     if "Run options:" in advanced or "Help options:" in advanced:
         raise AssertionError("advanced help retained sections containing only positional arguments")
     # Cumulative help should present inherited fallthrough options only in the global section.
@@ -114,7 +127,6 @@ def main():
     if "to see more options" not in advanced:
         raise AssertionError("advanced help did not point to the next help level")
 
-    developer = run_help(args, "developer")
     for usage in (
         "bali-phy [OPTIONS] type NAME",
         "bali-phy [OPTIONS] test-module MODULE",
