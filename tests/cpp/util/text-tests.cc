@@ -3,7 +3,6 @@
 #include "util/file-readers.hh"
 #include "util/string/format-double.hh"
 #include <bit>
-#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -37,9 +36,9 @@ int main()
     for (double value: {-0.0, std::numeric_limits<double>::denorm_min(), std::numeric_limits<double>::max()})
     {
         auto text = format_double(value);
-        double parsed = 0;
-        auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), parsed);
-        if (error != std::errc() or end != text.data() + text.size() or
+        char* end = nullptr;
+        double parsed = std::strtod(text.c_str(), &end);
+        if (end == text.data() or end != text.data() + text.size() or
             std::bit_cast<std::uint64_t>(parsed) != std::bit_cast<std::uint64_t>(value))
         {
             std::cerr<<"Double failed to round-trip through '"<<text<<"'\n";
