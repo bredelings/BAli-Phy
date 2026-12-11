@@ -56,11 +56,11 @@ log_double_t boundary_alignment_probability(const DPmatrixConstrained& table, co
     return probability;
 }
 
-// Draw an A2 path using the two boundary subtrees on this side. Project out the center
-// row, retaining the order of the boundary columns. Score the old and new boundary
-// alignments by summing over their compatible A2 paths.
+// Draw an A2 path and retain its ordered boundary alignment B. Scoring uses the full
+// path, but only B constrains A5. On a fixed tree, equal boundary alignments give
+// identical factors that cancel in the proposal ratio.
 std::optional<vector<HMM::bitmask_t>> draw_boundary_alignment(const data_partition& P, int center, int left, int right,
-                                                             log_double_t& reverse_over_forward)
+                                                              log_double_t& forward, log_double_t* reverse)
 {
     auto table = sample_A2_forward(P, center, left, right);
     auto sampled = table->sample_path();
@@ -68,15 +68,16 @@ std::optional<vector<HMM::bitmask_t>> draw_boundary_alignment(const data_partiti
     auto path = table->ungeneralize(*sampled);
     auto B = remove_silent(get_bits_from_path(path, *table), 3);
 
-    auto old = A2::get_bitpath(P, {center,left,right});
-    auto old_B = remove_silent(old, 3);
-    if (B == old_B) return B;
-    auto old_path = get_path_unique(old, *table);
-    auto old_pr = boundary_alignment_probability(*table, old_path, old_B);
-    if (not std::isfinite(old_pr.log())) return {};
-    auto new_pr = boundary_alignment_probability(*table, path, B);
-    if (not std::isfinite(new_pr.log())) return {};
-    reverse_over_forward *= old_pr / new_pr;
+    if (reverse)
+    {
+        auto old = A2::get_bitpath(P, {center,left,right});
+        auto old_B = remove_silent(old, 3);
+        if (B == old_B) return B;
+        *reverse *= boundary_alignment_probability(*table, get_path_unique(old, *table), old_B);
+        if (not std::isfinite(reverse->log())) return {};
+    }
+    forward *= boundary_alignment_probability(*table, path, B);
+    if (not std::isfinite(forward.log())) return {};
     return B;
 }
 
@@ -105,41 +106,53 @@ std::shared_ptr<DPmatrixConstrained> quartet_table(mutable_data_partition P, con
     return table;
 }
 
-// For a fixed quartet order, canonical gluing recovers the ordered boundary alignments
-// AB and CD from the five branch alignments. The proposal probability is the product of
-// their marginal A2 probabilities and the conditional A5 path probability.
-bool propose_quartet(mutable_data_partition P, const A5::hmm_order& order,
-                     log_double_t& reverse_over_forward)
+// Score the concrete path recovered from the stored five branches, including silent runs.
+// Even when the forward sum is positive, underflow in one traceback step can trip the
+// positivity assertion in path_P before we can check the reconstructed probability.
+log_double_t completion_probability(const DPmatrixConstrained& table, const vector<HMM::bitmask_t>& stored)
+{
+    if (not std::isfinite(table.Pr_sum_all_paths().log())) return 0;
+    auto path = get_path_unique(stored, table);
+    return table.path_P(table.generalize(path)) * table.generalize_P(path);
+}
+
+// For a fixed quartet order, canonical gluing recovers both ordered boundary alignments
+// AB and CD from the five branch paths A. Only these two projections can have produced A,
+// so q(A) = q_AB(AB) q_CD(CD) q_A5(A | AB, CD). The A2 factors sum over the hidden centers.
+//
+// With no reverse score we need the absolute mass and never read the incoming alignments.
+// On a fixed tree accumulate the reverse mass alongside it, cancelling equal A2 factors.
+std::optional<log_double_t> draw_quartet(mutable_data_partition P, const A5::hmm_order& order,
+                                         log_double_t* reverse = nullptr)
 {
     const auto& n = order.nodes;
-    // Read the original five branches before quartet_table changes the two far-side alignments.
-    auto old = A5::get_bitpath(P, order);
-    auto ab = draw_boundary_alignment(P, n[4], n[0], n[1], reverse_over_forward);
-    if (not ab) return false;
-    auto cd = draw_boundary_alignment(P, n[5], n[2], n[3], reverse_over_forward);
-    if (not cd) return false;
+    log_double_t forward = 1;
+    auto ab = draw_boundary_alignment(P, n[4], n[0], n[1], forward, reverse);
+    if (not ab) return {};
+    auto cd = draw_boundary_alignment(P, n[5], n[2], n[3], forward, reverse);
+    if (not cd) return {};
     for (auto& column: *cd) column = column.raw() << 2;
-    if (not std::isfinite(reverse_over_forward.log())) return false;
 
-    auto old_ab = remove_silent(old, 3);
-    auto old_cd = remove_silent(old, 12);
-    auto table = quartet_table(P, order, old_ab, old_cd);
-    if (not std::isfinite(table->Pr_sum_all_paths().log())) return false;
-    auto old_path = get_path_unique(old, *table);
-    auto old_pr = table->path_P(table->generalize(old_path)) * table->generalize_P(old_path);
-    // Score each alignment under its own boundary projections. The old and new alignments
-    // can use the same A5 table when both projections agree.
-    if (*ab != old_ab or *cd != old_cd)
+    std::shared_ptr<DPmatrixConstrained> table;
+    if (reverse)
     {
-        table.reset();
-        table = quartet_table(P, order, *ab, *cd);
+        // Capture the stored path before peeling the far side changes two branch alignments.
+        auto old = A5::get_bitpath(P, order);
+        auto old_ab = remove_silent(old, 3);
+        auto old_cd = remove_silent(old, 12);
+        table = quartet_table(P, order, old_ab, old_cd);
+        *reverse *= completion_probability(*table, old);
+        if (not std::isfinite(reverse->log())) return {};
+        // The old and new completions share a conditional distribution only if both
+        // projections agree. Otherwise release this table before filling the next one.
+        if (*ab != old_ab or *cd != old_cd) table.reset();
     }
+    if (not table) table = quartet_table(P, order, *ab, *cd);
     auto sampled = table->sample_path();
-    if (not sampled) return false;
+    if (not sampled) return {};
     auto path = table->ungeneralize(*sampled);
-    auto new_pr = table->path_P(*sampled) * table->generalize_P(path);
-    reverse_over_forward *= old_pr / new_pr;
-    if (not std::isfinite(reverse_over_forward.log())) return false;
+    forward *= table->path_P(*sampled) * table->generalize_P(path);
+    if (not std::isfinite(forward.log())) return {};
 
     // Projection onto the five edges discards interleavings. Canonical A5 gluing recovers
     // the same path, including the order of disjoint insertions at either center.
@@ -150,7 +163,7 @@ bool propose_quartet(mutable_data_partition P, const A5::hmm_order& order,
     assert(remove_silent(stored, 3) == *ab and remove_silent(stored, 12) == *cd);
     assert(get_path_unique(stored, *table) == path);
 #endif
-    return true;
+    return forward;
 }
 
 }
@@ -164,8 +177,14 @@ try
     Parameters candidate(P);
     log_double_t ratio = 1;
     for (int j = 0; j < P.n_data_partitions(); ++j)
-        if (candidate[j].variable_alignment() and not propose_quartet(candidate[j], order, ratio))
-            return false;
+        if (candidate[j].variable_alignment())
+        {
+            log_double_t reverse = 1;
+            auto forward = draw_quartet(candidate[j], order, &reverse);
+            if (not forward) return false;
+            ratio *= reverse / *forward;
+        }
+    if (not std::isfinite(ratio.log())) return false;
     return perform_MH(P, candidate, ratio);
 }
 catch (const dp_table_allocation_failure& e)
