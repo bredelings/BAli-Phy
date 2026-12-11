@@ -79,6 +79,10 @@ void sample_A5(Parameters& P,int b);
 // Propose both ordered boundary pairs and their five-branch alignment on a binary quartet.
 bool sample_A5_pair_and_merge(Parameters&, int b);
 
+// Both centers must be unobserved in every partition whose alignment will be redrawn.
+bool can_redraw_centers(const Parameters&, int u, int v);
+bool NNI_A5_pair_and_merge(Parameters&, int b, int left, int right);
+
 /// Resample between 3 NNI topologies around branch b
 bool three_way_topology_sample(Parameters& P1,const Parameters& P2,const Parameters& P3,int b);
 

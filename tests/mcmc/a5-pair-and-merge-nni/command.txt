@@ -1,0 +1,3 @@
+data/5d-muscle.fasta:1-8 data/5d-muscle.fasta:9-15 -I2:none
+--set NNI_A5_pair_and_merge_fraction=1 --set NNI+A_fraction=0
+--verbose=3 --iterations=2 --name=ignore

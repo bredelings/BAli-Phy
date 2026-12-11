@@ -575,7 +575,7 @@ void walk_tree_sample_NNI_and_A(owned_ptr<context>& P, MoveStats& Stats)
 
 
 // Integrating over both internal rows requires unobserved centers in every variable partition.
-static bool can_redraw_centers(const Parameters& P, int u, int v)
+bool can_redraw_centers(const Parameters& P, int u, int v)
 {
     if (not P.variable_alignment()) return false;
     for (int j = 0; j < P.n_data_partitions(); ++j)

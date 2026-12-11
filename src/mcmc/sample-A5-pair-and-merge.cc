@@ -17,6 +17,7 @@ along with BAli-Phy; see the file COPYING.  If not see
 
 #include <cmath>
 #include <iostream>
+#include <tuple>
 #include "sample.hh"
 #include "dp/1way.hh"
 #include "dp/2way.hh"
@@ -166,6 +167,42 @@ std::optional<log_double_t> draw_quartet(mutable_data_partition P, const A5::hmm
     return forward;
 }
 
+// Reconstruct both A2 projections and score the stored A5 path in their constrained table.
+// Work in a disposable context: peeling the second pair temporarily replaces its two paths.
+log_double_t score_quartet(mutable_data_partition P, const A5::hmm_order& order)
+{
+    const auto& n = order.nodes;
+    log_double_t probability = 1;
+    for (auto [center,left,right]: {std::tuple{n[4],n[0],n[1]}, {n[5],n[2],n[3]}})
+    {
+        auto bits = A2::get_bitpath(P, {center,left,right});
+        auto table = sample_A2_forward(P, center, left, right);
+        probability *= boundary_alignment_probability(
+            *table, get_path_unique(bits, *table), remove_silent(bits, 3));
+        if (not std::isfinite(probability.log())) return probability;
+    }
+    auto old = A5::get_bitpath(P, order);
+    auto table = quartet_table(P, order, remove_silent(old, 3), remove_silent(old, 12));
+    return probability * completion_probability(*table, old);
+}
+
+// Canonical gluing depends on the order of the four boundary rows. Sorting by node ID
+// makes each topology use the same order when it is proposed and when it is scored in reverse.
+A5::hmm_order ordered_quartet(const TreeInterface& tree, int b)
+{
+    auto order = A5::get_nodes(tree, b);
+    auto& n = order.nodes;
+    if (n[1] < n[0]) std::swap(n[0], n[1]);
+    if (n[3] < n[2]) std::swap(n[2], n[3]);
+    if (n[2] < n[0])
+    {
+        std::swap(n[0], n[2]);
+        std::swap(n[1], n[3]);
+        std::swap(n[4], n[5]);
+    }
+    return order;
+}
+
 }
 
 // Each attempt has three draws per variable partition and one MH decision. Only the candidate
@@ -190,5 +227,43 @@ try
 catch (const dp_table_allocation_failure& e)
 {
     if (log_verbose >= 1) std::cerr << "Skipping A5-pair-and-merge alignment proposal: " << e.what() << '\n';
+    return false;
+}
+
+// Exchange the caller's two subtrees at fixed branch lengths. Its inverse has the same
+// selection probability; the remaining Hastings factor is the product of old/new alignment
+// scores, each normalized on its own topology. Only completed candidates reach the MH test.
+bool NNI_A5_pair_and_merge(Parameters& P, int b, int b1, int b2)
+try
+{
+    P.select_root(b);
+    P.cache_likelihood_branches();
+    Parameters scoring(P), candidate(P);
+    auto old_order = ordered_quartet(P.t(), b);
+    candidate.NNI_discard_alignment(b1, b2);
+    auto new_order = ordered_quartet(candidate.t(), b);
+
+    log_double_t ratio = 1;
+    for (int j = 0; j < P.n_data_partitions(); ++j)
+        if (P[j].variable_alignment())
+        {
+            auto reverse = score_quartet(scoring[j], old_order);
+            if (not std::isfinite(reverse.log())) return false;
+            // These five alignments can be unset after NNI. Use only the four incoming
+            // subtree profiles until both pairs and their A5 completion have been drawn.
+            auto forward = draw_quartet(candidate[j], new_order);
+            if (not forward) return false;
+#ifndef NDEBUG_DP
+            Parameters check(candidate);
+            assert(close_in_log_space(*forward, score_quartet(check[j], new_order), 1e-9));
+#endif
+            ratio *= reverse / *forward;
+        }
+    if (not std::isfinite(ratio.log())) return false;
+    return perform_MH(P, candidate, ratio);
+}
+catch (const dp_table_allocation_failure& e)
+{
+    if (log_verbose >= 1) std::cerr << "Skipping NNI A5-pair-and-merge proposal: " << e.what() << '\n';
     return false;
 }
