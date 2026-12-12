@@ -112,10 +112,10 @@ static void check_forward_scaling()
     }
 }
 
-// With two ordered guides, a wrong predecessor list can lose a path even when every sampled
-// alignment respects both guides. Check all four paths by hand; an exhaustive comparison of
-// forward and traceback probabilities under independent guide reversals would subsume this case.
-static void check_two_ordered_guides()
+// Reversing column order on either axis changes which paths are possible. A wrong predecessor
+// list can lose a path even when every sample satisfies both constraints. Exhaustive forward
+// and traceback checks under independent column reversals would subsume this test.
+static void check_independent_column_orders()
 {
     constexpr int A = 1, B = 2, C = 4, D = 8;
     enum { start, ac, bd, b, d, ad_first, bc_last, bc_first, ad_last, end };
@@ -133,7 +133,7 @@ static void check_two_ordered_guides()
     DenseMatrix<double> frequencies(1,1);
     frequencies(0,0) = 1;
 
-    // Keep the same HMM and unit emission weights for all three guide orders.
+    // Keep the HMM and unit emission weights fixed while varying the two column orders.
     auto fill = [&](const std::vector<HMM::bitmask_t>& ab, const std::vector<HMM::bitmask_t>& cd)
     {
         auto table = make_constrained_matrix(hmm, unit_profile(2), unit_profile(2), frequencies,
@@ -163,5 +163,5 @@ int main()
     check_silent_run_probabilities();
     check_array_origin();
     check_forward_scaling();
-    check_two_ordered_guides();
+    check_independent_column_orders();
 }

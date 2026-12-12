@@ -640,7 +640,8 @@ inline void DPmatrixConstrained::fill_cell(int i2, int j2, Cell* cells)
     const auto& dest = free_x ? allowed_states[y_masks[j2]] : states(i2,j2);
     const auto& previous_y = free_x ? allowed_states[y_masks[j2-1]] : states(i2,j2-1);
 
-    // With two guides the x advance matters as well. Match the order of cells[delta].
+    // When both axes are constrained, the allowed predecessor states also depend on
+    // whether the transition advances x. Match the order of cells[delta].
     const vector<int>* by_delta[4];
     if constexpr (not free_x)
     {
@@ -873,10 +874,10 @@ optional<vector<int>> DPmatrixConstrained::sample_path() const
     return path;
 }
 
-// Padding and a free single row use mask zero (no constraint). Guide columns may carry
-// extra hidden bits for peeling; only the indicated boundary rows constrain the DP.
-static vector<unsigned char> guide_masks(int padded_size, HMM::bitmask_t bits,
-                                        const vector<HMM::bitmask_t>& columns)
+// Padding and a free single row use mask zero (no constraint). Alignment columns can
+// include hidden rows for peeling. Only the indicated boundary rows constrain the DP.
+static vector<unsigned char> column_masks(int padded_size, HMM::bitmask_t bits,
+                                         const vector<HMM::bitmask_t>& columns)
 {
     vector<unsigned char> masks(padded_size, 0);
     if (columns.empty() and bits.count() == 1) return masks;
@@ -889,9 +890,10 @@ static vector<unsigned char> guide_masks(int padded_size, HMM::bitmask_t bits,
     return masks;
 }
 
-// An advancing axis must emit exactly its guide column. Independent axes use disjoint bits,
-// so masks from the two coordinates form one lookup key. Filtering dp_order preserves the
-// within-cell predecessor order for silent states. At the origin the simulated start can emit.
+// A state advancing a constrained axis must emit exactly the next alignment column on
+// that axis. The axes use disjoint bits, so the two masks form one lookup key. Filtering
+// dp_order preserves the within-cell predecessor order for silent states. At the origin
+// the simulated start can emit.
 DPmatrixConstrained::DPmatrixConstrained(MatrixShape&& ms, const HMM& hmm,
                                          EmissionProbs&& d1, EmissionProbs&& d2,
                                          const DenseMatrix<double>& f,
@@ -899,8 +901,8 @@ DPmatrixConstrained::DPmatrixConstrained(MatrixShape&& ms, const HMM& hmm,
                                          bitmask_t y_bits, const vector<bitmask_t>& y_columns):
     DPmatrixEmit(std::move(ms),hmm,std::move(d1),std::move(d2),f),
     has_x_columns(not x_columns.empty()),
-    x_masks(guide_masks(size1(), x_bits, x_columns)),
-    y_masks(guide_masks(size2(), y_bits, y_columns)),
+    x_masks(column_masks(size1(), x_bits, x_columns)),
+    y_masks(column_masks(size2(), y_bits, y_columns)),
     allowed_states((x_bits | y_bits).raw() + 1)
 {
     assert((x_bits & y_bits).none());
