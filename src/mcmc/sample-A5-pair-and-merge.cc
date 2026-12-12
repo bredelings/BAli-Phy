@@ -246,29 +246,30 @@ std::optional<ChoiceWeight> draw_and_score_alignment(const Parameters& current, 
     return weight;
 }
 
-// Draw N alignments on the alternative tree and select one in proportion to its weight.
-// A failed draw counts towards N. Each copy of a duplicate contributes its own weight.
-// Keep the selected state and return the sum of weights for the acceptance decision.
+// Draw N alignments on the alternative tree, select one in proportion to its importance
+// weight and return the sum of weights. Each copy of a duplicate contributes separately.
+// Failed draws count towards N and have zero weight.
+//
+// After each draw with positive weight, draw i is selected with probability w_i / S,
+// where S is the sum so far. Replacing the selected alignment with probability w_new / (S + w_new)
+// multiplies each earlier probability by S / (S + w_new), giving w_i / (S + w_new).
 std::optional<ChoiceWeight> select_alignment_on_alternative_tree(
     const Parameters& current, Parameters& alternative_state, const A5::hmm_order& order, int alignments_per_tree)
 {
     vector<A2Tables> tables(current.n_data_partitions());
-    vector<Parameters> proposed_states;
-    vector<ChoiceWeight> alignment_weights;
+    Parameters selected_state(alternative_state);
+    std::optional<ChoiceWeight> sum;
     for (int i = 0; i < alignments_per_tree; ++i)
     {
         Parameters proposed_state(alternative_state);
-        if (auto weight = draw_and_score_alignment(current, proposed_state, order, tables))
-        {
-            proposed_states.push_back(std::move(proposed_state));
-            alignment_weights.push_back(*weight);
-        }
+        auto weight = draw_and_score_alignment(current, proposed_state, order, tables);
+        if (not weight) continue;
+        bool first = not sum;
+        sum = first ? *weight : *sum + *weight;
+        if (first or uniform() < *weight / *sum) selected_state = proposed_state;
     }
-    if (alignment_weights.empty()) return {};
-    // choose_scratch samples in proportion to the weights and leaves their prefix sums in place.
-    int selected_index = choose_scratch(alignment_weights);
-    alternative_state = proposed_states[selected_index];
-    return alignment_weights.back();
+    if (sum) alternative_state = selected_state;
+    return sum;
 }
 
 // The return list contains the current alignment once, with relative weight 1/q(current),
