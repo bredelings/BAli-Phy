@@ -7,6 +7,8 @@ import Numeric.Log
 import Range
 import Compiler.FFI.Import (CInput)
 
+data Sampler
+
 newtype ContextIndex = ContextIndex Int
     deriving newtype CInput
 

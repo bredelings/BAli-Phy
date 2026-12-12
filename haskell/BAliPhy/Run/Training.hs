@@ -6,8 +6,6 @@ import MCMC
 import MCMC.Moves.Context (setAtomicModifiableValueInContext)
 import Probability.Random
 
-foreign import bpcall "MCMC:" runIterationRange :: Int -> Int -> Bool -> ContextIndex -> IO ()
-
 -- Clear the training flag after n iterations, before logging the resulting state.
 runWithTraining :: Int -> ModelRunOptions -> Random Object -> IO ()
 runWithTraining n options model
@@ -19,8 +17,9 @@ runWithTraining n options model
             end = iterations options
         context <- makeModel (runMCMCStrictWithTraining training 1.0 model)
         putStrLn $ "Training iterations requested: " ++ show n
-        if end < n then runMCMC end context
+        sampler <- createSampler
+        if end < n then runMCMCWith sampler end context
         else do
-            runIterationRange 0 n False context
+            runIterationRange sampler 0 n False context
             setAtomicModifiableValueInContext training False context
-            runIterationRange n end True context
+            runIterationRange sampler n end True context
