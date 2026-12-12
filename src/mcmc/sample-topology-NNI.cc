@@ -135,30 +135,6 @@ static void two_way_topology_sample(Parameters& PP, MoveStats& Stats, int b, int
 {
     if (log_verbose >= 3) std::cerr<<"[two_way_topology_sample]\n";
 
-    // Mix only within fixed-length two-way NNI. The caller's choice of exchange
-    // (including a fixed traversal stem) and the observation status survive reversal.
-    double fraction = get_setting_or("NNI_A5_pair_and_merge_fraction", 0.0);
-    if (not (0 <= fraction and fraction <= 1))
-        throw myexception() << "NNI_A5_pair_and_merge_fraction must be between 0 and 1";
-    int alignments_per_tree = 1;
-    if (setting_exists("NNI_A5_pair_and_merge_tries"))
-    {
-        std::error_code error;
-        alignments_per_tree = get_setting("NNI_A5_pair_and_merge_tries").to_number<int>(error);
-        if (error or alignments_per_tree < 1)
-            throw myexception() << "NNI_A5_pair_and_merge_tries must be a positive integer";
-    }
-    if (fraction > 0 and can_redraw_centers(PP, PP.t().source(b), PP.t().target(b)) and uniform() < fraction)
-    {
-        bool changed = NNI_A5_pair_and_merge(PP, b, b1, b2, alignments_per_tree);
-        string name = "NNI (A5-pair-and-merge)";
-        if (alignments_per_tree > 1) name += " N=" + std::to_string(alignments_per_tree);
-        if (log_verbose >= 3) std::cerr << name << ": accepted = " << changed << '\n';
-        double length = PP.t().has_branch_lengths() ? PP.t().branch_length(b) : 1;
-        NNI_inc(Stats, name, MCMC::Result(changed), length, {"Topology changed"});
-        return;
-    }
-
     PP.select_root(b);
     PP.cache_likelihood_branches();
     vector<Parameters> p(2,PP);
@@ -527,7 +503,8 @@ void two_way_topology_5A_sample(owned_ptr<context>& P, MoveStats& /*Stats*/, int
     }
 }
 
-void three_way_NNI_sample(Parameters& PP, MoveStats& Stats, int b, int b1, int b2, int b3)
+// Integrate over internal rows on the three resolutions compatible with this anchor.
+static void three_way_NNI_A5_sample(Parameters& PP, MoveStats& Stats, int b, int b1, int b2, int b3)
 {
     PP.select_root(b);
     PP.cache_likelihood_branches();
@@ -578,6 +555,32 @@ void three_way_NNI_sample(Parameters& PP, MoveStats& Stats, int b, int b1, int b
 	c.prepend(__PRETTY_FUNCTION__);
 	throw c;
     }
+}
+
+// On an ordinary three-way visit, mix the two A5 kernels within the same anchored family.
+// The observation status of the two centers and the attempt fraction survive each exchange.
+void three_way_NNI_sample(Parameters& PP, MoveStats& Stats, int b, int b1, int b2, int b3)
+{
+    double fraction = get_setting_or("NNI_A5_pair_and_merge_fraction", 0.0);
+    if (not (0 <= fraction and fraction <= 1))
+        throw myexception() << "NNI_A5_pair_and_merge_fraction must be between 0 and 1";
+    int alignments_per_tree = 1;
+    if (setting_exists("NNI_A5_pair_and_merge_tries"))
+    {
+        std::error_code error;
+        alignments_per_tree = get_setting("NNI_A5_pair_and_merge_tries").to_number<int>(error);
+        if (error or alignments_per_tree < 1)
+            throw myexception() << "NNI_A5_pair_and_merge_tries must be a positive integer";
+    }
+    if (fraction > 0 and can_redraw_centers(PP, PP.t().source(b), PP.t().target(b)) and uniform() < fraction)
+    {
+        auto result = NNI_A5_pair_and_merge(PP, b, b1, b2, b3, alignments_per_tree);
+        string name = "NNI (3-way A5-pair-and-merge) N=" + std::to_string(alignments_per_tree);
+        double length = PP.t().has_branch_lengths() ? PP.t().branch_length(b) : 1;
+        NNI_inc(Stats, name, result, length, {"Topology changed", "Alignment only changed", "Unchanged"});
+    }
+    else
+        three_way_NNI_A5_sample(PP, Stats, b, b1, b2, b3);
 }
 
 void three_way_NNI_A4_sample(Parameters& PP, MoveStats& Stats, int b, int b1, int b2, int b3)
@@ -748,8 +751,8 @@ void three_way_time_tree_NNI_sample(owned_ptr<context>& P, MoveStats& Stats, int
     {
 	// 6a. x is NOT the root.
 
-	// We consider interchanging b1 <-> b2 and b1 <-> b3
-	three_way_NNI_sample(PP, Stats, b, b1, b2, b3);
+	// Use the age-checked three-way A5 update on this time tree.
+	three_way_NNI_A5_sample(PP, Stats, b, b1, b2, b3);
     }
     else
     {

@@ -81,7 +81,10 @@ bool sample_A5_pair_and_merge(Parameters&, int b);
 
 // Both centers must be unobserved in every partition whose alignment will be redrawn.
 bool can_redraw_centers(const Parameters&, int u, int v);
-bool NNI_A5_pair_and_merge(Parameters&, int b, int left, int right, int alignments_per_tree);
+
+// Compare the three partners of the anchor across b, leaving the anchor and b in place.
+// The caller must select this same family with equal probability from each resolution.
+MCMC::Result NNI_A5_pair_and_merge(Parameters&, int b, int sibling, int child1, int child2, int alignments_per_tree);
 
 /// Resample between 3 NNI topologies around branch b
 bool three_way_topology_sample(Parameters& P1,const Parameters& P2,const Parameters& P3,int b);
