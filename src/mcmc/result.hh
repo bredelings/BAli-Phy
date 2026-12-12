@@ -17,27 +17,16 @@
   along with BAli-Phy; see the file COPYING.  If not see
   <http://www.gnu.org/licenses/>.  */
 
-///
-/// \file   mcmc.H
-/// \brief  Provides classes for constructing MCMC samplers.
-///
-/// This file provides classes for constructing MCMC samplers.  The
-/// class Sampler is used to run the main loop of the sampler for
-/// bali-phy.
-///
-/// \author Benjamin Redelings
-/// 
-
 #ifndef RESULT_H
 #define RESULT_H
 
-#include <iostream>                                  // for ostream
-#include <map>                                       // for map
-#include <string>                                    // for string
-#include <valarray>                                  // for valarray
-
-// how to have different models, with different moves
-// and possibly moves between models?
+#include <cstdint>
+#include <initializer_list>
+#include <iosfwd>
+#include <map>
+#include <string>
+#include <valarray>
+#include <vector>
 
 namespace MCMC {
 
@@ -51,7 +40,7 @@ namespace MCMC {
     struct Result 
     {
 	/// The number of trials for each statistic
-	std::valarray<int> counts;
+	std::valarray<std::int64_t> counts;
 
 	/// The sum of values over the trials
 	std::valarray<double> totals;
@@ -61,23 +50,49 @@ namespace MCMC {
 
 	/// Increment counts and totals by the counts and totals given.
 	void inc(const Result&);
+        void clear();
+
+        // One recorded call can contribute different denominators to different statistics.
+        std::int64_t instances = 0;
 
 	Result() {}
 	Result(bool);
 	Result(int,int=1);
     };
 
-    class MoveStats: public std::map<std::string,Result>
+    class MoveStats
     {
+        class ResultHistory
+        {
+            std::vector<Result> slots;
+            std::size_t next = 0;
+        public:
+            ResultHistory(int capacity, int dimension);
+            void push(const Result&);
+            Result sum() const;
+        };
+
+        struct MoveHistory
+        {
+            Result cumulative;
+            Result current;
+            ResultHistory iterations;
+            ResultHistory instances;
+            std::vector<std::string> labels;
+
+            MoveHistory(int dimension, int n, int m, std::initializer_list<const char*> names);
+            void finish_iteration();
+        };
+
+        int n_iterations;
+        int n_instances;
+        std::map<std::string,MoveHistory> moves;
+
     public:
-	void inc(const std::string&, const Result&);
+        MoveStats(int iterations = 100, int instances = 100);
+        void inc(const std::string&, const Result&, std::initializer_list<const char*> labels = {});
+        void finish_iteration();
+        friend std::ostream& operator<<(std::ostream&, const MoveStats&);
     };
-}
-
-std::ostream& operator <<(std::ostream& o, const MCMC::MoveStats& Stats);
-
-namespace MCMC
-{
-    using ::operator<<;
 }
 #endif
