@@ -19,7 +19,6 @@ along with BAli-Phy; see the file COPYING.  If not see
 #include <array>
 #include <cmath>
 #include <iostream>
-#include <map>
 #include "sample.hh"
 #include "dp/1way.hh"
 #include "dp/2way.hh"
@@ -293,33 +292,28 @@ std::optional<ChoiceWeight> select_alignment_on_alternative_tree(
     return sum;
 }
 
-// Identify a local alignment by the five directed branch paths in each variable partition.
-// Fixed edge directions and explicit path boundaries give each stored alignment a stable key.
-vector<std::string> quartet_paths(const Parameters& P, const A5::hmm_order& order)
+// On the same tree, two draws give the same local alignment exactly when the five
+// directed branch paths agree in every variable partition.
+bool same_quartet_alignment(const Parameters& P1, const Parameters& P2, const A5::hmm_order& order)
 {
     const auto& n = order.nodes;
-    auto tree = P.t();
-    vector<std::string> paths;
-    for (int j = 0; j < P.n_data_partitions(); ++j)
-        if (P[j].variable_alignment())
+    auto tree = P1.t();
+    for (int j = 0; j < P1.n_data_partitions(); ++j)
+        if (P1[j].variable_alignment())
             for (auto [i,k]: {std::pair{0,4}, {1,4}, {2,5}, {3,5}, {4,5}})
             {
-                const auto& path = P[j].get_pairwise_alignment(tree.find_branch(n[i], n[k]));
-                auto& states = paths.emplace_back();
-                states.reserve(path.size());
-                for (int l = 0; l < path.size(); ++l) states.push_back(path.get_state(l));
+                int b = tree.find_branch(n[i], n[k]);
+                if (P1[j].get_pairwise_alignment(b) != P2[j].get_pairwise_alignment(b)) return false;
             }
-    return paths;
+    return true;
 }
 
 // Select an alignment on the current tree and return the sum of the N importance weights.
 // The stored alignment has relative weight 1/q(current). Draw the other N-1 independently.
-// Switching to a duplicate would leave the alignment unchanged. Apply choose_MH to distinct
-// alignments so it favors actual changes, adding every occurrence to its group's weight.
-// Sorting by the paths gives the same order from any member, even when group weights tie.
+// Each occurrence has its own weight, even when two draws give identical alignments.
 std::optional<ChoiceWeight> select_alignment_on_current_tree(
     const Parameters& current, Parameters& selected_state, const A5::hmm_order& order, int alignments_per_tree,
-    bool& changed, vector<ChoiceWeight>& alignment_weights, vector<ChoiceWeight>& target_ratios)
+    vector<ChoiceWeight>& alignment_weights, vector<ChoiceWeight>& target_ratios)
 {
     vector<A2Tables> tables(alignments_per_tree > 1 ? current.n_data_partitions() : 0);
     log_double_t proposal = 1;
@@ -339,37 +333,32 @@ std::optional<ChoiceWeight> select_alignment_on_current_tree(
     target_ratios.emplace_back(1);
     if (alignments_per_tree == 1) return sum;
 
-    std::map<vector<std::string>, std::pair<ChoiceWeight,Parameters>> groups;
-    auto original = groups.try_emplace(quartet_paths(current, order), sum, current).first;
+    vector<Parameters> proposed_states;
+    proposed_states.reserve(alignments_per_tree - 1);
+    vector<ChoiceWeight> selection_weights{sum};
     for (int i = 1; i < alignments_per_tree; ++i)
     {
         Parameters proposed_state(current);
         auto score = draw_and_score_alignment(current, proposed_state, order, tables);
         if (not score) continue;
         auto weight = score->importance_weight;
+        // Record every completed draw, but retain states only for alignments that
+        // can compete with the stored alignment.
         alignment_weights.push_back(weight);
         target_ratios.push_back(score->target_ratio);
         if (dominated_by(weight, ChoiceWeight(1))) continue;
-        auto paths = quartet_paths(proposed_state, order);
-        auto [group, inserted] = groups.try_emplace(std::move(paths), weight, std::move(proposed_state));
-        if (not inserted) group->second.first = group->second.first + weight;
+        selection_weights.push_back(weight);
+        proposed_states.push_back(std::move(proposed_state));
         sum = sum + weight;
     }
-#ifndef NDEBUG_DP
-    // Grouping may reorder the additions, but must preserve the total, including the
-    // stored alignment and any further copies drawn from the proposal.
-    auto grouped = groups.begin()->second.first;
-    for (auto g = std::next(groups.begin()); g != groups.end(); ++g) grouped = grouped + g->second.first;
-    assert(close_in_log_space(grouped / sum, 1, 1e-9));
-#endif
-    if (groups.size() > 1)
+
+    // Position zero is the stored alignment, already in selected_state. Each subsequent
+    // position corresponds to one proposed state, in draw order.
+    assert(selection_weights.size() == proposed_states.size() + 1);
+    if (selection_weights.size() > 1)
     {
-        vector<ChoiceWeight> group_weights;
-        for (const auto& group: groups) group_weights.push_back(group.second.first);
-        auto choice = choose_MH(std::distance(groups.begin(), original), group_weights);
-        auto group = std::next(groups.begin(), choice);
-        changed = group != original;
-        if (changed) selected_state = group->second.second;
+        int choice = choose_MH(0, selection_weights);
+        if (choice != 0) selected_state = std::move(proposed_states[choice-1]);
     }
     return sum;
 }
@@ -437,14 +426,18 @@ static MCMC::Result unchanged_NNI()
 // A failed draw counts towards N with zero weight. Retrying would condition on success,
 // whose probability can depend on the tree.
 //
-// Why does this preserve the joint posterior p(T,A)? Imagine uniformly labelling the
-// stored position. Relative to drawing all lists from q(A|T), the stored position replaces
-// one factor q(A|T) by p(T,A). Thus conditional on the lists, an alignment occurring m
-// times has mass W(T,A) = m p(T,A)/q(A|T), and topology T has mass S(T) = sum_A W(T,A).
+// Why does this preserve the joint posterior p(T,A)? Imagine placing the stored alignment
+// uniformly in its list. Relative to drawing all lists from q(A|T), that position replaces
+// one factor q(A|T) by p(T,A). Conditional on the lists, position k on tree T therefore
+// has weight w(T,k) = p(T,A_k)/q(A_k|T), and tree T has weight S(T) = sum_k w(T,k).
 //
-// choose_MH balances the topology flows for S. When switching trees we draw from W/S
+// choose_MH balances the topology flows for S. When switching trees we draw from w/S
 // on the destination, so the joint flows balance too. When staying, the probability of
-// staying is common to the whole list and choose_MH balances the alignment flows for W.
+// staying is common to the whole list and choose_MH balances the flows between positions
+// for w. Summing over positions that give the same alignment preserves balance. We can
+// put the stored alignment first since permuting positions just relabels the transition
+// probabilities of choose_MH, even for tied weights.
+//
 // Only the totals affect the topology choice, so we can select an alignment for each tree
 // before choosing the tree and release the other states. No further acceptance test is needed.
 MCMC::Result NNI_A5_pair_and_merge(Parameters& P, int b, int b1, int b2, int b3, int alignments_per_tree)
@@ -462,11 +455,10 @@ try
     vector<Availability<ChoiceWeight>> topology_weights(3,unavailable);
     auto order = ordered_quartet(tree, b);
     auto result = unchanged_NNI();
-    bool realigned = false;
     {
         vector<ChoiceWeight> alignment_weights, target_ratios;
         auto sum = select_alignment_on_current_tree(P, states_by_topology[original], order, alignments_per_tree,
-                                                    realigned, alignment_weights, target_ratios);
+                                                    alignment_weights, target_ratios);
         if (not sum) return result;
         topology_weights[original] = available(*sum);
         record_A5_NNI_statistics(result, 0, alignments_per_tree, sum, alignment_weights, target_ratios);
@@ -491,15 +483,12 @@ try
     int choice = *choose_MH(original, topology_weights);
     assert(topology_weights[choice]);
     bool topology_changed = choice != original;
-#ifndef NDEBUG_DP
-    auto before = quartet_paths(P, order);
-#endif
+    // A different position on the same tree can contain a copy of the stored alignment.
+    bool realigned = not topology_changed and alignments_per_tree > 1
+                     and not same_quartet_alignment(P, states_by_topology[choice], order);
     if (topology_changed or realigned) P = states_by_topology[choice];
-#ifndef NDEBUG_DP
-    if (not topology_changed) assert((quartet_paths(P, order) != before) == realigned);
-#endif
     result.totals[0] = topology_changed;
-    result.totals[1] = not topology_changed and realigned;
+    result.totals[1] = realigned;
     result.totals[2] = not (topology_changed or realigned);
 
     // The N=1 and N=2 command-line tests check that mixed partitions reach this choice.
