@@ -34,6 +34,8 @@ instance Monad ContextAction where
         value <- runContextAction action context
         runContextAction (next value) context
 
+-- Pass the same sampler to nested kernels with runTK. For a custom kernel that
+-- takes just the context, replace "TransitionKernel f" with "simpleTransitionKernel f".
 data TransitionKernel = TransitionKernel (Sampler -> ContextIndex -> IO ())
 
 simpleTransitionKernel :: (ContextIndex -> IO ()) -> TransitionKernel
