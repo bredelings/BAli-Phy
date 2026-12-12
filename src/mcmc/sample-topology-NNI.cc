@@ -60,26 +60,27 @@ using std::valarray;
 
 
 /// Update statistics counters for an NNI move.
-void NNI_inc(MoveStats& Stats, const string& name, MCMC::Result result,double L)
+void NNI_inc(MoveStats& Stats, const string& name, const MCMC::Result& result, double L,
+             std::initializer_list<const char*> labels = {"Topology changed", "Branch length on change"})
 {
-    Stats.inc(name, result);
+    Stats.inc(name, result, labels);
 
     if (L < 0.0325)
-	Stats.inc(name+"-0.0325", result);
+	Stats.inc(name+"-0.0325", result, labels);
     else if (L < 0.065)
-	Stats.inc(name+"-0.065", result);
+	Stats.inc(name+"-0.065", result, labels);
     else if (L < 0.125)
-	Stats.inc(name+"-0.125", result);
+	Stats.inc(name+"-0.125", result, labels);
     else if (L < 0.25)
-	Stats.inc(name+"-0.25", result);
+	Stats.inc(name+"-0.25", result, labels);
     else if (L < 0.5)
-	Stats.inc(name+"-0.5", result);
+	Stats.inc(name+"-0.5", result, labels);
     else if (L < 1)
-	Stats.inc(name+"-1.0", result);
+	Stats.inc(name+"-1.0", result, labels);
     else if (L < 2.0)
-	Stats.inc(name+"-2.0", result);
+	Stats.inc(name+"-2.0", result, labels);
     else
-	Stats.inc(name+"-2.0+", result);
+	Stats.inc(name+"-2.0+", result, labels);
 }
 
 // Do we need the different sample_A5_base routines to use the same

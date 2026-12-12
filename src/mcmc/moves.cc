@@ -642,7 +642,7 @@ void walk_tree_sample_alignments(owned_ptr<context>& P, MoveStats& Stats)
         {
             state.select_root(b);
             state.cache_likelihood_branches();
-            Stats.inc("A5_pair_and_merge", MCMC::Result(sample_A5_pair_and_merge(state, b)));
+            Stats.inc("A5_pair_and_merge", MCMC::Result(sample_A5_pair_and_merge(state, b)), {"Accepted"});
         }
         else if (not (choice < p + (1-p)*0.15 and sample_star_one(P, b, cube_fraction)))
             sample_alignments_one(P,Stats,b);

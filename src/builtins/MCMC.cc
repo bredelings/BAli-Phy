@@ -31,6 +31,8 @@ using std::optional;
 using std::vector;
 using std::shared_ptr;
 
+using SamplerHandle = Box<shared_ptr<MCMC::Sampler>>;
+
 extern "C" closure builtin_function_registerTransitionKernelRaw(OperationArgs& Args)
 {
     double rate = Args.evaluate_slot_to_value(0).as_double();
@@ -1065,12 +1067,13 @@ extern "C" closure builtin_function_walkTreeSampleAlignmentsRaw(OperationArgs& A
 
     int as_reg  = Args.reg_for_slot(1);
 
-    int c1 = Args.evaluate_slot_to_value(2).as_cpp_int();
+    auto sampler = Args.evaluate_slot_to_value(2).as_<SamplerHandle>();
+    int c1 = Args.evaluate_slot_to_value(3).as_cpp_int();
 
     //------------ 2. Make a TreeInterface -------------//
     context_ref C1(M, c1);
 
-    MCMC::MoveStats Stats;
+    auto& Stats = sampler->move_stats();
     owned_ptr<context> P(claim(new Parameters(C1, tree_reg, {as_reg})));
     walk_tree_sample_alignments(P,Stats);
     C1 = *P;
@@ -1088,12 +1091,13 @@ extern "C" closure builtin_function_realignFromTipsRaw(OperationArgs& Args)
 
     int as_reg  = Args.reg_for_slot(1);
 
-    int c1 = Args.evaluate_slot_to_value(2).as_cpp_int();
+    auto sampler = Args.evaluate_slot_to_value(2).as_<SamplerHandle>();
+    int c1 = Args.evaluate_slot_to_value(3).as_cpp_int();
 
     //------------ 2. Make a TreeInterface -------------//
     context_ref C1(M, c1);
 
-    MCMC::MoveStats Stats;
+    auto& Stats = sampler->move_stats();
     owned_ptr<context> P(claim(new Parameters(C1, tree_reg, {as_reg})));
     realign_from_tips(P,Stats);
     C1 = *P;
@@ -1113,12 +1117,13 @@ extern "C" closure builtin_function_sampleSPRFlatRaw(OperationArgs& Args)
     //------------- 1a. Get argument X -----------------//
     int tree_reg = Args.reg_for_slot(0);
 
-    int c1 = Args.evaluate_slot_to_value(1).as_cpp_int();
+    auto sampler = Args.evaluate_slot_to_value(1).as_<SamplerHandle>();
+    int c1 = Args.evaluate_slot_to_value(2).as_cpp_int();
 
     //------------ 2. Make a TreeInterface -------------//
     context_ref C1(M, c1);
 
-    MCMC::MoveStats Stats;
+    auto& Stats = sampler->move_stats();
     owned_ptr<context> P(claim(new Parameters(C1, tree_reg)));
     sample_SPR_flat(P,Stats);
     C1 = *P;
@@ -1135,12 +1140,13 @@ extern "C" closure builtin_function_sampleSPRNodesRaw(OperationArgs& Args)
     //------------- 1a. Get argument X -----------------//
     int tree_reg = Args.reg_for_slot(0);
 
-    int c1 = Args.evaluate_slot_to_value(1).as_cpp_int();
+    auto sampler = Args.evaluate_slot_to_value(1).as_<SamplerHandle>();
+    int c1 = Args.evaluate_slot_to_value(2).as_cpp_int();
 
     //------------ 2. Make a TreeInterface -------------//
     context_ref C1(M, c1);
 
-    MCMC::MoveStats Stats;
+    auto& Stats = sampler->move_stats();
     owned_ptr<context> P(claim(new Parameters(C1, tree_reg)));
     sample_SPR_nodes(P,Stats);
     C1 = *P;
@@ -1158,12 +1164,13 @@ extern "C" closure builtin_function_sampleSPRAllRaw(OperationArgs& Args)
     //------------- 1a. Get argument X -----------------//
     int tree_reg = Args.reg_for_slot(0);
 
-    int c1 = Args.evaluate_slot_to_value(1).as_cpp_int();
+    auto sampler = Args.evaluate_slot_to_value(1).as_<SamplerHandle>();
+    int c1 = Args.evaluate_slot_to_value(2).as_cpp_int();
 
     //------------ 2. Make a TreeInterface -------------//
     context_ref C1(M, c1);
 
-    MCMC::MoveStats Stats;
+    auto& Stats = sampler->move_stats();
     owned_ptr<context> P(claim(new Parameters(C1, tree_reg)));
     sample_SPR_all(P,Stats);
     C1 = *P;
@@ -1180,12 +1187,13 @@ extern "C" closure builtin_function_walkTreeSampleBranchLengthsRaw(OperationArgs
     //------------- 1a. Get argument X -----------------//
     int tree_reg = Args.reg_for_slot(0);
 
-    int c1 = Args.evaluate_slot_to_value(1).as_cpp_int();
+    auto sampler = Args.evaluate_slot_to_value(1).as_<SamplerHandle>();
+    int c1 = Args.evaluate_slot_to_value(2).as_cpp_int();
 
     //------------ 2. Make a TreeInterface -------------//
     context_ref C1(M, c1);
 
-    MCMC::MoveStats Stats;
+    auto& Stats = sampler->move_stats();
     owned_ptr<context> P(claim(new Parameters(C1, tree_reg)));
     walk_tree_sample_branch_lengths(P,Stats);
     C1 = *P;
@@ -1202,12 +1210,13 @@ extern "C" closure builtin_function_walkTreeSampleNNIandBranchLengthsRaw(Operati
     //------------- 1a. Get argument X -----------------//
     int tree_reg = Args.reg_for_slot(0);
 
-    int c1 = Args.evaluate_slot_to_value(1).as_cpp_int();
+    auto sampler = Args.evaluate_slot_to_value(1).as_<SamplerHandle>();
+    int c1 = Args.evaluate_slot_to_value(2).as_cpp_int();
 
     //------------ 2. Make a TreeInterface -------------//
     context_ref C1(M, c1);
 
-    MCMC::MoveStats Stats;
+    auto& Stats = sampler->move_stats();
     owned_ptr<context> P(claim(new Parameters(C1, tree_reg)));
     walk_tree_sample_NNI_and_branch_lengths(P,Stats);
     C1 = *P;
@@ -1223,12 +1232,13 @@ extern "C" closure builtin_function_walkTimeTreeSampleNNIandNodeTimesRaw(Operati
     //------------- 1a. Get argument X -----------------//
     int tree_reg = Args.reg_for_slot(0);
 
-    int c1 = Args.evaluate_slot_to_value(1).as_cpp_int();
+    auto sampler = Args.evaluate_slot_to_value(1).as_<SamplerHandle>();
+    int c1 = Args.evaluate_slot_to_value(2).as_cpp_int();
 
     //------------ 2. Make a TreeInterface -------------//
     context_ref C1(M, c1);
 
-    MCMC::MoveStats Stats;
+    auto& Stats = sampler->move_stats();
     owned_ptr<context> P(claim(new Parameters(C1, tree_reg)));
     walk_time_tree_sample_NNI_and_node_times(P,Stats);
     C1 = *P;
@@ -1244,12 +1254,13 @@ extern "C" closure builtin_function_walkTreeSampleNNIRaw(OperationArgs& Args)
     //------------- 1a. Get argument X -----------------//
     int tree_reg = Args.reg_for_slot(0);
 
-    int c1 = Args.evaluate_slot_to_value(1).as_cpp_int();
+    auto sampler = Args.evaluate_slot_to_value(1).as_<SamplerHandle>();
+    int c1 = Args.evaluate_slot_to_value(2).as_cpp_int();
 
     //------------ 2. Make a TreeInterface -------------//
     context_ref C1(M, c1);
 
-    MCMC::MoveStats Stats;
+    auto& Stats = sampler->move_stats();
     owned_ptr<context> P(claim(new Parameters(C1, tree_reg)));
     walk_tree_sample_NNI(P,Stats);
     C1 = *P;
@@ -1265,12 +1276,13 @@ extern "C" closure builtin_function_walkTreeSampleNNIandARaw(OperationArgs& Args
     //------------- 1a. Get argument X -----------------//
     int tree_reg = Args.reg_for_slot(0);
 
-    int c1 = Args.evaluate_slot_to_value(1).as_cpp_int();
+    auto sampler = Args.evaluate_slot_to_value(1).as_<SamplerHandle>();
+    int c1 = Args.evaluate_slot_to_value(2).as_cpp_int();
 
     //------------ 2. Make a TreeInterface -------------//
     context_ref C1(M, c1);
 
-    MCMC::MoveStats Stats;
+    auto& Stats = sampler->move_stats();
     owned_ptr<context> P(claim(new Parameters(C1, tree_reg)));
     walk_tree_sample_NNI_and_A(P,Stats);
     C1 = *P;
@@ -1535,14 +1547,13 @@ static void run_iterations(context_ref& C, const Runtime::Exp& sampler, int firs
             std::cerr << "iterations = " << iteration << "\n";
         C.run_loggers(iteration);
         C.run_transition_kernels(sampler);
+        sampler.as_<SamplerHandle>()->move_stats().finish_iteration();
     }
     if (log_final)
         C.run_loggers(end);
 }
 
 // Runtime copies share the sampler even when the model context is copied or replaced.
-using SamplerHandle = Box<shared_ptr<MCMC::Sampler>>;
-
 extern "C" closure builtin_function_createSampler(OperationArgs&)
 {
     return {SamplerHandle(std::make_shared<MCMC::Sampler>())};
