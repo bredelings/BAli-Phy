@@ -140,12 +140,22 @@ static void two_way_topology_sample(Parameters& PP, MoveStats& Stats, int b, int
     double fraction = get_setting_or("NNI_A5_pair_and_merge_fraction", 0.0);
     if (not (0 <= fraction and fraction <= 1))
         throw myexception() << "NNI_A5_pair_and_merge_fraction must be between 0 and 1";
+    int alignments_per_tree = 1;
+    if (setting_exists("NNI_A5_pair_and_merge_tries"))
+    {
+        std::error_code error;
+        alignments_per_tree = get_setting("NNI_A5_pair_and_merge_tries").to_number<int>(error);
+        if (error or alignments_per_tree < 1)
+            throw myexception() << "NNI_A5_pair_and_merge_tries must be a positive integer";
+    }
     if (fraction > 0 and can_redraw_centers(PP, PP.t().source(b), PP.t().target(b)) and uniform() < fraction)
     {
-        bool changed = NNI_A5_pair_and_merge(PP, b, b1, b2);
-        if (log_verbose >= 3) std::cerr << "NNI (A5-pair-and-merge): accepted = " << changed << '\n';
+        bool changed = NNI_A5_pair_and_merge(PP, b, b1, b2, alignments_per_tree);
+        string name = "NNI (A5-pair-and-merge)";
+        if (alignments_per_tree > 1) name += " N=" + std::to_string(alignments_per_tree);
+        if (log_verbose >= 3) std::cerr << name << ": accepted = " << changed << '\n';
         double length = PP.t().has_branch_lengths() ? PP.t().branch_length(b) : 1;
-        NNI_inc(Stats, "NNI (A5-pair-and-merge)", MCMC::Result(changed), length, {"Topology changed"});
+        NNI_inc(Stats, name, MCMC::Result(changed), length, {"Topology changed"});
         return;
     }
 

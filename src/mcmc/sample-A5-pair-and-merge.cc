@@ -23,6 +23,7 @@ along with BAli-Phy; see the file COPYING.  If not see
 #include "dp/2way.hh"
 #include "dp/5way.hh"
 #include "dp/dp-array.hh"
+#include "probability/choose.hh"
 #include "substitution/likelihood.hh"
 #include "util/log-level.hh"
 
@@ -224,6 +225,88 @@ std::optional<log_double_t> draw_partition_alignment(Parameters& proposed_state,
     return forward;
 }
 
+// Each multiple-try Metropolis proposal pairs a tree T with an alignment A. The caller
+// specifies T. Draw A in proposed_state by realigning all variable partitions independently.
+// Dividing by the stored target density gives weight [p(T,A)/p(current)] / product_j q_j(A_j|T).
+std::optional<ChoiceWeight> draw_and_score_alignment(const Parameters& current, Parameters& proposed_state,
+                                                     const A5::hmm_order& order, vector<A2Tables>& tables)
+{
+    log_double_t proposal = 1;
+    for (int j = 0; j < proposed_state.n_data_partitions(); ++j)
+        if (proposed_state[j].variable_alignment())
+        {
+            auto mass = draw_partition_alignment(proposed_state, j, order, &tables[j]);
+            if (not mass) return {};
+            proposal *= *mass;
+        }
+    auto weight = ChoiceWeight(proposed_state.heated_probability_ratio(current) / ProbDensity(proposal));
+    // The stored alignment has neutral density rank. Lower-ranked alignments contribute
+    // zero weight. An alternative tree with only such alignments cannot be accepted.
+    if (dominated_by(weight, ChoiceWeight(1))) return {};
+    return weight;
+}
+
+// Draw N alignments on the alternative tree and select one in proportion to its weight.
+// A failed draw counts towards N. Each copy of a duplicate contributes its own weight.
+// Keep the selected state and return the sum of weights for the acceptance decision.
+std::optional<ChoiceWeight> select_alignment_on_alternative_tree(
+    const Parameters& current, Parameters& alternative_state, const A5::hmm_order& order, int alignments_per_tree)
+{
+    vector<A2Tables> tables(current.n_data_partitions());
+    vector<Parameters> proposed_states;
+    vector<ChoiceWeight> alignment_weights;
+    for (int i = 0; i < alignments_per_tree; ++i)
+    {
+        Parameters proposed_state(alternative_state);
+        if (auto weight = draw_and_score_alignment(current, proposed_state, order, tables))
+        {
+            proposed_states.push_back(std::move(proposed_state));
+            alignment_weights.push_back(*weight);
+        }
+    }
+    if (alignment_weights.empty()) return {};
+    // choose_scratch samples in proportion to the weights and leaves their prefix sums in place.
+    int selected_index = choose_scratch(alignment_weights);
+    alternative_state = proposed_states[selected_index];
+    return alignment_weights.back();
+}
+
+// The return list contains the current alignment once, with relative weight 1/q(current),
+// and N-1 fresh draws. For a symmetric exchange the acceptance ratio is the ratio of sums.
+bool multiple_try_nni(Parameters& current, Parameters& proposed, const A5::hmm_order& old_order,
+                      const A5::hmm_order& new_order, int alignments_per_tree)
+{
+    auto proposed_sum = select_alignment_on_alternative_tree(current, proposed, new_order, alignments_per_tree);
+    if (not proposed_sum) return false;
+
+    vector<A2Tables> tables(current.n_data_partitions());
+    log_double_t proposal = 1;
+    {
+        Parameters scoring(current);
+        for (int j = 0; j < scoring.n_data_partitions(); ++j)
+            if (scoring[j].variable_alignment())
+            {
+                auto mass = score_quartet(scoring[j], old_order, &tables[j]);
+                if (not std::isfinite(mass.log())) return false;
+                proposal *= mass;
+            }
+    }
+    ChoiceWeight current_sum(1 / proposal);
+    for (int i = 1; i < alignments_per_tree; ++i)
+    {
+        Parameters proposed_state(current);
+        if (auto weight = draw_and_score_alignment(current, proposed_state, old_order, tables))
+            current_sum = current_sum + *weight;
+    }
+    // Both sums already contain the target density. Applying perform_MH here would count it twice.
+    if (uniform() < *proposed_sum / current_sum)
+    {
+        current = proposed;
+        return true;
+    }
+    return false;
+}
+
 // Canonical gluing depends on the order of the four boundary rows. Sorting by node ID
 // makes each topology use the same order when it is proposed and when it is scored in reverse.
 A5::hmm_order ordered_quartet(const TreeInterface& tree, int b)
@@ -269,17 +352,20 @@ catch (const dp_table_allocation_failure& e)
 }
 
 // Exchange the caller's two subtrees at fixed branch lengths. Its inverse has the same
-// selection probability; the remaining Hastings factor is the product of old/new alignment
-// scores, each normalized on its own topology. Only completed candidates reach the MH test.
-bool NNI_A5_pair_and_merge(Parameters& P, int b, int b1, int b2)
+// selection probability. With one alignment per tree, use the old/new proposal ratio
+// directly. For N > 1 compare the sums of importance weights on the two trees.
+bool NNI_A5_pair_and_merge(Parameters& P, int b, int b1, int b2, int alignments_per_tree)
 try
 {
     P.select_root(b);
     P.cache_likelihood_branches();
-    Parameters scoring(P), candidate(P);
+    Parameters candidate(P);
     auto old_order = ordered_quartet(P.t(), b);
     candidate.NNI_discard_alignment(b1, b2);
     auto new_order = ordered_quartet(candidate.t(), b);
+    if (alignments_per_tree > 1) return multiple_try_nni(P, candidate, old_order, new_order, alignments_per_tree);
+
+    Parameters scoring(P);
 
     log_double_t ratio = 1;
     for (int j = 0; j < P.n_data_partitions(); ++j)
