@@ -15,9 +15,9 @@ You should have received a copy of the GNU General Public License
 along with BAli-Phy; see the file COPYING.  If not see
 <http://www.gnu.org/licenses/>.  */
 
+#include <array>
 #include <cmath>
 #include <iostream>
-#include <tuple>
 #include "sample.hh"
 #include "dp/1way.hh"
 #include "dp/2way.hh"
@@ -57,13 +57,29 @@ log_double_t boundary_alignment_probability(const DPmatrixConstrained& table, co
     return probability;
 }
 
+using A2Tables = std::array<std::shared_ptr<DPmatrixConstrained>, 2>;
+
+// A2 depends only on the two exterior subtrees on this side. Repeated alignment draws
+// on the same tree can reuse one forward table. For a single draw we can release the table
+// as soon as we have scored the boundary alignment.
+std::shared_ptr<DPmatrixConstrained> boundary_table(const data_partition& P, const A5::hmm_order& order,
+                                                    int side, A2Tables* tables)
+{
+    if (tables and (*tables)[side]) return (*tables)[side];
+    const auto& n = order.nodes;
+    auto table = sample_A2_forward(P, n[4+side], n[2*side], n[2*side+1]);
+    if (tables) (*tables)[side] = table;
+    return table;
+}
+
 // Draw an A2 path and retain its ordered boundary alignment B. Scoring uses the full
 // path, but only B constrains A5. On a fixed tree, equal boundary alignments give
 // identical factors that cancel in the proposal ratio.
-std::optional<vector<HMM::bitmask_t>> draw_boundary_alignment(const data_partition& P, int center, int left, int right,
-                                                              log_double_t& forward, log_double_t* reverse)
+std::optional<vector<HMM::bitmask_t>> draw_boundary_alignment(const data_partition& P, const A5::hmm_order& order,
+                                                              int side, A2Tables* tables, log_double_t& forward,
+                                                              log_double_t* reverse)
 {
-    auto table = sample_A2_forward(P, center, left, right);
+    auto table = boundary_table(P, order, side, tables);
     auto sampled = table->sample_path();
     if (not sampled) return {};
     auto path = table->ungeneralize(*sampled);
@@ -71,7 +87,8 @@ std::optional<vector<HMM::bitmask_t>> draw_boundary_alignment(const data_partiti
 
     if (reverse)
     {
-        auto old = A2::get_bitpath(P, {center,left,right});
+        const auto& n = order.nodes;
+        auto old = A2::get_bitpath(P, {n[4+side], n[2*side], n[2*side+1]});
         auto old_B = remove_silent(old, 3);
         if (B == old_B) return B;
         *reverse *= boundary_alignment_probability(*table, get_path_unique(old, *table), old_B);
@@ -124,13 +141,13 @@ log_double_t completion_probability(const DPmatrixConstrained& table, const vect
 // With no reverse score we need the absolute mass and never read the incoming alignments.
 // On a fixed tree accumulate the reverse mass alongside it, cancelling equal A2 factors.
 std::optional<log_double_t> draw_quartet(mutable_data_partition P, const A5::hmm_order& order,
-                                         log_double_t* reverse = nullptr)
+                                         log_double_t* reverse = nullptr, A2Tables* tables = nullptr)
 {
     const auto& n = order.nodes;
     log_double_t forward = 1;
-    auto ab = draw_boundary_alignment(P, n[4], n[0], n[1], forward, reverse);
+    auto ab = draw_boundary_alignment(P, order, 0, tables, forward, reverse);
     if (not ab) return {};
-    auto cd = draw_boundary_alignment(P, n[5], n[2], n[3], forward, reverse);
+    auto cd = draw_boundary_alignment(P, order, 1, tables, forward, reverse);
     if (not cd) return {};
     for (auto& column: *cd) column = column.raw() << 2;
 
@@ -169,14 +186,14 @@ std::optional<log_double_t> draw_quartet(mutable_data_partition P, const A5::hmm
 
 // Reconstruct both A2 projections and score the stored A5 path in their constrained table.
 // Work in a disposable context: peeling the second pair temporarily replaces its two paths.
-log_double_t score_quartet(mutable_data_partition P, const A5::hmm_order& order)
+log_double_t score_quartet(mutable_data_partition P, const A5::hmm_order& order, A2Tables* tables = nullptr)
 {
     const auto& n = order.nodes;
     log_double_t probability = 1;
-    for (auto [center,left,right]: {std::tuple{n[4],n[0],n[1]}, {n[5],n[2],n[3]}})
+    for (int side: {0,1})
     {
-        auto bits = A2::get_bitpath(P, {center,left,right});
-        auto table = sample_A2_forward(P, center, left, right);
+        auto bits = A2::get_bitpath(P, {n[4+side], n[2*side], n[2*side+1]});
+        auto table = boundary_table(P, order, side, tables);
         probability *= boundary_alignment_probability(
             *table, get_path_unique(bits, *table), remove_silent(bits, 3));
         if (not std::isfinite(probability.log())) return probability;
@@ -184,6 +201,27 @@ log_double_t score_quartet(mutable_data_partition P, const A5::hmm_order& order)
     auto old = A5::get_bitpath(P, order);
     auto table = quartet_table(P, order, remove_silent(old, 3), remove_silent(old, 12));
     return probability * completion_probability(*table, old);
+}
+
+// Redraw the five branch alignments in partition j on the specified tree and return their
+// joint proposal probability. Only incoming subtree likelihoods are needed until all five
+// paths are installed. In DP debug builds, check the probability using a copy of the result.
+std::optional<log_double_t> draw_partition_alignment(Parameters& proposed_state, int j, const A5::hmm_order& order,
+                                                     A2Tables* tables = nullptr)
+{
+#ifndef NDEBUG_DP
+    A2Tables local;
+    if (not tables) tables = &local;
+#endif
+    auto forward = draw_quartet(proposed_state[j], order, nullptr, tables);
+#ifndef NDEBUG_DP
+    if (forward)
+    {
+        Parameters check(proposed_state);
+        assert(close_in_log_space(*forward, score_quartet(check[j], order, tables), 1e-9));
+    }
+#endif
+    return forward;
 }
 
 // Canonical gluing depends on the order of the four boundary rows. Sorting by node ID
@@ -249,14 +287,8 @@ try
         {
             auto reverse = score_quartet(scoring[j], old_order);
             if (not std::isfinite(reverse.log())) return false;
-            // These five alignments can be unset after NNI. Use only the four incoming
-            // subtree profiles until both pairs and their A5 completion have been drawn.
-            auto forward = draw_quartet(candidate[j], new_order);
+            auto forward = draw_partition_alignment(candidate, j, new_order);
             if (not forward) return false;
-#ifndef NDEBUG_DP
-            Parameters check(candidate);
-            assert(close_in_log_space(*forward, score_quartet(check[j], new_order), 1e-9));
-#endif
             ratio *= reverse / *forward;
         }
     if (not std::isfinite(ratio.log())) return false;
