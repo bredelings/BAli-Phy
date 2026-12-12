@@ -11,7 +11,7 @@ import Data.OldList (replicate)
 import Data.Ord ((<))
 import qualified Data.Vector.Unboxed as U
 import MCMC (condLogOdds, condLogOddsValues, condPr, runMCMC)
-import MCMC.Types (TransitionKernel(..), runContextAction)
+import MCMC.Types (simpleTransitionKernel, runContextAction)
 import Probability.Distribution.List (iid)
 import Probability.Distribution.Uniform (uniform)
 import Probability.Random (addMove, condition, makeMCMCState, modifiable, prior)
@@ -19,7 +19,7 @@ import System.IO (IO, putStrLn)
 import Text.Show (show)
 
 -- Report conditional probabilities for dimension changes, an impossible state, and a constant selector.
-report dimensionSelector restrictedSelector = TransitionKernel (\context -> do
+report dimensionSelector restrictedSelector = simpleTransitionKernel (\context -> do
   dimensionLogOdds <- runContextAction (condLogOddsValues dimensionSelector 3) context
   restrictedLogOdds <- runContextAction (condLogOddsValues restrictedSelector 3) context
   fixedLogOdds <- runContextAction (condLogOdds (1 :: Int) 1 3) context

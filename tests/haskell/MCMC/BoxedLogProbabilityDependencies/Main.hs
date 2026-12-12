@@ -12,7 +12,7 @@ import Data.Ord
 import MCMC (runMCMC)
 import MCMC.Loggers (likelihoodRaw)
 import MCMC.Moves.Context (setAtomicModifiableValueInContext)
-import MCMC.Types (TransitionKernel(..))
+import MCMC.Types (simpleTransitionKernel)
 import Numeric.Prob (toProb)
 import Probability.Distribution.Multinomial (multinomial)
 import Probability.Random (addMove, makeMCMCState, modifiable, observe)
@@ -21,7 +21,7 @@ import System.IO (IO, putStrLn)
 -- Check that changing a boxed vector replaces its dependent element USEs, so a
 -- subsequent change to a newly selected element invalidates the native density.
 -- This is obsolete if native distributions stop reading lazy boxed probability vectors.
-checkDependencies selector probability = TransitionKernel (\context -> do
+checkDependencies selector probability = simpleTransitionKernel (\context -> do
   setAtomicModifiableValueInContext selector 1 context
   firstDensity <- likelihoodRaw context
   setAtomicModifiableValueInContext probability 0.25 context

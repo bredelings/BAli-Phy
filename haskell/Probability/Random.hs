@@ -457,7 +457,7 @@ modifiableStructure = triggeredModifiableStructure applyModifier
 foreign import bpcall "MCMC:" getInterchangeableId :: IO Int
 
 foreign import bpcall "MCMC:" interchangeEntriesRaw :: Int -> ContextIndex -> IO ()
-interchangeEntries id = TransitionKernel $ interchangeEntriesRaw id
+interchangeEntries id = simpleTransitionKernel $ interchangeEntriesRaw id
 
 foreign import bpcall "MCMC:" registerInterchangeable :: Int -> a -> Effect
 

@@ -9,7 +9,7 @@ foreign import bpcall "MCMC:" acceptMH :: ContextIndex -> ContextIndex -> Log Do
 
 -- Evaluate and accept or reject an MH proposal in a copied context.
 metropolisHastings :: Proposal -> TransitionKernel
-metropolisHastings (Proposal proposal) = TransitionKernel $ \c1 -> do
+metropolisHastings (Proposal proposal) = simpleTransitionKernel $ \c1 -> do
   c2 <- copyContext c1
   ratio <- proposal c2
   accept <- acceptMH c1 c2 ratio

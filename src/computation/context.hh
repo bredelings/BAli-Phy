@@ -168,8 +168,8 @@ public:
   
     void show_graph_for_root_token() const;
 
-    void run_transition_kernels();
-    void perform_transition_kernel(int s);
+    void run_transition_kernels(const Runtime::Exp& sampler);
+    void perform_transition_kernel(int s, const Runtime::Exp& sampler);
     int n_transition_kernels() const;
 
     void run_loggers(long iteration);

@@ -34,9 +34,13 @@ instance Monad ContextAction where
         value <- runContextAction action context
         runContextAction (next value) context
 
-data TransitionKernel = TransitionKernel (ContextIndex -> IO ())
+data TransitionKernel = TransitionKernel (Sampler -> ContextIndex -> IO ())
 
-runTK c (TransitionKernel kernel) = kernel c
+simpleTransitionKernel :: (ContextIndex -> IO ()) -> TransitionKernel
+simpleTransitionKernel kernel = TransitionKernel $ \_ -> kernel
+
+runTK :: Sampler -> ContextIndex -> TransitionKernel -> IO ()
+runTK sampler c (TransitionKernel kernel) = kernel sampler c
 
 data Proposal = Proposal (ContextIndex -> IO (Log Double))
 

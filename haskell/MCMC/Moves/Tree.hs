@@ -8,21 +8,21 @@ foreign import bpcall "MCMC:" fnprUnsafeProposalRaw :: Modifiable t -> Int -> Co
 fnprUnsafeProposal tree branch = Proposal $ fnprUnsafeProposalRaw tree branch
 
 foreign import bpcall "MCMC:" walkTreeSampleNNIRaw :: Modifiable t -> ContextIndex -> IO ()
-walkTreeSampleNNI tree = TransitionKernel $ walkTreeSampleNNIRaw tree
+walkTreeSampleNNI tree = simpleTransitionKernel $ walkTreeSampleNNIRaw tree
 
 foreign import bpcall "MCMC:" walkTreeSampleNNIandBranchLengthsRaw :: Modifiable t -> ContextIndex -> IO ()
-walkTreeSampleNNIandBranchLengths tree = TransitionKernel $ walkTreeSampleNNIandBranchLengthsRaw tree
+walkTreeSampleNNIandBranchLengths tree = simpleTransitionKernel $ walkTreeSampleNNIandBranchLengthsRaw tree
 
 foreign import bpcall "MCMC:" walkTimeTreeSampleNNIandNodeTimesRaw :: Modifiable t -> ContextIndex -> IO ()
-walkTimeTreeSampleNNIandNodeTimes tree = TransitionKernel $ walkTimeTreeSampleNNIandNodeTimesRaw tree
+walkTimeTreeSampleNNIandNodeTimes tree = simpleTransitionKernel $ walkTimeTreeSampleNNIandNodeTimesRaw tree
 
 foreign import bpcall "MCMC:" walkTreeSampleBranchLengthsRaw :: Modifiable t -> ContextIndex -> IO ()
-walkTreeSampleBranchLengths tree = TransitionKernel $ walkTreeSampleBranchLengthsRaw tree                                                             
+walkTreeSampleBranchLengths tree = simpleTransitionKernel $ walkTreeSampleBranchLengthsRaw tree                                                             
 foreign import bpcall "MCMC:" sampleSPRAllRaw :: Modifiable t -> ContextIndex -> IO ()
-sampleSPRAll tree = TransitionKernel $ sampleSPRAllRaw tree
+sampleSPRAll tree = simpleTransitionKernel $ sampleSPRAllRaw tree
 
 foreign import bpcall "MCMC:" sampleSPRNodesRaw :: Modifiable t -> ContextIndex -> IO ()
-sampleSPRNodes tree = TransitionKernel $ sampleSPRNodesRaw tree
+sampleSPRNodes tree = simpleTransitionKernel $ sampleSPRNodesRaw tree
 
 foreign import bpcall "MCMC:" sampleSPRFlatRaw :: Modifiable t -> ContextIndex -> IO ()
-sampleSPRFlat tree = TransitionKernel $ sampleSPRFlatRaw tree
+sampleSPRFlat tree = simpleTransitionKernel $ sampleSPRFlatRaw tree

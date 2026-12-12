@@ -9,7 +9,7 @@ import Data.Eq
 import Data.Function (($))
 import MCMC (runMCMC)
 import MCMC.Moves.Context (getAtomicModifiableValueInContext)
-import MCMC.Types (ContextIndex, TransitionKernel(..))
+import MCMC.Types (ContextIndex, simpleTransitionKernel)
 import Probability.Distribution.Multinomial (multinomial)
 import Probability.Random (addMove, makeMCMCState, modifiable, observe)
 import System.IO (IO, putStrLn)
@@ -18,7 +18,7 @@ foreign import bpcall "MCMC:sum_out_coals"
   sumOutCoalsNative :: Int -> [Int] -> ContextIndex -> IO ()
 
 -- Check the indicators immediately after every joint update.
-checkingSumOutCoals t i1 i2 = TransitionKernel (\context -> do
+checkingSumOutCoals t i1 i2 = simpleTransitionKernel (\context -> do
   sumOutCoalsNative t [i1, i2] context
   value1 <- getAtomicModifiableValueInContext i1 context
   value2 <- getAtomicModifiableValueInContext i2 context

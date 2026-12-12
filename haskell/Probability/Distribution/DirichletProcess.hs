@@ -47,7 +47,7 @@ triggeredModifiableList n value effect = let raw_list = mapn n modifiable value
                                              triggered_list = mapn n (withEffect effect') raw_list
                                          in triggered_list
 
-crp_effect n d x = addMove 1 $ TransitionKernel (\c -> mapM_ (\l-> runTK c $ gibbsSampleCategorical (x!!l) (n+d)) [0..n-1])
+crp_effect n d x = addMove 1 $ TransitionKernel (\sampler c -> mapM_ (\l-> runTK sampler c $ gibbsSampleCategorical (x!!l) (n+d)) [0..n-1])
 
 
 data CRP = CRP Double Int Int

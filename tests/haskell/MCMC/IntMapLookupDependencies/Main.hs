@@ -7,14 +7,14 @@ import qualified Data.IntMap as IM
 import MCMC (runMCMC)
 import MCMC.Loggers (likelihoodRaw)
 import MCMC.Moves.Context (setAtomicModifiableValueInContext)
-import MCMC.Types (TransitionKernel(..))
+import MCMC.Types (simpleTransitionKernel)
 import Numeric.Prob (toProb)
 import Probability.Distribution.Multinomial (multinomial)
 import Probability.Random (addMove, makeMCMCState, modifiable, observe)
 
 -- Static map tests cannot check register dependencies: switch keys and maps, then change
 -- selected entries/defaults. Both native return paths must keep the likelihood up to date.
-checkDependencies key selector value fallback = TransitionKernel (\context -> do
+checkDependencies key selector value fallback = simpleTransitionKernel (\context -> do
   setAtomicModifiableValueInContext key 2 context
   first <- likelihoodRaw context
   setAtomicModifiableValueInContext value 0.25 context

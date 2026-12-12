@@ -1527,14 +1527,14 @@ extern "C" closure builtin_function_createContext(OperationArgs& Args)
 }
 
 // Log the current state before each iteration and the final state when requested.
-static void run_iterations(context_ref& C, int first, int end, bool log_final)
+static void run_iterations(context_ref& C, const Runtime::Exp& sampler, int first, int end, bool log_final)
 {
     for (int iteration = first; iteration < end; ++iteration)
     {
         if (log_verbose >= 1)
             std::cerr << "iterations = " << iteration << "\n";
         C.run_loggers(iteration);
-        C.run_transition_kernels();
+        C.run_transition_kernels(sampler);
     }
     if (log_final)
         C.run_loggers(end);
@@ -1556,7 +1556,7 @@ extern "C" closure builtin_function_runIterationRange(OperationArgs& Args)
     int end = Args.evaluate_slot_to_value(2).as_cpp_int();
     bool log_final = R::has_constructor(Args.evaluate_slot_to_value(3), bool_true_name);
     context_ref C(Args.memory(), Args.evaluate_slot_to_value(4).as_cpp_int());
-    run_iterations(C, first, end, log_final);
+    run_iterations(C, Args.evaluate_slot_to_value(0), first, end, log_final);
     return closure(R::ConstructorApp("()", 0, {}));
 }
 

@@ -16,5 +16,5 @@ import MCMC.Moves.Alignment
 import MCMC.Types -- for registerTransitionKernel
 import Effect     -- for registerTransitionKernel
 
-foreign import bpcall "MCMC:" registerTransitionKernelRaw :: Double -> (ContextIndex -> IO ()) -> IO Effect
+foreign import bpcall "MCMC:" registerTransitionKernelRaw :: Double -> (Sampler -> ContextIndex -> IO ()) -> IO Effect
 registerTransitionKernel rate (TransitionKernel kernel) = registerTransitionKernelRaw rate kernel                                                             

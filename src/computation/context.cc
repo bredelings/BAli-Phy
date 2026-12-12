@@ -238,7 +238,7 @@ tk_group get_next_transition_kernel(set_tk_group& tk_groups)
     return tk1;
 }
 
-void context_ref::run_transition_kernels()
+void context_ref::run_transition_kernels(const Runtime::Exp& sampler)
 {
     // 1.unmap any transition kernels that are not currently used.
     evaluate_program();
@@ -284,7 +284,7 @@ void context_ref::run_transition_kernels()
 
         // Run the T.K.
         if (log_verbose >= 4) std::cerr<<"context::run_transition_kernels: executing TK registered by step s = "<<s<<"\n";
-        perform_transition_kernel(s);
+        perform_transition_kernel(s, sampler);
 
         // Handle differences here.
         evaluate_program();
@@ -310,14 +310,14 @@ void context_ref::run_transition_kernels()
 
 }
 
-void context_ref::perform_transition_kernel(int s)
+void context_ref::perform_transition_kernel(int s, const Runtime::Exp& sampler)
 {
     auto& e = memory()->get_effect(s);
 
     int r = e.reg_for_constructor_slot(1);
     assert(memory()->reg_is_constant(r));
 
-    auto E = Runtime::apply_env_function(0, {Runtime::Int(get_context_index())});
+    auto E = Runtime::apply_env_function(0, {sampler, Runtime::Int(get_context_index())});
     perform_expression(E, {r});
 }
 
