@@ -29,22 +29,24 @@ using std::vector;
 
 namespace {
 
-// At a fixed boundary projection the substitution likelihood is common to all histories.
-// The 1D forward sum counts every compatible indel history, including silent runs.
-log_double_t guide_probability(const DPmatrixConstrained& table, const vector<int>& path,
-                               const vector<HMM::bitmask_t>& guide)
+// Compute the marginal probability of the ordered boundary alignment B under A2.
+// All paths projecting to B share the same substitution likelihood. The restricted
+// 1D forward sum includes the indel weights of all compatible paths, including silent runs.
+log_double_t boundary_alignment_probability(const DPmatrixConstrained& table, const vector<int>& path,
+                                            const vector<HMM::bitmask_t>& B)
 {
-    auto restricted = make_constrained_array(table, guide);
+    auto restricted = make_constrained_array(table, B);
     restricted->forward();
     auto restricted_mass = restricted->Pr_sum_all_paths();
-    // A guide with zero forward mass has no conditional distribution over histories.
+    // If B has zero probability, the conditional distribution of A2 paths given B is undefined.
     if (not std::isfinite(restricted_mass.log())) return restricted_mass;
     auto probability = restricted_mass * table.path_Q_subst(path) / table.Pr_sum_all_paths();
 #ifndef NDEBUG_DP
     if (not std::isfinite(probability.log())) return probability;
-    // Conditioning on the guide divides the probability of any compatible history by q(guide).
+    // For an A2 path pi projecting to B, P(pi) = P(B) P(pi | B).
+    // The restricted forward table supplies the conditional probability.
     // A history from the current alignment can have a traceback weight that underflows.
-    // In that case path_P can assert here even when the marginal guide score is positive.
+    // In that case path_P can assert here even when the marginal probability of B is positive.
     auto g = table.generalize(path);
     auto r = restricted->generalize(path);
     auto joint = table.path_P(g) * table.generalize_P(path);
@@ -54,27 +56,28 @@ log_double_t guide_probability(const DPmatrixConstrained& table, const vector<in
     return probability;
 }
 
-// Draw one side using only its two subtrees. Score the old and new ordered guides before
-// discarding their internal rows; either history gives its guide's marginal likelihood.
-std::optional<vector<HMM::bitmask_t>> draw_guide(const data_partition& P, int center, int left, int right,
-                                                log_double_t& reverse_over_forward)
+// Draw an A2 path using the two boundary subtrees on this side. Project out the center
+// row, retaining the order of the boundary columns. Score the old and new boundary
+// alignments by summing over their compatible A2 paths.
+std::optional<vector<HMM::bitmask_t>> draw_boundary_alignment(const data_partition& P, int center, int left, int right,
+                                                             log_double_t& reverse_over_forward)
 {
     auto table = sample_A2_forward(P, center, left, right);
     auto sampled = table->sample_path();
     if (not sampled) return {};
     auto path = table->ungeneralize(*sampled);
-    auto guide = remove_silent(get_bits_from_path(path, *table), 3);
+    auto B = remove_silent(get_bits_from_path(path, *table), 3);
 
     auto old = A2::get_bitpath(P, {center,left,right});
-    auto old_guide = remove_silent(old, 3);
-    if (guide == old_guide) return guide;
+    auto old_B = remove_silent(old, 3);
+    if (B == old_B) return B;
     auto old_path = get_path_unique(old, *table);
-    auto old_pr = guide_probability(*table, old_path, old_guide);
+    auto old_pr = boundary_alignment_probability(*table, old_path, old_B);
     if (not std::isfinite(old_pr.log())) return {};
-    auto new_pr = guide_probability(*table, path, guide);
+    auto new_pr = boundary_alignment_probability(*table, path, B);
     if (not std::isfinite(new_pr.log())) return {};
     reverse_over_forward *= old_pr / new_pr;
-    return guide;
+    return B;
 }
 
 // The first two boundary bits lie at u and the next two at v. Peel AB at u; to propagate
@@ -102,18 +105,18 @@ std::shared_ptr<DPmatrixConstrained> quartet_table(mutable_data_partition P, con
     return table;
 }
 
-// For a fixed quartet order, canonical gluing recovers one ordered AB guide and one CD guide.
-// Each alignment's proposal probability is the product of its two A2 guide probabilities
-// and the A5 probability of its path conditional on those guides.
+// For a fixed quartet order, canonical gluing recovers the ordered boundary alignments
+// AB and CD from the five branch alignments. The proposal probability is the product of
+// their marginal A2 probabilities and the conditional A5 path probability.
 bool propose_quartet(mutable_data_partition P, const A5::hmm_order& order,
                      log_double_t& reverse_over_forward)
 {
     const auto& n = order.nodes;
     // Read the original five branches before quartet_table changes the two far-side alignments.
     auto old = A5::get_bitpath(P, order);
-    auto ab = draw_guide(P, n[4], n[0], n[1], reverse_over_forward);
+    auto ab = draw_boundary_alignment(P, n[4], n[0], n[1], reverse_over_forward);
     if (not ab) return false;
-    auto cd = draw_guide(P, n[5], n[2], n[3], reverse_over_forward);
+    auto cd = draw_boundary_alignment(P, n[5], n[2], n[3], reverse_over_forward);
     if (not cd) return false;
     for (auto& column: *cd) column = column.raw() << 2;
     if (not std::isfinite(reverse_over_forward.log())) return false;
@@ -124,7 +127,8 @@ bool propose_quartet(mutable_data_partition P, const A5::hmm_order& order,
     if (not std::isfinite(table->Pr_sum_all_paths().log())) return false;
     auto old_path = get_path_unique(old, *table);
     auto old_pr = table->path_P(table->generalize(old_path)) * table->generalize_P(old_path);
-    // Score each endpoint under its own guides. Equal guide pairs share the same A5 table.
+    // Score each alignment under its own boundary projections. The old and new alignments
+    // can use the same A5 table when both projections agree.
     if (*ab != old_ab or *cd != old_cd)
     {
         table.reset();
