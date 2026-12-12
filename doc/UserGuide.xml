@@ -993,27 +993,8 @@ option.  For example:
         <varlistentry>
           <term>C1.moves</term>
           <listitem>
-            <para>Statistics for moves that record their outcomes, including topology changes
-            and alignment proposals. BAli-Phy appends a report every 100 completed iterations
-            and at the end of a run. You can read the file while the analysis runs.</para>
-
-            <para>The three columns summarize the entire run, the last 100 iterations, and the
-            last 100 attempts of the named move. All three include training. An iteration can
-            contain many attempts of one move and none of another. For a rare move the last
-            100 attempts may span thousands of iterations. Rows grouped by branch length have
-            their own attempt counts.</para>
-
-            <para>Each average is followed by its denominator in brackets.
-            For example, if 12 out of 100 NNI attempts changed the topology, the fraction
-            of topology changes uses all 100 attempts. The mean branch length on a change
-            uses only those 12. A question mark indicates a zero denominator. Some moves
-            identify their statistics by position, starting with <literal>X0</literal>.</para>
-
-            <para>Use <option>--set move_stats_every=50</option> to report every 50 iterations,
-            or <option>--set move_stats_every=0</option> to disable the report. Set the two
-            window lengths independently with <option>--set move_stats_iterations=200</option>
-            and <option>--set move_stats_instances=500</option>. Both lengths must be positive
-            integers.</para>
+            <para><link linkend="move-statistics">Statistics on MCMC moves</link>, including
+            acceptance rates and the frequency of topology changes.</para>
           </listitem>
         </varlistentry>
 
@@ -1210,6 +1191,35 @@ option.  For example:
       <para>See <userinput>bali-phy help scale</userinput> for more information about
       scale groups, linking scales between partitions, and setting their priors.</para>
 
+      </section>
+
+      <section xml:id="move-statistics">
+        <info><title>Move statistics in <filename>C1.moves</filename></title></info>
+
+        <para>You can check how often a move changes the tree while an analysis is running.
+        This example shows just the first column of results.</para>
+
+<example role="file-content">
+  <title><filename>C1.moves</filename> excerpt</title>
+  <programlisting>Move: NNI (3-way)
+Statistic                      Entire run
+Attempts                              100
+Topology changed               0.12 [100]
+Branch length on change        0.025 [12]</programlisting>
+</example>
+
+        <para>Here the topology changed in 12 of 100 attempts. For those 12 changes, the mean
+        branch length was 0.025. The brackets show how many observations contributed to each
+        average. A question mark means there were none.</para>
+
+        <para>By default, the three columns summarize the entire run, the last 100 iterations
+        and the last 100 attempts of that move. An iteration can include several attempts
+        or none. Use <option>move_stats_iterations</option> to change the number of iterations
+        and <option>move_stats_instances</option> to change the number of attempts.</para>
+
+        <para>BAli-Phy normally writes a report every 100 iterations and at the end of the run.
+        Use <userinput>--set move_stats_every=50</userinput> to report every 50 iterations
+        or <userinput>--set move_stats_every=0</userinput> to disable reporting.</para>
       </section>
     </section>
 
