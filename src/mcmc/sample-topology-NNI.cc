@@ -35,7 +35,6 @@
 #include "tree/tree-util.hh"
 
 #include "dp/3way.hh"
-#include "sample.hh"
 
 using MCMC::MoveStats;
 using std::string;
@@ -557,6 +556,84 @@ static void three_way_NNI_A5_sample(Parameters& PP, MoveStats& Stats, int b, int
     }
 }
 
+// Split first place equally among exact ties with the stored alignment (first in the list).
+// For N exchangeable scores this gives the stored alignment expected credit 1/N without
+// consuming a random number.
+static double stored_best_credit(const vector<ChoiceWeight>& scores)
+{
+    assert(not scores.empty());
+    int ties = 0;
+    for (const auto& score: scores)
+    {
+        if (score > scores.front()) return 0;
+        if (score == scores.front()) ++ties;
+    }
+    return 1.0 / ties;
+}
+
+// Measure how well pair-and-merge proposes alignments for one of the three NNI trees.
+// Tree 0 is current, followed by the alternatives in partner order. Count each occurrence
+// of an alignment separately. The first three columns in NNI_inc below describe the move outcome.
+void record_A5_NNI_statistics(MCMC::Result& result, int topology, int alignments_per_tree,
+                              const optional<ChoiceWeight>& sum,
+                              const vector<ChoiceWeight>& alignment_weights,
+                              const vector<ChoiceWeight>& target_ratios)
+{
+    constexpr int best_target = 3, best_weight = 4, stored_fraction = 5, ess = 6;
+    constexpr int zero_draws = 9, failed_draws = 10, empty_alternatives = 11;
+    bool current = topology == 0;
+    assert(result.size() == 12 and topology >= 0 and topology < 3);
+    assert(current ? sum and not alignment_weights.empty() and target_ratios.size() == alignment_weights.size()
+                   : target_ratios.empty());
+
+    // Exclude the stored alignment when counting fresh draws. Failed draws contribute zero
+    // weight. A completed alignment can also have zero weight relative to the other draws.
+    int draws = alignments_per_tree - current;
+    int failed = alignments_per_tree - int(alignment_weights.size());
+    assert(0 <= failed and failed <= draws);
+    result.counts[zero_draws] += draws;
+    result.counts[failed_draws] += draws;
+    result.totals[failed_draws] += failed;
+    if (current)
+    {
+        // Exact conditional proposals at equilibrium would make the N targets exchangeable
+        // and the importance weights equal. A failed draw has no target to rank.
+        if (not failed)
+        {
+            result.counts[best_target] = 1;
+            result.totals[best_target] = stored_best_credit(target_ratios);
+        }
+        result.counts[best_weight] = result.counts[stored_fraction] = 1;
+        result.totals[best_weight] = stored_best_credit(alignment_weights);
+        result.totals[stored_fraction] = double(alignment_weights.front() / *sum);
+    }
+    else
+    {
+        ++result.counts[empty_alternatives];
+        if (not sum)
+        {
+            // All draws have zero weight, so there is no normalized distribution or ESS.
+            ++result.totals[empty_alternatives];
+            result.totals[zero_draws] += draws;
+            return;
+        }
+    }
+
+    // ESS = 1 / sum_i p_i^2 for normalized importance weights p_i. Divide by the sampler's
+    // sum before converting to double so that even very large weights can be squared safely.
+    result.totals[zero_draws] += failed;
+    double squares = 0;
+    for (std::size_t i = 0; i < alignment_weights.size(); ++i)
+    {
+        if ((not current or i != 0) and dominated_by(alignment_weights[i], *sum))
+            ++result.totals[zero_draws];
+        double p = double(alignment_weights[i] / *sum);
+        squares += p * p;
+    }
+    result.counts[ess + topology] = 1;
+    result.totals[ess + topology] = 1 / squares;
+}
+
 // On an ordinary three-way visit, mix the two A5 kernels within the same anchored family.
 // The observation status of the two centers and the attempt fraction survive each exchange.
 void three_way_NNI_sample(Parameters& PP, MoveStats& Stats, int b, int b1, int b2, int b3)
@@ -577,7 +654,11 @@ void three_way_NNI_sample(Parameters& PP, MoveStats& Stats, int b, int b1, int b
         auto result = NNI_A5_pair_and_merge(PP, b, b1, b2, b3, alignments_per_tree);
         string name = "NNI (3-way A5-pair-and-merge) N=" + std::to_string(alignments_per_tree);
         double length = PP.t().has_branch_lengths() ? PP.t().branch_length(b) : 1;
-        NNI_inc(Stats, name, result, length, {"Topology changed", "Alignment only changed", "Unchanged"});
+        NNI_inc(Stats, name, result, length,
+                {"Topology changed", "Alignment only changed", "Unchanged",
+                 "Stored best target", "Stored best weight", "Stored weight fraction",
+                 "ESS current", "ESS alternative 1", "ESS alternative 2",
+                 "Zero-weight draws", "Failed draws", "Zero-mass alternative batches"});
     }
     else
         three_way_NNI_A5_sample(PP, Stats, b, b1, b2, b3);

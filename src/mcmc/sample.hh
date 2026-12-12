@@ -23,6 +23,8 @@ along with BAli-Phy; see the file COPYING.  If not see
 #include "tree/tree.hh"
 #include "models/parameters.hh"
 #include "result.hh"
+#include "probability/choice-weight.hh"
+#include <optional>
 #include "sample-alignment.hh"
 
 void slide_node(owned_ptr<context>& P, MCMC::MoveStats& Stats, int);
@@ -85,6 +87,12 @@ bool can_redraw_centers(const Parameters&, int u, int v);
 // Compare the three partners of the anchor across b, leaving the anchor and b in place.
 // The caller must select this same family with equal probability from each resolution.
 MCMC::Result NNI_A5_pair_and_merge(Parameters&, int b, int sibling, int child1, int child2, int alignments_per_tree);
+
+// Record alignment statistics for one tree. Only the current tree (0) needs target ratios.
+void record_A5_NNI_statistics(MCMC::Result&, int topology, int alignments_per_tree,
+                              const std::optional<ChoiceWeight>& sum,
+                              const std::vector<ChoiceWeight>& alignment_weights,
+                              const std::vector<ChoiceWeight>& target_ratios = {});
 
 /// Resample between 3 NNI topologies around branch b
 bool three_way_topology_sample(Parameters& P1,const Parameters& P2,const Parameters& P3,int b);

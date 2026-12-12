@@ -227,11 +227,26 @@ std::optional<log_double_t> draw_partition_alignment(Parameters& proposed_state,
     return forward;
 }
 
-// Each multiple-try Metropolis proposal pairs a tree T with an alignment A. The caller
-// specifies T. Draw A in proposed_state by realigning all variable partitions independently.
-// Dividing by the stored target density gives weight [p(T,A)/p(current)] / product_j q_j(A_j|T).
-std::optional<ChoiceWeight> draw_and_score_alignment(const Parameters& current, Parameters& proposed_state,
-                                                     const A5::hmm_order& order, vector<A2Tables>& tables)
+// In this multiple-try Metropolis (MTM) move, each try pairs a tree T with an alignment A.
+// We consider N alignments for each of the three NNI trees. For each new alignment the
+// caller specifies the tree and we draw A from q(A|T).
+//
+// A includes the five branch alignments in each partition whose alignment can vary.
+// All partitions, including those with fixed alignments, contribute to the heated joint
+// density p(T,A). To compare posterior ranks on the current tree, we keep the ratio
+// p(T,A) / p(T_stored,A_stored). The importance weight used for selection is this target
+// ratio divided by the proposal probability q(A|T).
+struct MTMAlignmentScore
+{
+    ChoiceWeight target_ratio;
+    ChoiceWeight importance_weight;
+};
+
+// Draw a new local alignment in proposed_state and return its score. The proposal
+// probability is the product of the independent partition probabilities. If any draw
+// fails, there is no complete alignment to score.
+std::optional<MTMAlignmentScore> draw_and_score_alignment(const Parameters& current, Parameters& proposed_state,
+                                                          const A5::hmm_order& order, vector<A2Tables>& tables)
 {
     log_double_t proposal = 1;
     for (int j = 0; j < proposed_state.n_data_partitions(); ++j)
@@ -241,11 +256,8 @@ std::optional<ChoiceWeight> draw_and_score_alignment(const Parameters& current, 
             if (not mass) return {};
             proposal *= *mass;
         }
-    auto weight = ChoiceWeight(proposed_state.heated_probability_ratio(current) / ProbDensity(proposal));
-    // The stored alignment has neutral density rank. Lower-ranked alignments contribute
-    // zero weight. An alternative tree with only such alignments cannot be selected.
-    if (dominated_by(weight, ChoiceWeight(1))) return {};
-    return weight;
+    auto target = proposed_state.heated_probability_ratio(current);
+    return MTMAlignmentScore{ChoiceWeight(target), ChoiceWeight(target / ProbDensity(proposal))};
 }
 
 // Draw N alignments on the alternative tree, select one in proportion to its importance
@@ -256,7 +268,8 @@ std::optional<ChoiceWeight> draw_and_score_alignment(const Parameters& current, 
 // where S is the sum so far. Replacing the selected alignment with probability w_new / (S + w_new)
 // multiplies each earlier probability by S / (S + w_new), giving w_i / (S + w_new).
 std::optional<ChoiceWeight> select_alignment_on_alternative_tree(
-    const Parameters& current, Parameters& alternative_state, const A5::hmm_order& order, int alignments_per_tree)
+    const Parameters& current, Parameters& alternative_state, const A5::hmm_order& order, int alignments_per_tree,
+    vector<ChoiceWeight>& alignment_weights)
 {
     // Only repeated draws on this topology reuse the unrestricted A2 tables.
     vector<A2Tables> tables(alignments_per_tree > 1 ? current.n_data_partitions() : 0);
@@ -265,11 +278,16 @@ std::optional<ChoiceWeight> select_alignment_on_alternative_tree(
     for (int i = 0; i < alignments_per_tree; ++i)
     {
         Parameters proposed_state(alternative_state);
-        auto weight = draw_and_score_alignment(current, proposed_state, order, tables);
-        if (not weight) continue;
+        auto score = draw_and_score_alignment(current, proposed_state, order, tables);
+        if (not score) continue;
+        auto weight = score->importance_weight;
+        alignment_weights.push_back(weight);
+        // The stored alignment has neutral density rank. Alignments of lower rank count
+        // as completed draws but contribute no mass, even if all draws here have lower rank.
+        if (dominated_by(weight, ChoiceWeight(1))) continue;
         bool first = not sum;
-        sum = first ? *weight : *sum + *weight;
-        if (first or uniform() < *weight / *sum) selected_state = proposed_state;
+        sum = first ? weight : *sum + weight;
+        if (first or uniform() < weight / *sum) selected_state = proposed_state;
     }
     if (sum) alternative_state = selected_state;
     return sum;
@@ -301,7 +319,7 @@ vector<std::string> quartet_paths(const Parameters& P, const A5::hmm_order& orde
 // Sorting by the paths gives the same order from any member, even when group weights tie.
 std::optional<ChoiceWeight> select_alignment_on_current_tree(
     const Parameters& current, Parameters& selected_state, const A5::hmm_order& order, int alignments_per_tree,
-    bool& changed)
+    bool& changed, vector<ChoiceWeight>& alignment_weights, vector<ChoiceWeight>& target_ratios)
 {
     vector<A2Tables> tables(alignments_per_tree > 1 ? current.n_data_partitions() : 0);
     log_double_t proposal = 1;
@@ -316,6 +334,9 @@ std::optional<ChoiceWeight> select_alignment_on_current_tree(
             }
     }
     ChoiceWeight sum(1 / proposal);
+    // The stored alignment comes first and has target ratio one.
+    alignment_weights.push_back(sum);
+    target_ratios.emplace_back(1);
     if (alignments_per_tree == 1) return sum;
 
     std::map<vector<std::string>, std::pair<ChoiceWeight,Parameters>> groups;
@@ -323,12 +344,16 @@ std::optional<ChoiceWeight> select_alignment_on_current_tree(
     for (int i = 1; i < alignments_per_tree; ++i)
     {
         Parameters proposed_state(current);
-        auto weight = draw_and_score_alignment(current, proposed_state, order, tables);
-        if (not weight) continue;
+        auto score = draw_and_score_alignment(current, proposed_state, order, tables);
+        if (not score) continue;
+        auto weight = score->importance_weight;
+        alignment_weights.push_back(weight);
+        target_ratios.push_back(score->target_ratio);
+        if (dominated_by(weight, ChoiceWeight(1))) continue;
         auto paths = quartet_paths(proposed_state, order);
-        auto [group, inserted] = groups.try_emplace(std::move(paths), *weight, std::move(proposed_state));
-        if (not inserted) group->second.first = group->second.first + *weight;
-        sum = sum + *weight;
+        auto [group, inserted] = groups.try_emplace(std::move(paths), weight, std::move(proposed_state));
+        if (not inserted) group->second.first = group->second.first + weight;
+        sum = sum + weight;
     }
 #ifndef NDEBUG_DP
     // Grouping may reorder the additions, but must preserve the total, including the
@@ -396,7 +421,8 @@ catch (const dp_table_allocation_failure& e)
 // Start an attempt as unchanged. If scoring or allocation fails, discard any partial results.
 static MCMC::Result unchanged_NNI()
 {
-    MCMC::Result result(3);
+    MCMC::Result result(12, 0);
+    result.counts[0] = result.counts[1] = result.counts[2] = 1;
     result.totals[2] = 1;
     return result;
 }
@@ -435,21 +461,33 @@ try
     vector<Parameters> states_by_topology(3,P);
     vector<Availability<ChoiceWeight>> topology_weights(3,unavailable);
     auto order = ordered_quartet(tree, b);
+    auto result = unchanged_NNI();
     bool realigned = false;
-    auto current_sum = select_alignment_on_current_tree(
-        P, states_by_topology[original], order, alignments_per_tree, realigned);
-    if (not current_sum) return unchanged_NNI();
-    topology_weights[original] = available(*current_sum);
+    {
+        vector<ChoiceWeight> alignment_weights, target_ratios;
+        auto sum = select_alignment_on_current_tree(P, states_by_topology[original], order, alignments_per_tree,
+                                                    realigned, alignment_weights, target_ratios);
+        if (not sum) return result;
+        topology_weights[original] = available(*sum);
+        record_A5_NNI_statistics(result, 0, alignments_per_tree, sum, alignment_weights, target_ratios);
+    }
+    int alternative = 0;
     for (int i = 0; i < 3; ++i)
         if (i != original)
         {
             auto& alternative_state = states_by_topology[i];
             alternative_state.NNI_discard_alignment(b1, partners[i]);
-            if (auto sum = select_alignment_on_alternative_tree(
-                    P, alternative_state, ordered_quartet(alternative_state.t(), b), alignments_per_tree))
-                topology_weights[i] = available(*sum);
+            vector<ChoiceWeight> alignment_weights;
+            auto sum = select_alignment_on_alternative_tree(P, alternative_state,
+                                                            ordered_quartet(alternative_state.t(), b),
+                                                            alignments_per_tree, alignment_weights);
+            if (sum) topology_weights[i] = available(*sum);
+            record_A5_NNI_statistics(result, ++alternative, alignments_per_tree, sum, alignment_weights);
         }
 
+    // Of the 3N alignments considered, only the stored alignment is carried over.
+    assert(result.counts[9] == 3LL * alignments_per_tree - 1 and result.counts[10] == result.counts[9]);
+    assert(result.counts[11] == 2);
     int choice = *choose_MH(original, topology_weights);
     assert(topology_weights[choice]);
     bool topology_changed = choice != original;
@@ -460,7 +498,6 @@ try
 #ifndef NDEBUG_DP
     if (not topology_changed) assert((quartet_paths(P, order) != before) == realigned);
 #endif
-    auto result = unchanged_NNI();
     result.totals[0] = topology_changed;
     result.totals[1] = not topology_changed and realigned;
     result.totals[2] = not (topology_changed or realigned);
@@ -476,6 +513,8 @@ try
 }
 catch (const dp_table_allocation_failure& e)
 {
+    // An interrupted attempt cannot supply a complete comparison of the three lists.
+    // The balance argument assumes sufficient memory to generate the lists in either direction.
     if (log_verbose >= 1) std::cerr << "Skipping NNI A5-pair-and-merge proposal: " << e.what() << '\n';
     return unchanged_NNI();
 }
