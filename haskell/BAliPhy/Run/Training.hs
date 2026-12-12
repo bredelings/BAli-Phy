@@ -1,4 +1,4 @@
-module BAliPhy.Run.Training (runWithTraining) where
+module BAliPhy.Run.Training (runWithTraining, runWithTrainingTo) where
 
 import BAliPhy.Run
 import Data.JSON (Object)
@@ -8,7 +8,11 @@ import Probability.Random
 
 -- Clear the training flag after n iterations, before logging the resulting state.
 runWithTraining :: Int -> ModelRunOptions -> Random Object -> IO ()
-runWithTraining n options model
+runWithTraining = runWithTrainingTo Nothing
+
+-- Use the caller's output directory for both ranges of the same chain.
+runWithTrainingTo :: Maybe FilePath -> Int -> ModelRunOptions -> Random Object -> IO ()
+runWithTrainingTo destination n options model
     | runMode options == TestMode = do
         context <- makeMCMCState model
         printInitialModel (logFormats options) context
@@ -17,7 +21,7 @@ runWithTraining n options model
             end = iterations options
         context <- makeModel (runMCMCStrictWithTraining training 1.0 model)
         putStrLn $ "Training iterations requested: " ++ show n
-        sampler <- createSampler
+        sampler <- createSampler destination
         if end < n then runMCMCWith sampler end context
         else do
             runIterationRange sampler 0 n False context

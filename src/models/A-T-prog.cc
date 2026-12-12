@@ -660,10 +660,11 @@ Hs::Stmts generate_main(const InferOptions& options, int training_iterations,
     HsG::Expr(report, HsG::Apply(Hs::Var("hFlush"), {Hs::Var("stdout")}));
     HsG::Expr(main, HsG::Apply(Hs::Var("unless"), {is_test, HsG::Do(report)}));
 
+    auto moves_path = HsG::Apply(Hs::Var("Just"), {output_file("C1.moves")});
     if (training_iterations > 0)
     {
         auto n = Hs::Literal(Hs::Integer{integer(training_iterations)});
-        HsG::Expr(main, HsG::Apply(Hs::Var("runWithTraining"), {n, run_options, model_fn}));
+        HsG::Expr(main, HsG::Apply(Hs::Var("runWithTrainingTo"), {moves_path, n, run_options, model_fn}));
         return main;
     }
 
@@ -674,8 +675,9 @@ Hs::Stmts generate_main(const InferOptions& options, int training_iterations,
     // Main.6. Inspect the initial state or run MCMC according to the parsed runtime mode.
     auto inspect_model = HsG::Apply(Hs::Var("printInitialModel"),
                                     {selected_log_formats, Hs::Var("mcmcState")});
-    auto run_mcmc = HsG::Apply(Hs::Var("runMCMC"),
-                               {iteration_count, Hs::Var("mcmcState")});
+    // Delay opening the move report until the non-test branch runs.
+    auto run_mcmc = HsG::Apply(Hs::Var("runMCMCTo"),
+                               {moves_path, iteration_count, Hs::Var("mcmcState")});
     HsG::Expr(main,
               Hs::If(HsG::Loc(is_test), HsG::Loc(inspect_model), HsG::Loc(run_mcmc)));
 
@@ -934,7 +936,7 @@ std::string generate_atmodel_program(const InferOptions& options,
     write_header(program_file, decls, SMs, IMs, scaleMs,
                  subst_rates_model, indel_rates_model, tree_model);
     if (training_iterations > 0)
-        program_file<<"\nimport BAliPhy.Run.Training (runWithTraining)";
+        program_file<<"\nimport BAliPhy.Run.Training (runWithTrainingTo)";
     program_file<<"\n\n";
 
     auto SM_function_for_index = print_models("sample_smodel", SMs, program_file);

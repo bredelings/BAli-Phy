@@ -2,6 +2,7 @@
 #define BALIPHY_MCMC_SAMPLER_H
 
 #include "result.hh"
+#include <fstream>
 
 namespace MCMC
 {
@@ -9,7 +10,16 @@ namespace MCMC
     class Sampler
     {
         MoveStats stats_;
+        std::string filename;
+        std::ofstream output;
+        int interval;
+        std::int64_t iteration = 0;
+
+        void report();
     public:
+        explicit Sampler(const std::string& destination);
+        void finish_iteration();
+        void finish_run();
         MoveStats& move_stats() { return stats_; }
     };
 }

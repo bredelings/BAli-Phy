@@ -1547,16 +1547,20 @@ static void run_iterations(context_ref& C, const Runtime::Exp& sampler, int firs
             std::cerr << "iterations = " << iteration << "\n";
         C.run_loggers(iteration);
         C.run_transition_kernels(sampler);
-        sampler.as_<SamplerHandle>()->move_stats().finish_iteration();
+        sampler.as_<SamplerHandle>()->finish_iteration();
     }
     if (log_final)
+    {
         C.run_loggers(end);
+        sampler.as_<SamplerHandle>()->finish_run();
+    }
 }
 
 // Runtime copies share the sampler even when the model context is copied or replaced.
-extern "C" closure builtin_function_createSampler(OperationArgs&)
+extern "C" closure builtin_function_createSamplerRaw(OperationArgs& Args)
 {
-    return {SamplerHandle(std::make_shared<MCMC::Sampler>())};
+    auto path = Args.evaluate_slot_to_value(0).as_string();
+    return SamplerHandle(std::make_shared<MCMC::Sampler>(path));
 }
 
 // Split a generated run at a training boundary while continuing its logger indices.

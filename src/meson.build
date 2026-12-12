@@ -85,6 +85,7 @@ libbaliphy_sources = [
   'dp/alignment-sums.cc',
 
   'mcmc/result.cc',
+  'mcmc/sampler.cc',
   'mcmc/slice-sampling.cc',
   'mcmc/moves.cc',
   'mcmc/sample-branch-lengths.cc',
