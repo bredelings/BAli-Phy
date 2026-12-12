@@ -420,15 +420,20 @@ static MCMC::Result unchanged_NNI()
 // fixes the anchor on a tree walk. Otherwise the caller chooses it uniformly. Either way
 // the same family of labelled trees has the same selection probability in each direction.
 //
-// Form a list of N alignments per tree, counting duplicates separately. On the current tree
-// include the stored alignment and draw N-1 more. On each alternative tree draw all N.
-// Each draw uses fresh A2 tracebacks and an A5 completion in each variable partition.
+// Each occurrence of an alignment contributes separately, even if several draws give
+// the same alignment. We use list positions as distinct labels for these occurrences.
+// The order itself has no significance.
+//
+// On the current tree include the stored alignment and draw N-1 more. Draw all N on each
+// alternative tree. Each draw uses fresh A2 tracebacks and an A5 completion in each
+// variable partition.
 // A failed draw counts towards N with zero weight. Retrying would condition on success,
 // whose probability can depend on the tree.
 //
-// Why does this preserve the joint posterior p(T,A)? Imagine placing the stored alignment
-// uniformly in its list. Relative to drawing all lists from q(A|T), that position replaces
-// one factor q(A|T) by p(T,A). Conditional on the lists, position k on tree T therefore
+// Why does this preserve the joint posterior p(T,A)? To condition on the lists without
+// identifying the stored occurrence by its label, imagine assigning it a label uniformly
+// at random. Relative to drawing all lists from q(A|T), the stored occurrence replaces
+// one factor q(A|T) by p(T,A). Conditional on the lists, occurrence k on tree T therefore
 // has weight w(T,k) = p(T,A_k)/q(A_k|T), and tree T has weight S(T) = sum_k w(T,k).
 //
 // choose_MH balances the topology flows for S. When switching trees we draw from w/S
