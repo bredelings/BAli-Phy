@@ -1,3 +1,3 @@
-# Protect support selection and ranking at the CLI boundary, absent from existing tree tests.
-# Retire when equivalent coverage is provided by a shared selection API test.
+# A split seen in 19 of 20 trees passes .94, ties .95, and falls below .99.
+# This catches both admitting ties and truncating a fractional count cutoff.
 --skip=0 --consensus=.94,.95,.99 -
