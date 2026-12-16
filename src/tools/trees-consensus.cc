@@ -407,7 +407,9 @@ void write_consensus_trees(const tree_sample& tree_dist, const map<dynamic_bitse
 	    // Compare probabilities directly: truncating N*level admits splits below the cutoff.
 	    // Strict majorities ensure compatibility; level 1 denotes unanimous support.
 	    const unsigned count = i->second.count;
-	    if (level == 1 ? count != N : double(count)/N <= level)
+	    // Round support to the same precision as the parsed cutoff before comparing.
+	    const double support = double(count)/N;
+	    if (level == 1 ? count != N : support <= level)
 		continue;
 	    if (informative(i->first)) {
 		int b = consensus.induce_partition(i->first);
