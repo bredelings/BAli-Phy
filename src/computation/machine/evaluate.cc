@@ -163,8 +163,6 @@ public:
 /// These are LAZY operation args! They don't evaluate arguments until they are evaluated by the operation (and then only once).
 class RegOperationArgs1Unevaluated final: public OperationArgs
 {
-    const int s;
-
     bool evaluate_changeables() const override {return true;}
 
     /// Evaluate the reg r2, record dependencies, and return the reg following call chains.
@@ -184,13 +182,13 @@ class RegOperationArgs1Unevaluated final: public OperationArgs
 #ifdef DEBUG_DEPENDENT_REPLAY
             int demand_begin = begin_dependent_demand();
 #endif
-            assert(used_changeable);
-            assert(creator_step and *creator_step == s);
+            assert(step > 0);
+            assert(creator_step and *creator_step == step);
 
             auto [r3, result] = M.incremental_evaluate1(r2);
 
             if (M.reg_is_changeable_or_forcing(r3))
-                M.set_forced_reg_for_step(s, r3);
+                M.set_forced_reg_for_step(step, r3);
 
 #ifdef DEBUG_DEPENDENT_REPLAY
             end_dependent_demand(use_force_mode::force, demand_begin);
@@ -226,19 +224,19 @@ class RegOperationArgs1Unevaluated final: public OperationArgs
 #ifdef DEBUG_DEPENDENT_REPLAY
             int demand_begin = begin_dependent_demand();
 #endif
-            assert(used_changeable);
-            assert(creator_step and *creator_step == s);
+            assert(step > 0);
+            assert(creator_step and *creator_step == step);
 
             auto contingency = EdgeContingency::fixed;
             auto [r3, result] = M.incremental_evaluate1(r2);
 
             if (M.reg_is_to_changeable(r3))
             {
-                M.set_used_reg_for_step(s, r3);
+                M.set_used_reg_for_step(step, r3);
                 contingency = EdgeContingency::contingent;
             }
             else if (M.reg_is_changeable_or_forcing(r3))
-                M.set_forced_reg_for_step(s, r3);
+                M.set_forced_reg_for_step(step, r3);
 
 #ifdef DEBUG_DEPENDENT_REPLAY
             end_dependent_demand(use_force_mode::use, demand_begin);
@@ -248,12 +246,17 @@ class RegOperationArgs1Unevaluated final: public OperationArgs
 
 public:
 
-    bool used_changeable = false;
+    int step = 0;
 
+    // Earlier allocations keep their inherited owner. Once the reduction becomes
+    // changeable, its own step owns subsequent allocations.
     void make_changeable() override
     {
-        used_changeable = true;
-	creator_step = s;
+        if (not step)
+        {
+            step = M.get_shared_step(r);
+            creator_step = step;
+        }
     }
 
     // If we unreference regs that evaluate to a variable, then we unreference p->let q=2 in q
@@ -263,13 +266,13 @@ public:
     void set_effect(int r_effect) override
         {
             make_changeable();
-            M.mark_step_with_effect(s);
-            M.set_call(s, r_effect, true);
-            M._register_effect_at_reg(r_effect, s);
+            M.mark_step_with_effect(step);
+            M.set_call(step, r_effect, true);
+            M._register_effect_at_reg(r_effect, step);
         }
 
-    RegOperationArgs1Unevaluated(int r_, int s_, reg_heap& m)
-        :OperationArgs(m, r_), s(s_)
+    RegOperationArgs1Unevaluated(int r_, reg_heap& m)
+        :OperationArgs(m, r_)
         {
             assert(M.reg_is_unevaluated(r));
         }
@@ -682,26 +685,22 @@ EvalResult reg_heap::incremental_evaluate1_unevaluated_(int r)
         else
         {
             assert( not has_step1(r) );
-            // The only we reason we are getting this here is to store created_regs on it,
-            // if we perform allocations AFTER using/forcing something changeable.
-            int s = get_shared_step(r);
 
             try
             {
-                RegOperationArgs1Unevaluated Args(r, s, *this);
+                RegOperationArgs1Unevaluated Args(r, *this);
                 auto O = operation_for_reduction(closure_at(r));
                 closure value = (*O)(Args);
                 total_reductions++;
 
-                // If the reduction doesn't depend on modifiable, then replace E with the value.
-                if (not Args.used_changeable)
+                int s = Args.step;
+                // If the reduction is unchangeable, replace E with the value.
+                if (not s)
                 {
                     assert( not reg_has_call(r) );
                     assert( not has_result1(r) );
                     assert( used_regs_for_reg(r).empty() );
-                    assert( steps[s].created_regs.empty() ); // Any allocations should have gone to creator_step
                     set_C( r, std::move(value) );
-                    steps.reclaim_used(s);
                 }
                 else
                 {
@@ -973,8 +972,6 @@ public:
 /// These are LAZY operation args! They don't evaluate arguments until they are evaluated by the operation (and then only once).
 class RegOperationArgs2Unevaluated final: public OperationArgs
 {
-    const int s;
-
     bool evaluate_changeables() const override {return true;}
 
     /// Evaluate the reg r2, record dependencies, and return the reg following call chains.
@@ -998,8 +995,8 @@ class RegOperationArgs2Unevaluated final: public OperationArgs
 #ifdef DEBUG_DEPENDENT_REPLAY
             int demand_begin = begin_dependent_demand();
 #endif
-            assert(used_changeable);
-            assert(creator_step and *creator_step == s);
+            assert(step > 0);
+            assert(creator_step and *creator_step == step);
 
             // Count after recording the edge, because ref-with-force flattening can
             // change which reg actually owns the dynamic FORCE demand.
@@ -1007,7 +1004,7 @@ class RegOperationArgs2Unevaluated final: public OperationArgs
 
             if (M.reg_is_changeable_or_forcing(r3))
             {
-                int r4 = M.set_forced_reg_for_step(s, r3);
+                int r4 = M.set_forced_reg_for_step(step, r3);
 
                 M.count_new_force_edge(r3, r4, false);
             }
@@ -1051,8 +1048,8 @@ class RegOperationArgs2Unevaluated final: public OperationArgs
 #ifdef DEBUG_DEPENDENT_REPLAY
             int demand_begin = begin_dependent_demand();
 #endif
-            assert(used_changeable);
-            assert(creator_step and *creator_step == s);
+            assert(step > 0);
+            assert(creator_step and *creator_step == step);
 
             auto contingency = EdgeContingency::fixed;
 
@@ -1063,12 +1060,12 @@ class RegOperationArgs2Unevaluated final: public OperationArgs
             if (M.reg_is_to_changeable(r3))
             {
                 M.inc_count(r3);
-                M.set_used_reg_for_step(s, r3);
+                M.set_used_reg_for_step(step, r3);
                 contingency = EdgeContingency::contingent;
             }
             else if (M.reg_is_changeable_or_forcing(r3))
             {
-                int r4 = M.set_forced_reg_for_step(s, r3);
+                int r4 = M.set_forced_reg_for_step(step, r3);
 
                 M.count_new_force_edge(r3, r4, false);
             }
@@ -1081,12 +1078,17 @@ class RegOperationArgs2Unevaluated final: public OperationArgs
 
 public:
 
-    bool used_changeable = false;
+    int step = 0;
 
+    // Earlier allocations keep their inherited owner. Once the reduction becomes
+    // changeable, its own step owns subsequent allocations.
     void make_changeable() override
     {
-        used_changeable = true;
-	creator_step = s;
+        if (not step)
+        {
+            step = M.get_shared_step(r);
+            creator_step = step;
+        }
     }
 
     // If we unreference regs that evaluate to a variable, then we unreference p->let q=2 in q
@@ -1096,13 +1098,13 @@ public:
     void set_effect(int r_effect) override
         {
             make_changeable();
-            memory().mark_step_with_effect(s);
-            M.set_call(s, r_effect, true);
-            M._register_effect_at_reg(r_effect, s);
+            memory().mark_step_with_effect(step);
+            M.set_call(step, r_effect, true);
+            M._register_effect_at_reg(r_effect, step);
         }
 
-    RegOperationArgs2Unevaluated(int r_, int s_, reg_heap& m)
-        :OperationArgs(m, r_), s(s_)
+    RegOperationArgs2Unevaluated(int r_, reg_heap& m)
+        :OperationArgs(m, r_)
         {
             assert(not M.reg_is_forced(r));
         }
@@ -1302,26 +1304,22 @@ EvalResult reg_heap::incremental_evaluate2_unevaluated_(int r)
         else
         {
             assert( not has_step2(r) );
-            // The only we reason we are getting this here is to store created_regs on it,
-            // if we perform allocations AFTER using/forcing something changeable.
-            int s = get_shared_step(r);
 
             try
             {
-                RegOperationArgs2Unevaluated Args(r, s, *this);
+                RegOperationArgs2Unevaluated Args(r, *this);
                 auto O = operation_for_reduction(closure_at(r));
                 closure value = (*O)(Args);
                 total_reductions2++;
 
-                // If the reduction doesn't depend on modifiable, then replace E with the value.
-                if (not Args.used_changeable)
+                int s = Args.step;
+                // If the reduction is unchangeable, replace E with the value.
+                if (not s)
                 {
                     assert( not reg_has_call(r) );
                     assert( not has_result1(r) );
                     assert( used_regs_for_reg(r).empty() );
-                    assert( steps[s].created_regs.empty() ); // Any allocations should have gone to sp
                     set_C( r, std::move(value) );
-                    steps.reclaim_used(s);
                 }
                 else
                 {
