@@ -50,6 +50,8 @@ void run_interchange_tests(const std::shared_ptr<module_loader>& loader)
     int m = link(new modifiable, x);
     int u = link(new interchangeable, a);
     int v = link(new interchangeable, b);
+    int other = link(new modifiable, heap.allocate_head(4));
+    int chain = link(new modifiable, other);
     int program = heap.allocate_head({R::OperationApp(new Operation(digits, "digits"),
                                                      {R::IndexVar(2), R::IndexVar(1), R::IndexVar(0)}), {m,y,z}});
     int original = heap.get_first_context(program, program);
@@ -144,6 +146,12 @@ void run_interchange_tests(const std::shared_ptr<module_loader>& loader)
     BALI_PHY_TEST_CHECK(heap.call_for_reg(u) == b and heap.call_for_reg(v) == a);
     BALI_PHY_TEST_CHECK(not heap.has_result1(u) and not heap.has_result1(v));
     heap.release_context(p);
+
+    // Assigning a constant cannot expose a missing count further down a newly demanded
+    // chain. Keep this check until full-program tests cover assignments of register references.
+    p = heap.copy_context(original);
+    heap.set_reg_value_in_context(a, {R::IndexVar(0), {chain}}, p);
+    verify(p, 423);
 
     heap.release_context(original);
 }

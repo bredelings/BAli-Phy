@@ -563,9 +563,17 @@ void reg_heap::increment_counts_from_new_step_demands()
             for(const auto& edge: steps[s].used_forced_regs)
                 inc_count(edge.reg);
 
+            // Protect an already forced target before removing old demands. A zero-count
+            // target needs evaluation to activate its own demands if this call survives.
             int call = steps[s].call;
-            if (reg_is_changeable_or_forcing(call))
+            if (reg_is_constant(call)) continue;
+            if (reg_is_changeable_or_forcing(call) and reg_is_forced(call))
                 inc_count(call);
+            else
+            {
+                assert(steps[s].used_forced_regs.empty());
+                prog_unshare[r].set(step_edges_uncounted_bit);
+            }
         }
     }
 }
@@ -650,9 +658,9 @@ void reg_heap::decrement_counts_from_invalid_step_demands(const vector<int>& uns
             // These regs may still be forced.
 
             // We tentatively remove counts from the old invalid step-owned demands.
-            // If the step is later retained, step_edges_decremented_bit tells
+            // If the step is later retained, step_edges_uncounted_bit tells
             //   incremental_evaluate2_changeable_() to add those demands back.
-            prog_unshare[r].set(step_edges_decremented_bit);
+            prog_unshare[r].set(step_edges_uncounted_bit);
             int s = prog_steps[r];
             if (dec_step_demands(s))
                 n_invalid_control_flow++;
@@ -671,9 +679,11 @@ void reg_heap::decrement_counts_from_invalid_step_demands(const vector<int>& uns
         for(const auto& edge: regs[r].used_forced_regs)
             dec_force_count(edge.reg);
 
-        // If unshare_step_bit is set, then we've already decremented any force_count!
-        if (not prog_unshare[r].test(unshare_step_bit) and reg_is_changeable(r))
+        // Invalid steps have already lost their counts. A deferred call may have lost
+        // its last incoming demand before evaluation ever counted the call.
+        if (reg_is_changeable(r) and not prog_unshare[r].test(step_edges_uncounted_bit))
         {
+            assert(not prog_unshare[r].test(unshare_step_bit));
             int s = prog_steps[r];
             assert(s > 0 and s < steps.size());
             dec_step_demands(s);

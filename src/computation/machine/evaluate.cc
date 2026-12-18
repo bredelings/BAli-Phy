@@ -957,10 +957,10 @@ public:
             M._register_effect_at_reg(r_effect, s);
         }
 
-    // The old step and its decrement flag remain installed until this replacement finishes.
+    // The old step and its uncounted flag remain installed until this replacement finishes.
     RegOperationArgs2Changeable(int r_, int s_, reg_heap& m, int replayed_prefix)
         :OperationArgs(m, r_), s(s_),
-         restored_prefix(m.prog_unshare[r_].test(step_edges_decremented_bit) ? replayed_prefix : 0)
+         restored_prefix(m.prog_unshare[r_].test(step_edges_uncounted_bit) ? replayed_prefix : 0)
 #ifdef DEBUG_DEPENDENT_REPLAY
         ,old_step(m.step_index_for_reg(r_)), checked_prefix(replayed_prefix)
 #endif
@@ -1424,8 +1424,11 @@ EvalResult reg_heap::incremental_evaluate2_changeable_(int r)
     if (has_step2(r))
     {
         int s = step_index_for_reg(r);
-        // Evaluate S, looking through unchangeable redirections
-        auto [call, result] = incremental_evaluate2(steps[s].call, not reg_is_forced(r));
+        // Even a forced source can have a deferred call. Count its target on demand,
+        // after looking through unchangeable redirections.
+        bool deferred = prog_unshare[r].test(step_edges_uncounted_bit);
+        auto [call, result] = incremental_evaluate2(steps[s].call, deferred or not reg_is_forced(r));
+        if (deferred) prog_unshare[r].reset(step_edges_uncounted_bit);
 
 	// If the back-edge has not been set, then we need to update the call to look through
 	// ref_no_force and set the back-edge on the first non-reference if it is changeable.
@@ -1487,7 +1490,7 @@ EvalResult reg_heap::incremental_evaluate2_changeable_(int r)
         assert(replayed_prefix == steps[s].used_forced_regs.size());
 
         // Since the call is unchanged, we only need to increment the call count if its been decremented
-        auto [call,result] = incremental_evaluate2(r2, prog_unshare[r].test(step_edges_decremented_bit));
+        auto [call,result] = incremental_evaluate2(r2, prog_unshare[r].test(step_edges_uncounted_bit));
 
         if (prog_unshare[r].test(unshare_result_bit) and regs_maybe_different_value(prog_results[r],result))
             prog_unshare[r].set(different_result_bit);
@@ -1502,7 +1505,7 @@ EvalResult reg_heap::incremental_evaluate2_changeable_(int r)
 
         prog_unshare[r].reset(unshare_result_bit);
         prog_unshare[r].reset(unshare_step_bit);
-        prog_unshare[r].reset(step_edges_decremented_bit);
+        prog_unshare[r].reset(step_edges_uncounted_bit);
 
         return {r, result};
     }
@@ -1549,7 +1552,7 @@ EvalResult reg_heap::incremental_evaluate2_changeable_(int r)
 
         prog_unshare[r].reset(unshare_result_bit);
         prog_unshare[r].reset(unshare_step_bit);
-        prog_unshare[r].reset(step_edges_decremented_bit);
+        prog_unshare[r].reset(step_edges_uncounted_bit);
 
         return {r, result};
     }

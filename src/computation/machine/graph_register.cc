@@ -1716,7 +1716,7 @@ bool reg_heap::force_regs_check_same_inputs(int r, int& replayed_prefix)
 
     int s = step_index_for_reg(r);
 
-    bool restore_counts = prog_unshare[r].test(step_edges_decremented_bit);
+    bool restore_counts = prog_unshare[r].test(step_edges_uncounted_bit);
 
     // Unchanged fixed inputs justify replaying the old dependent sequence up to and including
     // the first changed USE. Later demands might depend on its new value, so leave them alone.
