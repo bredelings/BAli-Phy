@@ -3188,61 +3188,36 @@ EvalResult reg_heap::incremental_evaluate_in_context(int R, int c)
     if (reg_is_constant(R)) return {R,R};
 
     int t = token_for_context(c);
-    // Write-Read coalescening.
-    // If the context is a set-token that is a child of the root, then look up the value there...
-    if (reg_is_changeable(R) and
-	is_modifiable(closure_at(R).get_code()) and
+    // Read pending assignments without evaluating the whole set token.
+    if (reg_is_changeable(R) and is_modifiable(closure_at(R).get_code()) and
         undirected_token_type(t) == token_type::set)
     {
-	// 0. Reroot to our older neighbor.
-	int parent = older_neighbor(t).value();
-	reroot_at_token(parent);
-	assert(tokens[t].parent == root_token);
-	assert(directed_token_type(t) == token_type::set);
+        // Reroot first so the mappings and interchanges point from the parent to t.
+        reroot_at_token(older_neighbor(t).value());
+        assert(tokens[t].parent == root_token);
+        assert(directed_token_type(t) == token_type::set);
 
-	// 1. Search the Delta for changes to the value.
-	int r_constant = 0;
-	for(auto& [r,s]: tokens[t].vm_step.delta())
-	{
-	    if (is_interchangeable(closure_at(r).get_code()))
-	    {
-		r_constant = -1; // Do NOT look in root program.
-		break;
-	    }
-	    else
-	    {
-		assert(is_modifiable(closure_at(r).get_code()));
-		if (r == R)
-		{
-		    int call = steps[s].call;
-		    if (closure_at(call).get_code().is_whnf())
-			r_constant = call;
-		    else
-			r_constant = -1; // Do NOT look in root program.
-		                         // (We don't currently allow modifiables to call non-WHNF expressions though).
-		}
-	    }
-	}
-
-	// 2a. If we found the modifiable set to a constant, return the constant.
-        if (r_constant > 0)
-            return {R, r_constant};
-        // 2b. Otherwise this is a non-interchange token AND we didn't find R.
-        //     Therefore we are allowed to look in the root token.
-        else if (r_constant == 0)
+        // A swap may change a modifiable's call chain even when R has no assignment.
+        // In that case let normal evaluation below invalidate the parent's cached results.
+        if (tokens[t].interchanges.empty())
         {
-            // If we have a result, use that.
-            int r2 = result_for_reg(R);
-            if (r2 > 0)
-                return {R,r2};
-
-            // If we have a call to a WHNF reg, use that.
-            int s2 = step_index_for_reg(R);
-            if (s2 > 0)
+            const auto& delta = tokens[t].vm_step.delta();
+            auto it = std::ranges::find(delta, R, &pair<int,int>::first);
+            int s;
+            if (it != delta.end())
+                s = it->second;
+            else
             {
-                int call = steps[s2].call;
+                if (int result = result_for_reg(R); result > 0)
+                    return {R, result};
+                s = step_index_for_reg(R);
+            }
+
+            if (s > 0)
+            {
+                int call = steps[s].call;
                 if (closure_at(call).get_code().is_whnf())
-                    return {R,call};
+                    return {R, call};
             }
         }
     }

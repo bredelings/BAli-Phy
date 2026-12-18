@@ -47,10 +47,11 @@ void run_interchange_tests(const std::shared_ptr<module_loader>& loader)
     int x = link(new interchangeable, a);
     int y = link(new interchangeable, b);
     int z = link(new interchangeable, c);
+    int m = link(new modifiable, x);
     int u = link(new interchangeable, a);
     int v = link(new interchangeable, b);
     int program = heap.allocate_head({R::OperationApp(new Operation(digits, "digits"),
-                                                     {R::IndexVar(2), R::IndexVar(1), R::IndexVar(0)}), {x,y,z}});
+                                                     {R::IndexVar(2), R::IndexVar(1), R::IndexVar(0)}), {m,y,z}});
     int original = heap.get_first_context(program, program);
 
     // Check the cached inputs as well as the consumer. Either can be stale independently.
@@ -120,6 +121,12 @@ void run_interchange_tests(const std::shared_ptr<module_loader>& loader)
     heap.set_reg_value_in_context(a, 4, p);
     heap.interchange_regs_in_context(x, y, p);
     verify(p, 243);
+
+    // The parent has m = 1 cached. The proposal changes its value without assigning m.
+    p = heap.copy_context(original);
+    heap.interchange_regs_in_context(x, y, p);
+    BALI_PHY_TEST_CHECK(read(m, p) == 2);
+    verify(p, 213);
 
     // Swapping equal values must still swap the calls followed by subsequent assignments.
     p = heap.copy_context(original);
