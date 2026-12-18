@@ -110,18 +110,14 @@ void reg_heap::reroot_at(int t)
     pivot_mapping(prog_force_counts, tokens[t].vm_force_count);
     std::swap(tokens[parent].vm_force_count, tokens[t].vm_force_count);
     std::swap(tokens[parent].n_modifiables_set, tokens[t].n_modifiables_set);
-    // perform the interchanges
-    // -- interchangeables should never get their steps invalidated, but they could be unforced.
-    // -- results, however, can definitely change.
-    // but could we determine which token is OLDER?
+    // The calls move with their steps. Cached results belong to the destination registers.
+    // unsharing invalidates them and vm_result restores them on subsequent pivots.
     for(auto& [r1,r2]: tokens[t].interchanges)
     {
         int& s1 = prog_steps[r1];
         int& s2 = prog_steps[r2];
         assert(s1 > 0);
         assert(s2 > 0);
-        assert(prog_results[r1] > 0);
-        assert(prog_results[r2] > 0);
 
         assert(is_interchangeable(closure_at(r1).get_code()));
         assert(is_interchangeable(closure_at(r2).get_code()));
@@ -134,8 +130,6 @@ void reg_heap::reroot_at(int t)
 
         std::swap(steps[s1].source_reg, steps[s2].source_reg);
         std::swap(s1, s2);
-        // wait... the results CAN be invalidated by the unsharing.
-        std::swap(prog_results[r1], prog_results[r2]);
         // Don't swap force_counts.
         // The force count of reg r is a property of computations NOT at r.
 
@@ -352,13 +346,14 @@ void reg_heap::unshare_regs1(int t)
     };
 
     // 2. Scan regs with different result in t that are used/called by root steps/results
-    for(auto& [r1,r2]: interchanges)
-    {
-        assert(has_step1(r1));
-        do_result_changed(r1);
-        assert(has_step1(r2));
-        do_result_changed(r2);
-    }
+    // A swapped call can also have a new target value. Queue each cached result once
+    // so the ordinary scan below invalidates its callers and users.
+    for(auto [r1,r2]: interchanges)
+        for(int r: {r1,r2})
+        {
+            assert(has_step1(r));
+            if (has_result1(r)) unshare_result(r);
+        }
 
     for(;i<delta_result.size();i++)
         if (auto [r,_] = delta_result[i]; has_result1(r))
@@ -494,17 +489,14 @@ void reg_heap::find_unshared_regs(vector<int>& unshared_regs, vector<int>& zero_
                 unshare_step(r2);
     };
 
-    // Interchanges aren't actually unshared.  But they have changed.
-    // We therefore
-    //  (i)  mark regs that use or call them (HERE)
-    //  (ii) treat them as regs that have already been executed, leaving a different result (BELOW).
-    for(auto& [r1,r2]: interchanges)
-    {
-        assert(has_step1(r1));
-        do_result_changed(r1);
-        assert(has_step2(r2));
-        do_result_changed(r2);
-    }
+    // Keep the steps, but recompute cached results from the swapped calls just as in
+    // unshare_regs1. An unforced register may have no result to invalidate.
+    for(auto [r1,r2]: interchanges)
+        for(int r: {r1,r2})
+        {
+            assert(has_step1(r));
+            if (has_result1(r)) unshare_result(r);
+        }
 
 #ifndef NDEBUG
     check_created_regs_unshared(t);
@@ -513,14 +505,6 @@ void reg_heap::find_unshared_regs(vector<int>& unshared_regs, vector<int>& zero_
     for(int i=0;i<unshared_regs.size();i++)
     {
         do_result_changed(unshared_regs[i]);
-    }
-
-    // Can we interchange and also set modifiables in the same token?
-    // In that case, the results COULD be unshared, although the steps couldn't.
-    for(auto& [r1,r2]: interchanges)
-    {
-	if (prog_unshare[r1].none()) prog_unshare[r1].set(different_result_bit);
-	if (prog_unshare[r2].none()) prog_unshare[r2].set(different_result_bit);
     }
 }
 
@@ -698,7 +682,7 @@ void reg_heap::decrement_counts_from_invalid_step_demands(const vector<int>& uns
 
 }
 
-void reg_heap::evaluate_forced_invalid_regs(const std::vector<int>& unshared_regs, const std::vector<interchange_op>& interchanges)
+void reg_heap::evaluate_forced_invalid_regs(const std::vector<int>& unshared_regs)
 {
     // The reverse order here is not what guarantees that we reach a fixed point
     //  in evaluating all regs with a positive force count.
@@ -721,12 +705,6 @@ void reg_heap::evaluate_forced_invalid_regs(const std::vector<int>& unshared_reg
     // We can't clear the different_result_bit until evaluation is finished!
     for(int r: unshared_regs)
         prog_unshare[r].reset(different_result_bit);
-
-    for(auto& [r1,r2]: interchanges)
-    {
-        prog_unshare[r1].reset(different_result_bit);
-        prog_unshare[r2].reset(different_result_bit);
-    }
 
 #ifndef NDEBUG
     for(int r: unshared_regs | views::reverse)
@@ -940,7 +918,7 @@ void reg_heap::unshare_regs2(int t)
     //    This depends on recursively visiting all children, but does not
     //     depend on walking the regs backward.
     //
-    evaluate_forced_invalid_regs(unshared_regs, tokens[t2].interchanges);
+    evaluate_forced_invalid_regs(unshared_regs);
     tokens[t2].flags.reset(0);    // unmark t2 a root-child for execution
 
     // 6. Get the program result.

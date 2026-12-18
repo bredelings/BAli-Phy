@@ -5,6 +5,7 @@ computation_tests = executable(
     'closure-tests.cc',
     'cpp-tests.cc',
     'equality-tests.cc',
+    'interchange-tests.cc',
     'lexer-tests.cc',
     'serialization-tests.cc',
     'transform-tests.cc',
