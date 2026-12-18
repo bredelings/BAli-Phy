@@ -76,16 +76,24 @@ void run_interchange_tests(const std::shared_ptr<module_loader>& loader)
     };
 
     check(original, 123);
+    auto read = [&](int r, int context) { return heap.lazy_evaluate(r, context).get_code().as_int(); };
+
+    // A read before program evaluation makes the machine reconstruct the pending operations.
+    for(bool read_first: {false, true})
+    {
+        int p = heap.copy_context(original);
+        heap.interchange_regs_in_context(x, y, p);
+        if (read_first) BALI_PHY_TEST_CHECK(read(x, p) == 2);
+        verify(p, 213);
+
+        p = heap.copy_context(original);
+        heap.interchange_regs_in_context(x, y, p);
+        heap.set_reg_value_in_context(a, 4, p);
+        if (read_first) BALI_PHY_TEST_CHECK(read(y, p) == 4);
+        verify(p, 243);
+    }
+
     int p = heap.copy_context(original);
-    heap.interchange_regs_in_context(x, y, p);
-    verify(p, 213);
-
-    p = heap.copy_context(original);
-    heap.interchange_regs_in_context(x, y, p);
-    heap.set_reg_value_in_context(a, 4, p);
-    verify(p, 243);
-
-    p = heap.copy_context(original);
     heap.interchange_regs_in_context(x, y, p);
     heap.set_reg_value_in_context(a, 4, p);
     heap.set_reg_value_in_context(b, 5, p);

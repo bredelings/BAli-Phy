@@ -746,37 +746,26 @@ vector<set_interchange_op> reg_heap::find_set_regs_on_path(int child_token) cons
         assert(directed_token_type(t) != token_type::reverse_set_unshare);
         if (directed_token_type(t) == token_type::set or directed_token_type(t) == token_type::set_unshare)
         {
-            if (tokens[t].n_modifiables_set > 0)
+            // Only the assignment prefix of vm_step is replayed. Unsharing can append invalidated steps.
+            const auto& delta = tokens[t].vm_step.delta();
+            int n = tokens[t].n_modifiables_set;
+            assert(delta.size() >= n);
+            assert(directed_token_type(t) != token_type::set or delta.size() == n);
+            for(int i=0;i<n;i++)
             {
-                // If this is a set token, there shouldn't be anything else beyond n_modifiables_set entries.
-                assert(directed_token_type(t) != token_type::set or tokens[t].vm_step.delta().size() == tokens[t].n_modifiables_set);
-                // If this is a set_unshare token, there should additionally be the results of unsharing.
-                assert(directed_token_type(t) != token_type::set_unshare or tokens[t].vm_step.delta().size() >= tokens[t].n_modifiables_set);
-
-                for(int i=0;i<tokens[t].n_modifiables_set;i++)
-                {
-                    auto& [r,s] = tokens[t].vm_step.delta()[i];
-                    assert(is_modifiable(closure_at(r).get_code()));
-                    assert(s > 0);
-                    int call = steps[s].call;
-                    auto value = closure_at(call);
-                    assert(value.get_code().is_atomic_value());
-                    reg_values.push_back(set_op{r, value});
-                }
+                auto [r,s] = delta[i];
+                assert(is_modifiable(closure_at(r).get_code()));
+                assert(s > 0);
+                const auto& value = closure_at(steps[s].call);
+                assert(value.get_code().is_atomic_value());
+                reg_values.push_back(set_op{r, value});
             }
-            else
-            {
-                // If this is a set token, there shouldn't be anything else beyond [0] and [1].
-                assert(directed_token_type(t) != token_type::set or tokens[t].vm_step.delta().size() == 2);
-                // If this is a set_unshare token, there should additionally be the results of unsharing.
-                assert(directed_token_type(t) != token_type::set_unshare or tokens[t].vm_step.delta().size() >= 2);
 
-                auto [r1, s1] = tokens[t].vm_step.delta()[0];
-                assert(is_interchangeable(closure_at(r1).get_code()));
-                auto [r2,_] = tokens[t].vm_step.delta()[1];
-                assert(is_interchangeable(closure_at(r2).get_code()));
-                reg_values.push_back(interchange_op{r1,r2});
-            }
+            // Each interchange starts a token and assignments may follow it. We walk back
+            // to the root, so append swaps in reverse after the independent assignments.
+            // Reversing the whole list below restores swap order and puts them first.
+            for(const auto& op: tokens[t].interchanges | std::views::reverse)
+                reg_values.push_back(op);
         }
     }
 
