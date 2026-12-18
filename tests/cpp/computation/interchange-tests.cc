@@ -52,6 +52,7 @@ void run_interchange_tests(const std::shared_ptr<module_loader>& loader)
     int v = link(new interchangeable, b);
     int other = link(new modifiable, heap.allocate_head(4));
     int chain = link(new modifiable, other);
+    int w = link(new interchangeable, chain);
     int program = heap.allocate_head({R::OperationApp(new Operation(digits, "digits"),
                                                      {R::IndexVar(2), R::IndexVar(1), R::IndexVar(0)}), {m,y,z}});
     int original = heap.get_first_context(program, program);
@@ -152,6 +153,21 @@ void run_interchange_tests(const std::shared_ptr<module_loader>& loader)
     p = heap.copy_context(original);
     heap.set_reg_value_in_context(a, {R::IndexVar(0), {chain}}, p);
     verify(p, 423);
+
+    // Swaps between equally forced registers cannot expose misplaced call counts. Cover
+    // shared and dormant targets until full-program tests check these counts across rollback.
+    p = heap.copy_context(original);
+    heap.interchange_regs_in_context(x, v, p);
+    verify(p, 223);
+
+    p = heap.copy_context(original);
+    heap.interchange_regs_in_context(x, w, p);
+    verify(p, 423);
+
+    p = heap.copy_context(original);
+    heap.interchange_regs_in_context(x, w, p);
+    heap.interchange_regs_in_context(y, w, p);
+    verify(p, 413);
 
     heap.release_context(original);
 }

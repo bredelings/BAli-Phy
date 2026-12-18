@@ -553,29 +553,54 @@ void reg_heap::reroot_at_token_with_tweaked_deltas_and_bits(int t)
 void reg_heap::increment_counts_from_new_step_demands()
 {
     int t2 = tokens[root_token].children[0];
+    const auto& interchanges = tokens[t2].interchanges;
 
-    for(auto& [r,_]: tokens[t2].vm_step.delta())
+    // Force counts stay with registers, but outgoing contributions move with steps.
+    // Before changing any counts, replay just the contribution status in the original
+    // swap order (rerooting reversed the list). The bit records a difference from
+    // the register's initial forced status. Swapping unequal statuses flips both bits.
+    auto counted = [&](int r)
     {
-        if (reg_is_forced(r))
+        return reg_is_forced(r) != prog_unshare[r].test(interchange_count_changed_bit);
+    };
+    for(auto [a,b]: interchanges | views::reverse)
+        if (counted(a) != counted(b))
         {
-            int s = step_index_for_reg(r);
-
-            for(const auto& edge: steps[s].used_forced_regs)
-                inc_count(edge.reg);
-
-            // Protect an already forced target before removing old demands. A zero-count
-            // target needs evaluation to activate its own demands if this call survives.
-            int call = steps[s].call;
-            if (reg_is_constant(call)) continue;
-            if (reg_is_changeable_or_forcing(call) and reg_is_forced(call))
-                inc_count(call);
-            else
-            {
-                assert(steps[s].used_forced_regs.empty());
-                prog_unshare[r].set(step_edges_uncounted_bit);
-            }
+            prog_unshare[a].flip(interchange_count_changed_bit);
+            prog_unshare[b].flip(interchange_count_changed_bit);
         }
-    }
+
+    // Count the demands of a step newly installed at a forced register.
+    auto add_step_demands = [&](int r)
+    {
+        const auto& step = step_for_reg(r);
+        for(const auto& edge: step.used_forced_regs)
+            inc_count(edge.reg);
+
+        // Protect an already forced target before removing old demands. A zero-count
+        // target needs evaluation to activate its own demands if this call survives.
+        int call = step.call;
+        if (reg_is_constant(call)) return;
+        if (reg_is_changeable_or_forcing(call) and reg_is_forced(call))
+            inc_count(call);
+        else
+        {
+            assert(step.used_forced_regs.empty());
+            prog_unshare[r].set(step_edges_uncounted_bit);
+        }
+    };
+
+    for(auto [r,_]: tokens[t2].vm_step.delta())
+        if (reg_is_forced(r)) add_step_demands(r);
+
+    // Clear each addition once, even if the same register occurs in several swaps.
+    for(auto [a,b]: interchanges)
+        for(int r: {a,b})
+            if (prog_unshare[r].test(interchange_count_changed_bit) and reg_is_forced(r))
+            {
+                prog_unshare[r].reset(interchange_count_changed_bit);
+                add_step_demands(r);
+            }
 }
 
 void reg_heap::evaluate_unconditional_regs(const vector<int>& unshared_regs)
@@ -632,6 +657,16 @@ void reg_heap::decrement_counts_from_invalid_step_demands(const vector<int>& uns
 
         return decremented;
     };
+
+    // The remaining marks identify old contributions to remove. Early evaluation
+    // may already have added a new contribution from the same step.
+    for(auto [a,b]: tokens[t2].interchanges)
+        for(int r: {a,b})
+            if (prog_unshare[r].test(interchange_count_changed_bit))
+            {
+                prog_unshare[r].reset(interchange_count_changed_bit);
+                dec_step_demands(prog_steps[r]);
+            }
 
     // 1. Decrement demands from steps bumped during execution.
     //    A bumped old step owned outgoing counts only if its source was forced
@@ -890,8 +925,8 @@ void reg_heap::unshare_regs2(int t)
 
     // 4a. Increment counts for new step demands, if count > 0
     //
-    //     Add counts from step overrides that are in the new root before execution,
-    //       mainly old modifiables with new values.
+    //     Add counts from assignments and interchanges to already forced targets.
+    //     Other calls will activate their targets when evaluated.
     //     This must happen before subtracting invalid old step demands, or the
     //     forced-invalid scan can temporarily undercount regs demanded by newly
     //     installed steps.

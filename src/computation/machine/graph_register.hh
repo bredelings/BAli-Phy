@@ -219,6 +219,9 @@ constexpr int step_edges_uncounted_bit = 4;
 // It is only tested in one place - force_regs_check_same_inputs( ).
 constexpr int different_result_bit = 5;
 constexpr int initially_unforced_bit = 6;
+// The old and new sources of an interchanged step differed in whether they were forced.
+// Phase 4a handles additions and leaves removals for 4c.
+constexpr int interchange_count_changed_bit = 7;
 
 // Keep one temporary effect handler installed for exactly this lexical scope.
 template<class Handler>
