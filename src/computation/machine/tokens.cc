@@ -462,10 +462,13 @@ void reg_heap::merge_split_mappings(const vector<int>& knuckle_tokens)
     }
     unload_map(tokens[child_token].vm_step, prog_temp);
 
-    vector<interchange_op> all_interchanges;
+    // Overlapping swaps need to run in path order. Collect the ancestors from oldest
+    // to newest, then prepend their swaps to those already recorded on the child.
+    vector<interchange_op> earlier;
     for(int t: knuckle_tokens | views::reverse)
-        all_interchanges.insert(all_interchanges.end(), tokens[t].interchanges.begin(), tokens[t].interchanges.end());
-    std::swap( tokens[child_token].interchanges, all_interchanges );
+        earlier.insert(earlier.end(), tokens[t].interchanges.begin(), tokens[t].interchanges.end());
+    auto& swaps = tokens[child_token].interchanges;
+    swaps.insert(swaps.begin(), earlier.begin(), earlier.end());
 }
 
 // Release any knuckle tokens that are BEFORE the child token, and then return the parent of the child token.

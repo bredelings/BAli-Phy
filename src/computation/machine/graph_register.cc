@@ -2230,8 +2230,6 @@ void reg_heap::interchange_regs(int r1, int r2, int t)
 
     assert(not is_root_token(t));
 
-    assert(is_root_token(parent_token(t)));
-
     tokens[t].interchanges.push_back({r1,r2});
 
     assert(not children_of_token(t).size());

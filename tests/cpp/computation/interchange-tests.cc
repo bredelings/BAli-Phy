@@ -99,6 +99,28 @@ void run_interchange_tests(const std::shared_ptr<module_loader>& loader)
     heap.set_reg_value_in_context(b, 5, p);
     verify(p, 543);
 
+    // The last swap can cancel the first or overlap it. Reversing their order changes the result.
+    p = heap.copy_context(original);
+    heap.interchange_regs_in_context(x, y, p);
+    heap.interchange_regs_in_context(x, y, p);
+    verify(p, 123);
+
+    p = heap.copy_context(original);
+    heap.interchange_regs_in_context(x, y, p);
+    heap.interchange_regs_in_context(y, z, p);
+    verify(p, 231);
+
+    p = heap.copy_context(original);
+    heap.interchange_regs_in_context(y, z, p);
+    heap.interchange_regs_in_context(x, y, p);
+    BALI_PHY_TEST_CHECK(read(x, p) == 3);
+    verify(p, 312);
+
+    p = heap.copy_context(original);
+    heap.set_reg_value_in_context(a, 4, p);
+    heap.interchange_regs_in_context(x, y, p);
+    verify(p, 243);
+
     // Swapping equal values must still swap the calls followed by subsequent assignments.
     p = heap.copy_context(original);
     heap.set_reg_value_in_context(b, 1, p);
