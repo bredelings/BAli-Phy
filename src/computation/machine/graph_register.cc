@@ -3203,15 +3203,9 @@ EvalResult reg_heap::incremental_evaluate_in_context(int R, int c)
         {
             const auto& delta = tokens[t].vm_step.delta();
             auto it = std::ranges::find(delta, R, &pair<int,int>::first);
-            int s;
-            if (it != delta.end())
-                s = it->second;
-            else
-            {
-                if (int result = result_for_reg(R); result > 0)
-                    return {R, result};
-                s = step_index_for_reg(R);
-            }
+            // If R was not assigned, its call is unchanged. An assignment further
+            // down the call chain can still invalidate the parent's cached result.
+            int s = it != delta.end() ? it->second : step_index_for_reg(R);
 
             if (s > 0)
             {
