@@ -131,13 +131,16 @@ void run_interchange_tests(const std::shared_ptr<module_loader>& loader)
     BALI_PHY_TEST_CHECK(read(m, p) == 2);
     verify(p, 213);
 
-    // With no swap, a pending assignment can still change m through x. The final
-    // program result cannot catch a stale read before evaluation. Keep this check
-    // while pending reads can bypass evaluation of the proposal.
-    p = heap.copy_context(original);
-    heap.set_reg_value_in_context(a, 4, p);
-    BALI_PHY_TEST_CHECK(read(m, p) == 4);
-    verify(p, 423);
+    // The final result alone cannot catch a stale read of m through x. While reads
+    // can split assignments across tokens, also check that replay keeps the last write.
+    for(bool overwrite: {false, true})
+    {
+        p = heap.copy_context(original);
+        heap.set_reg_value_in_context(a, 4, p);
+        BALI_PHY_TEST_CHECK(read(m, p) == 4);
+        if (overwrite) heap.set_reg_value_in_context(a, 5, p);
+        verify(p, overwrite ? 523 : 423);
+    }
 
     // Swapping equal values must still swap the calls followed by subsequent assignments.
     p = heap.copy_context(original);

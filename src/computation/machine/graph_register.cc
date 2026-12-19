@@ -739,6 +739,11 @@ vector<set_interchange_op> reg_heap::find_set_regs_on_path(int child_token) cons
 {
     assert(token_is_used(child_token));
 
+    // Each token assigns a modifiable at most once. Walking from newest to oldest,
+    // the first assignment we see is the only one needed to reconstruct its value.
+    // Interchanges only swap interchangeable registers and cannot change a modifiable's
+    // assignment. Keep all swaps in order, even when assignments between them disappear.
+    constexpr int seen_assignment_bit = 0;
     vector<set_interchange_op> reg_values;
     for(int t = child_token; not tokens[t].is_root(); t = parent_token(t))
     {
@@ -758,7 +763,10 @@ vector<set_interchange_op> reg_heap::find_set_regs_on_path(int child_token) cons
                 assert(s > 0);
                 const auto& value = closure_at(steps[s].call);
                 assert(value.get_code().is_atomic_value());
+                if (prog_temp[r].test(seen_assignment_bit)) continue;
+
                 reg_values.push_back(set_op{r, value});
+                prog_temp[r].set(seen_assignment_bit);
             }
 
             // Each interchange starts a token and assignments may follow it. We walk back
@@ -768,6 +776,10 @@ vector<set_interchange_op> reg_heap::find_set_regs_on_path(int child_token) cons
                 reg_values.push_back(op);
         }
     }
+
+    for(const auto& op: reg_values)
+        if (const auto* assignment = std::get_if<set_op>(&op))
+            prog_temp[assignment->reg].reset(seen_assignment_bit);
 
     std::reverse(reg_values.begin(), reg_values.end());
 
