@@ -200,6 +200,7 @@ inline std::optional<int> closure::reg_for_code(const R::Exp& E) const {return :
 
 inline int closure::reg_for_ref() const {return ::reg_for_ref(Env, code);}
 
-closure get_trimmed(const Runtime::TrimmedExp& code, const closure::Env_t& Env);
+closure get_trimmed(const Runtime::TrimmedExp& code, const closure::Env_t& Env,
+                    const closure::Env_t& bindings = {});
 
 #endif

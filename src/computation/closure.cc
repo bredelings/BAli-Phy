@@ -40,15 +40,22 @@ int closure::reg_for_constructor_slot(int i) const
     return ::reg_for_ref(Env, constructor_slot_ref(i));
 }
 
-// Builds a closure for the body using the selected entries from Env.
-closure get_trimmed(const Runtime::TrimmedExp& code, const closure::Env_t& Env)
+// Build the body closure as if bindings had been appended to Env. The newest binding
+// has index zero, so the indices into Env are shifted by the number of bindings.
+closure get_trimmed(const Runtime::TrimmedExp& code, const closure::Env_t& Env,
+                    const closure::Env_t& bindings)
 {
+    int n_bindings = bindings.size();
     closure::Env_t trimmed_env;
     trimmed_env.reserve(code.indices.size());
 
-    // Runtime environments store the newest variable first.
+    // The indices are increasing, but the environment stores the newest variable last.
     for(int index: code.indices | views::reverse)
-        trimmed_env.push_back(lookup_in_env(Env, index));
+    {
+        int reg = index < n_bindings ? lookup_in_env(bindings, index)
+                                     : lookup_in_env(Env, index - n_bindings);
+        trimmed_env.push_back(reg);
+    }
 
     return closure(code.body, trimmed_env);
 }

@@ -261,33 +261,33 @@ closure let_op(OperationArgs& Args)
 
     auto runtime_let = Args.current_expression().ptr_to<Runtime::Let>();
     assert(runtime_let);
-    // This local copy can still go stale if GC bypasses an indirection in the original
-    // environment and a later collection reclaims it while we allocate the bindings.
-    closure::Env_t Env = Args.current_environment();
+
+    // Args keeps the new registers alive as temporary heads. Allocation can trigger GC
+    // and remap the outer environment, so read it from the current register after allocation.
+    closure::Env_t bindings;
 
     for(const auto& bind: runtime_let->binds)
     {
         if (auto nonrec = std::get_if<Runtime::NonRec>(&bind))
         {
-            auto rhs = get_trimmed(nonrec->rhs, Env);
             auto reg = Args.allocate_reg();
-            M.set_C(reg, std::move(rhs));
-            Env.push_back(reg);
+            M.set_C(reg, get_trimmed(nonrec->rhs, Args.current_environment(), bindings));
+            bindings.push_back(reg);
         }
         else
         {
-            int start = Env.size();
+            int start = bindings.size();
             const auto& rhss = std::get<Runtime::Rec>(bind).rhss;
             int n_binds = rhss.size();
 
             // Allocate the recursive group before closing any of its RHSs.
             for(int i = 0; i < n_binds; i++)
-                Env.push_back(Args.allocate_reg());
+                bindings.push_back(Args.allocate_reg());
 
             for(int i = 0; i < n_binds; i++)
-                M.set_C(Env[start+i], get_trimmed(rhss[i], Env));
+                M.set_C(bindings[start+i], get_trimmed(rhss[i], Args.current_environment(), bindings));
         }
     }
 
-    return get_trimmed(runtime_let->body, Env);
+    return get_trimmed(runtime_let->body, Args.current_environment(), bindings);
 }
