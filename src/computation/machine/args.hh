@@ -75,8 +75,6 @@ public:
 
     int n_args() const;
 
-    Runtime::Exp slot(int slot_index) const;
-
     const Runtime::Exp& slot_ref(int slot_index) const;
 
     std::optional<int> reg_for_code(const Runtime::Exp&) const;

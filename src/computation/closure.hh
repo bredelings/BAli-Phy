@@ -36,7 +36,6 @@ public:
     const Runtime::Exp& operation_slot_ref(int i) const { return code.operation_arg(i); }
 
     Runtime::Exp constructor_slot(int i) const;
-    Runtime::Exp operation_slot(int i) const;
 
     int reg_for_function_arg(int i) const;
     int reg_for_constructor_slot(int i) const;

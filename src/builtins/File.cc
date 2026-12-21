@@ -507,7 +507,7 @@ extern "C" closure builtin_function_withCurrentDirectoryRaw(OperationArgs& Args)
     closure result;
     try
     {
-        result = Args.evaluate_code_to_closure(Args.slot(1));
+        result = Args.evaluate_code_to_closure(Args.slot_ref(1));
     }
     catch (...)
     {

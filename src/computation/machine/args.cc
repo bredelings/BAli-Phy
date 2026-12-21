@@ -29,11 +29,6 @@ int OperationArgs::reg_for_slot(int slot) const
     return current_closure().reg_for_operation_slot(slot);
 }
 
-Runtime::Exp OperationArgs::slot(int slot_index) const
-{
-    return current_closure().operation_slot(slot_index);
-}
-
 const Runtime::Exp& OperationArgs::slot_ref(int slot_index) const
 {
     return current_closure().operation_slot_ref(slot_index);

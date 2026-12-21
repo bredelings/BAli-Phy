@@ -36,11 +36,6 @@ Runtime::Exp closure::constructor_slot(int i) const
     return slot_for_code(constructor_slot_ref(i));
 }
 
-Runtime::Exp closure::operation_slot(int i) const
-{
-    return slot_for_code(operation_slot_ref(i));
-}
-
 int closure::reg_for_function_arg(int i) const
 {
     if (auto r = reg_for_code(function_arg_ref(i)))
