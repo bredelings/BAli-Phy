@@ -41,16 +41,16 @@ closure get_trimmed(const Runtime::TrimmedExp& code, const closure::Env_t& Env,
                     const closure::Env_t& bindings)
 {
     int n_bindings = bindings.size();
-    closure::Env_t trimmed_env;
-    trimmed_env.reserve(code.indices.size());
+    closure result(code.body);
+    result.Env.reserve(code.indices.size());
 
     // The indices are increasing, but the environment stores the newest variable last.
     for(int index: code.indices | views::reverse)
     {
         int reg = index < n_bindings ? lookup_in_env(bindings, index)
                                      : lookup_in_env(Env, index - n_bindings);
-        trimmed_env.push_back(reg);
+        result.Env.push_back(reg);
     }
 
-    return closure(code.body, trimmed_env);
+    return result;
 }
