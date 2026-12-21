@@ -116,11 +116,6 @@ static const Runtime::ConstructorTag* constructor_value(const Runtime::Exp& E)
     return nullptr;
 }
 
-static int constructor_n_args(const Runtime::Exp& E)
-{
-    return E.num_constructor_args();
-}
-
 static bool matches_pattern(const closure& object, const Runtime::Pattern& pattern)
 {
     return std::visit([&](const auto& p) -> bool
@@ -137,49 +132,38 @@ static bool matches_pattern(const closure& object, const Runtime::Pattern& patte
     }, pattern);
 }
 
-static closure alts_op(OperationArgs& Args, const closure& object, const Runtime::Case& runtime_case)
+// Pattern-matchable constructor fields already refer to registers. Matching therefore
+// allocates no machine registers and can borrow the evaluated scrutinee throughout.
+static closure alts_op(const OperationArgs& Args, const closure& object, const Runtime::Case& runtime_case)
 {
-    int L = runtime_case.alts.size();
-
 #ifndef NDEBUG
     if (object.get_code().to<Runtime::Lambda>())
 	throw myexception()<<"Case argument is a lambda in '"<<Runtime::print(Runtime::Exp(runtime_case))<<"'";
 #endif
 
-    // Evaluating the scrutinee can move the heap or remap entries in the environment.
-    closure::Env_t result_env = Args.current_environment();
-    const Runtime::TrimmedExp* result_code = nullptr;
-
-    for(int i=0;i<L and not result_code;i++)
+    for(const auto& alt: runtime_case.alts)
     {
-        if (matches_pattern(object, runtime_case.alts[i].pattern))
-        {
-#ifndef NDEBUG
-            if (auto object_constructor = constructor_value(object.get_code()))
-                assert(constructor_n_args(object.get_code()) == object_constructor->n_args());
-#endif	
-            result_code = &runtime_case.alts[i].body;
+        if (not matches_pattern(object, alt.pattern)) continue;
 
-            int n_args = Runtime::pattern_arity(runtime_case.alts[i].pattern);
-            for(int j=0;j<n_args;j++)
-            {
-                auto field = object.constructor_slot(j);
-                if (auto reg_ref = field.to<Runtime::RegRef>())
-                    result_env.push_back(reg_ref->target);
-                else
-                    result_env.push_back(Args.allocate(closure(std::move(field))));
-            }
-        }
+#ifndef NDEBUG
+        if (auto object_constructor = constructor_value(object.get_code()))
+            assert(object.n_constructor_slots() == object_constructor->n_args());
+#endif
+        int n_args = Runtime::pattern_arity(alt.pattern);
+        closure::Env_t bindings;
+        bindings.reserve(n_args);
+        for(int j=0;j<n_args;j++)
+            bindings.push_back(object.reg_for_constructor_slot(j));
+
+        return get_trimmed(alt.body, Args.current_environment(), bindings);
     }
 
-    if (not result_code)
 #ifdef NDEBUG
-	throw myexception()<<"Case: object '"<<object.get_code()<<"' doesn't match any alternative";
+    throw myexception()<<"Case: object '"<<object.get_code()<<"' doesn't match any alternative";
 #else
-        throw myexception()<<"Case: object '"<<object.get_code()<<"' doesn't match any alternative in '"<<Runtime::print(Runtime::Exp(runtime_case))<<"'";
+    throw myexception()<<"Case: object '"<<object.get_code()<<"' doesn't match any alternative in '"
+                       <<Runtime::print(Runtime::Exp(runtime_case))<<"'";
 #endif
-
-    return get_trimmed(*result_code, result_env);
 }
 
 bool is_seq(const Runtime::Case& C)
@@ -215,9 +199,10 @@ closure case_op(OperationArgs& Args)
     }
 
     const auto& in_object = runtime_case->object;
-    const closure object = is_eop_exp(in_object) ? closure(evaluate_e_op(Args, in_object))
-                                                : Args.evaluate_code_to_closure(in_object);
+    if (auto r = Args.reg_for_code(in_object))
+        return alts_op(Args, Args.evaluate_reg_to_closure(*r), *runtime_case);
 
+    const closure object = is_eop_exp(in_object) ? evaluate_e_op(Args, in_object) : in_object;
     return alts_op(Args, object, *runtime_case);
 }
 

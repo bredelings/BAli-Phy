@@ -35,8 +35,6 @@ public:
 
     const Runtime::Exp& constructor_slot_ref(int i) const { return code.constructor_arg(i); }
 
-    Runtime::Exp constructor_slot(int i) const;
-
     int reg_for_constructor_slot(int i) const;
 
     int n_constructor_slots() const { return code.num_constructor_args(); }
@@ -44,14 +42,6 @@ public:
     bool is_reg_ref() const
     {
         return code.to<Runtime::IndexVar>() or code.to<Runtime::RegRef>();
-    }
-
-    Runtime::Exp slot_for_code(const R::Exp& E) const
-    {
-        if (auto index_var = E.to<Runtime::IndexVar>())
-            return Runtime::RegRef(lookup_in_env(index_var->index));
-        else
-            return E;
     }
 
     std::optional<int> reg_for_code(const R::Exp& E) const;
