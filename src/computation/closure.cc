@@ -35,11 +35,6 @@ Runtime::Exp closure::constructor_slot(int i) const
     return slot_for_code(constructor_slot_ref(i));
 }
 
-int closure::reg_for_function_arg(int i) const
-{
-    return ::reg_for_ref(Env, function_arg_ref(i));
-}
-
 int closure::reg_for_constructor_slot(int i) const
 {
     return ::reg_for_ref(Env, constructor_slot_ref(i));

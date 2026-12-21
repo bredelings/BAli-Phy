@@ -63,11 +63,8 @@ using boost::dynamic_pointer_cast;
 
 closure apply_op(OperationArgs& Args)
 {
-    const closure& current = Args.current_closure();
-    int n_args_given = current.n_function_args();
-
-    const auto& head = current.function_head_ref();
-    auto head_reg = current.reg_for_code(head);
+    int n_args_given = Args.current_expression().num_function_args();
+    auto head_reg = Args.reg_for_code(Args.current_expression().function_head());
     assert(head_reg);
     closure C = Args.evaluate_reg_to_closure(*head_reg);
 
@@ -82,7 +79,7 @@ closure apply_op(OperationArgs& Args)
     C.set_code(Runtime::peel_lambdas(C.get_code(), n_args_applied));
     for(int i=0;i<n_args_applied;i++)
     {
-	int arg = Args.current_closure().reg_for_function_arg(i);
+	int arg = Args.reg_for_function_arg(i);
 	C.Env.push_back(arg);
     }
 
@@ -97,7 +94,7 @@ closure apply_op(OperationArgs& Args)
 	closure::Env_t Env = {new_head_ref};
 	for(int i=n_args_needed;i<n_args_given;i++)
 	{
-	    int arg = Args.current_closure().reg_for_function_arg(i);
+	    int arg = Args.reg_for_function_arg(i);
 	    Env.push_back(arg);
 	}
 
@@ -140,7 +137,7 @@ static bool matches_pattern(const closure& object, const Runtime::Pattern& patte
     }, pattern);
 }
 
-static closure alts_op(OperationArgs& Args, const closure::Env_t& Env, const closure& object, const Runtime::Case& runtime_case)
+static closure alts_op(OperationArgs& Args, const closure& object, const Runtime::Case& runtime_case)
 {
     int L = runtime_case.alts.size();
 
@@ -149,8 +146,9 @@ static closure alts_op(OperationArgs& Args, const closure::Env_t& Env, const clo
 	throw myexception()<<"Case argument is a lambda in '"<<Runtime::print(Runtime::Exp(runtime_case))<<"'";
 #endif
 
+    // Evaluating the scrutinee can move the heap or remap entries in the environment.
+    closure::Env_t result_env = Args.current_environment();
     const Runtime::TrimmedExp* result_code = nullptr;
-    closure::Env_t result_env = Env;
 
     for(int i=0;i<L and not result_code;i++)
     {
@@ -199,7 +197,7 @@ closure seq_op(OperationArgs& Args, const Runtime::ExpPtr<Runtime::Case>& runtim
     Args.evaluate_code_force(runtime_case->object);
 
     // Get the current Env after forcing x, so GC cannot invalidate it.
-    return get_trimmed(runtime_case->alts[0].body, Args.current_closure().Env);
+    return get_trimmed(runtime_case->alts[0].body, Args.current_environment());
 }
 
 closure case_op(OperationArgs& Args)
@@ -207,8 +205,7 @@ closure case_op(OperationArgs& Args)
     extern long total_case_op;
     total_case_op++;
 
-    assert(Args.current_closure().has_code());
-    auto runtime_case = Args.current_closure().get_code().ptr_to<Runtime::Case>();
+    auto runtime_case = Args.current_expression().ptr_to<Runtime::Case>();
     assert(runtime_case);
 
     // Handle case x of _ -> E = x `seq` E
@@ -218,13 +215,10 @@ closure case_op(OperationArgs& Args)
     }
 
     const auto& in_object = runtime_case->object;
+    const closure object = is_eop_exp(in_object) ? closure(evaluate_e_op(Args, in_object))
+                                                : Args.evaluate_code_to_closure(in_object);
 
-    // Resizing of the memory can occur here, invalidating previously computed pointers
-    // to closures.  The *index* within the memory shouldn't change, though.
-    const closure object = is_eop_exp(in_object) ? closure(evaluate_e_op(Args, in_object)) : Args.evaluate_code_to_closure(in_object);
-    closure::Env_t Env = Args.current_closure().Env;
-
-    return alts_op(Args, Env, object, *runtime_case);
+    return alts_op(Args, object, *runtime_case);
 }
 
 /*
@@ -265,35 +259,35 @@ closure let_op(OperationArgs& Args)
 
     reg_heap& M = Args.memory();
 
-    auto C  = Args.current_closure();
-
-    assert(C.has_code());
-    auto runtime_let = C.get_code().to<Runtime::Let>();
+    auto runtime_let = Args.current_expression().ptr_to<Runtime::Let>();
     assert(runtime_let);
+    // This local copy can still go stale if GC bypasses an indirection in the original
+    // environment and a later collection reclaims it while we allocate the bindings.
+    closure::Env_t Env = Args.current_environment();
 
     for(const auto& bind: runtime_let->binds)
     {
         if (auto nonrec = std::get_if<Runtime::NonRec>(&bind))
         {
-            auto rhs = get_trimmed(nonrec->rhs, C.Env);
+            auto rhs = get_trimmed(nonrec->rhs, Env);
             auto reg = Args.allocate_reg();
             M.set_C(reg, std::move(rhs));
-            C.Env.push_back(reg);
+            Env.push_back(reg);
         }
         else
         {
-            int start = C.Env.size();
+            int start = Env.size();
             const auto& rhss = std::get<Runtime::Rec>(bind).rhss;
             int n_binds = rhss.size();
 
             // Allocate the recursive group before closing any of its RHSs.
             for(int i = 0; i < n_binds; i++)
-                C.Env.push_back(Args.allocate_reg());
+                Env.push_back(Args.allocate_reg());
 
             for(int i = 0; i < n_binds; i++)
-                M.set_C(C.Env[start+i], get_trimmed(rhss[i], C.Env));
+                M.set_C(Env[start+i], get_trimmed(rhss[i], Env));
         }
     }
 
-    return get_trimmed(runtime_let->body, C.Env);
+    return get_trimmed(runtime_let->body, Env);
 }

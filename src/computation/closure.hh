@@ -33,16 +33,12 @@ public:
 
     bool operator==(const closure& C2) const {return code == C2.code and Env == C2.Env;}
 
-    const Runtime::Exp& function_head_ref() const { return code.function_head(); }
-    const Runtime::Exp& function_arg_ref(int i) const { return code.function_arg(i); }
     const Runtime::Exp& constructor_slot_ref(int i) const { return code.constructor_arg(i); }
 
     Runtime::Exp constructor_slot(int i) const;
 
-    int reg_for_function_arg(int i) const;
     int reg_for_constructor_slot(int i) const;
 
-    int n_function_args() const { return code.num_function_args(); }
     int n_constructor_slots() const { return code.num_constructor_args(); }
 
     bool is_reg_ref() const

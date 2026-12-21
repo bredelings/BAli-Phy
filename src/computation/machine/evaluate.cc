@@ -336,7 +336,7 @@ namespace
         return C.get_code().to<R::IndexVar>();
     }
 
-    o_operation_fn operation_for_reduction(const closure& C)
+    o_operation_fn operation_for_reduction(const R::Exp& E)
     {
         return R::exp_variant::visit([](const auto& value) -> o_operation_fn
         {
@@ -360,31 +360,16 @@ namespace
                 std::abort();
                 return nullptr;
             }
-        }, C.get_code().value);
+        }, E.value);
     }
 
     R::Exp evaluate_e_op_arg(OperationArgs& Args, const R::Exp& arg_ref)
     {
-        if (auto reg_ref = arg_ref.to<R::RegRef>())
-        {
-            return Args.evaluate_reg_to_closure(reg_ref->target).get_code();
-        }
-        else if (auto index_var = arg_ref.to<R::IndexVar>())
-        {
-            // In theory r_arg could change if r_i initially points to an index_var.
-            int r_i = index_var->index;
-            int r_arg = lookup_in_env(Args.current_closure().Env, r_i);
-
-            return Args.evaluate_reg_to_closure(r_arg).get_code();
-        }
-        else if (is_eop_exp(arg_ref))
-        {
+        if (auto r = Args.reg_for_code(arg_ref))
+            return Args.evaluate_reg_to_closure(*r).get_code();
+        if (is_eop_exp(arg_ref))
             return evaluate_e_op(Args, arg_ref);
-        }
-        else
-        {
-            return arg_ref;
-        }
+        return arg_ref;
     }
 }
 
@@ -397,18 +382,14 @@ R::Exp evaluate_e_op(OperationArgs& Args, const R::Exp& E)
 
     int initial_size = e_value_stack.size();
 
-    // Can we stop referencing the current closure?
-    // The problem is that after each evaluation, closure pointers might be modified
-    //   to point to a non-reference.
-    // If we could assume that closures that are currently being executed will not
-    //   be modified, that would be helpful for writing simpler code I expect.
     int n_args = app->args.size();
     auto f = app->head->e_op;
 
     boost::container::small_vector<R::Exp, 8> args;
     args.reserve(n_args);
 
-    // Evaluate the arguments in left-to-right order.
+    // Evaluate from left to right, resolving each argument as we reach it. GC during
+    // evaluation of an earlier argument can change which register an index denotes.
     for(int i=0;i<n_args;i++)
     {
         const auto& arg_ref = app->args[i];
@@ -445,8 +426,8 @@ R::Exp evaluate_e_op(OperationArgs& Args, const R::Exp& E)
 
 closure evaluate_e_op_to_c(OperationArgs& Args)
 {
-    // Make a copy here because the location of Args.current_closure() can change if the heap grows.
-    auto E = Args.current_closure().get_code();
+    // Keep the expression alive across argument evaluation, which can move the register pool.
+    auto E = Args.current_expression();
     return closure(evaluate_e_op(Args, E));
 }
 
@@ -528,7 +509,7 @@ EvalResult reg_heap::incremental_evaluate1_changeable_(int r)
     try
     {
         RegOperationArgs1Changeable Args(r, s, *this);
-        auto O = operation_for_reduction(closure_at(r));
+        auto O = operation_for_reduction(Args.current_expression());
         closure value = (*O)(Args);
         total_reductions++;
 
@@ -689,7 +670,7 @@ EvalResult reg_heap::incremental_evaluate1_unevaluated_(int r)
             try
             {
                 RegOperationArgs1Unevaluated Args(r, *this);
-                auto O = operation_for_reduction(closure_at(r));
+                auto O = operation_for_reduction(Args.current_expression());
                 closure value = (*O)(Args);
                 total_reductions++;
 
@@ -1308,7 +1289,7 @@ EvalResult reg_heap::incremental_evaluate2_unevaluated_(int r)
             try
             {
                 RegOperationArgs2Unevaluated Args(r, *this);
-                auto O = operation_for_reduction(closure_at(r));
+                auto O = operation_for_reduction(Args.current_expression());
                 closure value = (*O)(Args);
                 total_reductions2++;
 
@@ -1514,7 +1495,7 @@ EvalResult reg_heap::incremental_evaluate2_changeable_(int r)
     try
     {
         RegOperationArgs2Changeable Args(r, s, *this, replayed_prefix);
-        auto O = operation_for_reduction(closure_at(r));
+        auto O = operation_for_reduction(Args.current_expression());
         closure value = (*O)(Args);
 #ifdef DEBUG_DEPENDENT_REPLAY
         Args.check_replay_complete();
@@ -1691,8 +1672,6 @@ int reg_heap::incremental_evaluate_unchangeable_(int r)
         // 3. Reduction: Operation (includes @, case, +, etc.)
         else
         {
-            auto O = operation_for_reduction(closure_at(r));
-
             // Although the reg itself is not a modifiable, it will stay changeable if it ever computes a changeable value.
             // Therefore, we cannot do "assert(not result_for_reg(t,r).changeable);" here.
 
@@ -1705,9 +1684,11 @@ int reg_heap::incremental_evaluate_unchangeable_(int r)
                 write_dot_graph(*this);
 #endif
 
+            o_operation_fn O;
             try
             {
                 RegOperationArgsUnchangeable Args(r, *this);
+                O = operation_for_reduction(Args.current_expression());
                 closure value = (*O)(Args);
                 total_reductions++;
         

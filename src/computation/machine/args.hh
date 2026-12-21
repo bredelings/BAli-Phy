@@ -66,9 +66,6 @@ public:
     // This reg should be on the stack
     int current_reg() const { return r; }
 
-    // If the heap is grown, this could end up pointing to bad memory.
-    const closure& current_closure() const { return M.closure_at(current_reg()); }
-
     // Register allocation can move the heap. Reacquire these references after allocation
     // or nested evaluation, which can also cause GC to update the environment.
     const Runtime::Exp& current_expression() const { return M.closure_at(current_reg()).get_code(); }
@@ -85,6 +82,12 @@ public:
     std::optional<int> reg_for_code(const Runtime::Exp& E) const { return ::reg_for_code(current_environment(), E); }
 
     int reg_for_slot(int slot) const;
+
+    // APPLY binds a function argument to its register without evaluating it.
+    int reg_for_function_arg(int i) const
+    {
+        return reg_for_ref(current_environment(), current_expression().function_arg(i));
+    }
 
     // evaluating a changeable-or-forcing reg unchangeably will return the
     // reg instead of throwing a no_context() exception.
