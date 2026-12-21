@@ -1,6 +1,9 @@
 #ifndef CLOSURE_H
 #define CLOSURE_H
 
+#include <cassert>
+#include <cstdlib>
+#include <optional>
 #include <string>
 #include <utility>
 #include <boost/container/small_vector.hpp>
@@ -33,17 +36,14 @@ public:
     const Runtime::Exp& function_head_ref() const { return code.function_head(); }
     const Runtime::Exp& function_arg_ref(int i) const { return code.function_arg(i); }
     const Runtime::Exp& constructor_slot_ref(int i) const { return code.constructor_arg(i); }
-    const Runtime::Exp& operation_slot_ref(int i) const { return code.operation_arg(i); }
 
     Runtime::Exp constructor_slot(int i) const;
 
     int reg_for_function_arg(int i) const;
     int reg_for_constructor_slot(int i) const;
-    int reg_for_operation_slot(int i) const;
 
     int n_function_args() const { return code.num_function_args(); }
     int n_constructor_slots() const { return code.num_constructor_args(); }
-    int n_operation_slots() const { return code.num_operation_args(); }
 
     bool is_reg_ref() const
     {
@@ -58,32 +58,14 @@ public:
             return E;
     }
 
-    std::optional<int> reg_for_code(const R::Exp& E) const
-    {
-        if (auto index_var = E.to<Runtime::IndexVar>())
-        {
-            assert(index_var->index < Env.size());
-
-            return lookup_in_env(index_var->index);
-        }
-        else if (auto reg_ref = E.to<Runtime::RegRef>())
-            return reg_ref->target;
-        else
-            return {};
-    }
+    std::optional<int> reg_for_code(const R::Exp& E) const;
 
     std::optional<int> reg_for_ref_maybe() const
     {
         return reg_for_code(code);
     }
 
-    int reg_for_ref() const
-    {
-        if (auto r = reg_for_ref_maybe())
-            return *r;
-
-        std::abort();
-    }
+    int reg_for_ref() const;
 
     int lookup_in_env(int i) const;
 
@@ -196,6 +178,31 @@ public:
 inline int lookup_in_env(const closure::Env_t& Env, int i) {return Env[Env.size() - 1 - i];}
 
 inline int closure::lookup_in_env(int i) const {return ::lookup_in_env(Env,i);}
+
+// Resolve a local or direct register reference, leaving other expressions for the caller.
+inline std::optional<int> reg_for_code(const closure::Env_t& Env, const R::Exp& E)
+{
+    if (auto index_var = E.to<Runtime::IndexVar>())
+    {
+        assert(index_var->index < Env.size());
+        return lookup_in_env(Env, index_var->index);
+    }
+    if (auto reg_ref = E.to<Runtime::RegRef>())
+        return reg_ref->target;
+    return {};
+}
+
+// Use this in positions where the runtime expression must be a register reference.
+inline int reg_for_ref(const closure::Env_t& Env, const R::Exp& E)
+{
+    if (auto r = reg_for_code(Env, E))
+        return *r;
+    std::abort();
+}
+
+inline std::optional<int> closure::reg_for_code(const R::Exp& E) const {return ::reg_for_code(Env, E);}
+
+inline int closure::reg_for_ref() const {return ::reg_for_ref(Env, code);}
 
 closure get_trimmed(const Runtime::TrimmedExp& code, const closure::Env_t& Env);
 

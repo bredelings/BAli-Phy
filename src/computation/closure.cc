@@ -4,7 +4,6 @@
 #include "computation/preprocess.hh"
 #include "util/string/join.hh" // for join( )
 #include <ranges>
-#include <cstdlib>
 #include <utility>
 
 namespace views = std::views;
@@ -38,26 +37,12 @@ Runtime::Exp closure::constructor_slot(int i) const
 
 int closure::reg_for_function_arg(int i) const
 {
-    if (auto r = reg_for_code(function_arg_ref(i)))
-        return *r;
-    else
-        std::abort();
+    return ::reg_for_ref(Env, function_arg_ref(i));
 }
 
 int closure::reg_for_constructor_slot(int i) const
 {
-    if (auto r = reg_for_code(constructor_slot_ref(i)))
-        return *r;
-    else
-        std::abort();
-}
-
-int closure::reg_for_operation_slot(int i) const
-{
-    if (auto r = reg_for_code(operation_slot_ref(i)))
-        return *r;
-    else
-        std::abort();
+    return ::reg_for_ref(Env, constructor_slot_ref(i));
 }
 
 // Builds a closure for the body using the selected entries from Env.

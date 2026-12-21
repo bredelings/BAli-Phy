@@ -69,15 +69,20 @@ public:
     // If the heap is grown, this could end up pointing to bad memory.
     const closure& current_closure() const { return M.closure_at(current_reg()); }
 
+    // Register allocation can move the heap. Reacquire these references after allocation
+    // or nested evaluation, which can also cause GC to update the environment.
+    const Runtime::Exp& current_expression() const { return M.closure_at(current_reg()).get_code(); }
+    const closure::Env_t& current_environment() const { return M.closure_at(current_reg()).Env; }
+
     virtual bool evaluate_changeables() const = 0;
 
     virtual void make_changeable() = 0;
 
-    int n_args() const;
+    int n_args() const { return current_expression().num_operation_args(); }
 
     const Runtime::Exp& slot_ref(int slot_index) const;
 
-    std::optional<int> reg_for_code(const Runtime::Exp&) const;
+    std::optional<int> reg_for_code(const Runtime::Exp& E) const { return ::reg_for_code(current_environment(), E); }
 
     int reg_for_slot(int slot) const;
 

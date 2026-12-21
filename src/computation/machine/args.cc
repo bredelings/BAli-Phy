@@ -26,20 +26,13 @@ void OperationArgs::end_dependent_demand(use_force_mode mode, int begin)
 
 int OperationArgs::reg_for_slot(int slot) const
 {
-    return current_closure().reg_for_operation_slot(slot);
+    return reg_for_ref(current_environment(), slot_ref(slot));
 }
 
 const Runtime::Exp& OperationArgs::slot_ref(int slot_index) const
 {
-    return current_closure().operation_slot_ref(slot_index);
+    return current_expression().operation_arg(slot_index);
 }
-
-optional<int> OperationArgs::reg_for_code(const Runtime::Exp& E) const
-{
-    return current_closure().reg_for_code(E);
-}
-
-int OperationArgs::n_args() const {return current_closure().n_operation_slots();}
 
 const closure& OperationArgs::evaluate_reg_to_closure(int r2)
 {
