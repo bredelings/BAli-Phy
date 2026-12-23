@@ -17,8 +17,14 @@ independent branch lengths, then chooses the root uniformly among the
 existing nodes, including the tips.
 
 For a rooted time tree, `Yule` models speciation and `BirthDeath` models
-speciation and extinction. For their arguments and examples, run
-`bali-phy help Yule` or `bali-phy help BirthDeath`.
+speciation and extinction. `Coalescent` models the genealogy of samples
+from a population. The following example assumes a constant population
+size and samples collected at the same time.
+
+   bali-phy dna.fasta -T "~Coalescent(contemporaneous(taxa))"
+
+For their arguments and examples, run `bali-phy help Yule`,
+`bali-phy help BirthDeath`, or `bali-phy help Coalescent`.
 
 For details of the uniform rooted prior, run `bali-phy help UniformRootedTree`.
 To supply a fixed tree or topology, see `bali-phy help fix`.
