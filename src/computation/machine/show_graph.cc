@@ -306,6 +306,17 @@ void reg_heap::find_all_used_regs_in_context(int t, bool keep_identifiers, vecto
 #endif
 }
 
+// Nested e-ops share the enclosing environment. Visit their operands in argument order,
+// keeping repeated occurrences so each can be associated with its enclosing table cell.
+static void visit_eop_inputs(const Runtime::Exp& E, const auto& visit)
+{
+    for(const auto& arg: E.operation_args())
+        if (is_eop_exp(arg))
+            visit_eop_inputs(arg, visit);
+        else
+            visit(arg);
+}
+
 void reg_heap::find_all_regs_in_context_no_check(int, vector<int>& scan, vector<int>& unique) const
 {
     auto visit_reg = [&](int r) {
@@ -337,8 +348,19 @@ void reg_heap::find_all_regs_in_context_no_check(int, vector<int>& scan, vector<
 	for(int j:R.C.Env)
             visit_reg(j);
 
-	for(int j: record_targets(R.C))
-            visit_reg(j);
+        // The environment covers IndexVars, but direct references can also occur inside
+        // arithmetic expressions and case scrutinees, even before they are evaluated.
+        const auto& code = R.C.get_code();
+        auto visit_direct = [&](const Runtime::Exp& arg) {
+            if (auto ref = arg.to<Runtime::RegRef>()) visit_reg(ref->target);
+        };
+        if (is_eop_exp(code))
+            visit_eop_inputs(code, visit_direct);
+        else if (auto c = code.to<Runtime::Case>(); c and is_eop_exp(c->object))
+            visit_eop_inputs(c->object, visit_direct);
+        else
+            for(int j: record_targets(R.C))
+                visit_reg(j);
 
         if (auto j = closure_ref_target(R.C))
             visit_reg(*j);
@@ -801,7 +823,13 @@ string label_for_reg(int R, const reg_heap& C, const map<int,Core::Exp<>>& repla
                     label += escape(register_graph_ref_name(*ref, replace));
                 }
                 else
+                {
+                    if (is_eop_exp(E))
+                        visit_eop_inputs(E, [&](const Runtime::Exp& arg) {
+                            if (auto ref = graph_ref_for_arg(arg, CR)) refs.emplace_back(ref->reg, position);
+                        });
                     label += escape(Core::subst(diagnostic_subst, deindexify(closure(E, CR.Env))).print());
+                }
                 label += "</td>";
                 ++position;
             }
@@ -1035,8 +1063,14 @@ void write_dot_graph(const reg_heap& C, std::ostream& o)
         if (auto target = closure_ref_target(C[R]))
             refs.emplace_back(*target, std::nullopt);
         else if (not print_record)
+        {
             for(int target: C[R].Env)
                 refs.emplace_back(target, std::nullopt);
+            if (auto c = C[R].get_code().to<Runtime::Case>(); c and is_eop_exp(c->object))
+                visit_eop_inputs(c->object, [&](const Runtime::Exp& arg) {
+                    if (auto ref = arg.to<Runtime::RegRef>()) refs.emplace_back(ref->target, std::nullopt);
+                });
+        }
 
         const auto& reg_edges = C.regs[R].used_forced_regs;
         std::span<const use_force_edge> fixed{reg_edges.data(), reg_edges.size()};
