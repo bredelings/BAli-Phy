@@ -758,6 +758,8 @@ public:
     int add_identifier(const std::string&);
 
     /*----- Graph walking ------*/
+    friend void write_dot_graph(const reg_heap&, std::ostream&);
+
     void find_all_regs_in_context(int, bool, std::vector<int>&) const;
     void find_all_used_regs_in_context(int, bool, std::vector<int>&) const;
 

@@ -1,4 +1,6 @@
+#include <algorithm>
 #include <fstream>
+#include <span>
 #include <unordered_set>
 #include "graph_register.hh"
 #include "computation/operations.hh"
@@ -760,7 +762,8 @@ closure follow_reg_ref(const reg_heap& M, closure C)
 // Record the position of each reference while building the label. Two arguments can
 // point to the same register, so the register number cannot identify a table cell.
 string label_for_reg(int R, const reg_heap& C, const map<int,Core::Exp<>>& replace,
-                     const Core::subst_t<>& diagnostic_subst, vector<std::pair<int,int>>& refs, bool skip_ref = false)
+                     const Core::subst_t<>& diagnostic_subst, vector<std::pair<int,std::optional<int>>>& refs,
+                     bool skip_ref = false)
 {
     auto CR = C[R];
     if (skip_ref)
@@ -941,6 +944,46 @@ map<int,Core::Exp<>> get_names_for_regs(const reg_heap& M)
     return reg_to_expression;
 }
 
+// A demand records a destination, not an argument number. If several cells refer to it,
+// distribute identical demands in argument order only when the multiplicities agree.
+// Otherwise draw from the node so we don't attribute a particular demand to the wrong cell.
+static std::optional<int> demand_port(const reg_heap& C, const vector<std::pair<int,std::optional<int>>>& refs,
+                                      std::span<const use_force_edge> edges, size_t i,
+                                      std::span<const use_force_edge> other_edges)
+{
+    const auto& edge = edges[i];
+    boost::container::small_vector<int,2> positions;
+    for(auto [r, position]: refs)
+    {
+        if (not position or not C.reg_is_used(r)) continue;
+        // Match the register observed after evaluation skipped no-force aliases.
+        // Unlike follow_reg_ref_no_force(), stop safely at an unevaluated operand.
+        while(C.unevaluated_reg_is_ref_no_force(r))
+            r = C[r].reg_for_ref();
+        if (r == edge.reg) positions.push_back(*position);
+    }
+
+    // References are collected in table order, including any repeats within one cell.
+    if (positions.empty()) return {};
+    if (positions.front() == positions.back()) return positions.front();
+
+    for(const auto& other: other_edges)
+        if (other.reg == edge.reg) return {};
+
+    size_t count = 0, index = 0;
+    for(size_t j = 0; j < edges.size(); ++j)
+        if (edges[j].reg == edge.reg)
+        {
+            if (edges[j].mode != edge.mode) return {};
+            if (j == i) index = count;
+            ++count;
+        }
+
+    if (count != positions.size()) return {};
+    return positions[index];
+}
+
+// Draw the current root token's register graph, including its fixed and dependent demands.
 void write_dot_graph(const reg_heap& C, std::ostream& o)
 {
     int t = C.get_root_token();
@@ -971,7 +1014,7 @@ void write_dot_graph(const reg_heap& C, std::ostream& o)
             o<<"shape = plain, ";
 
         // node label = R/name: expression
-        vector<std::pair<int,int>> refs;
+        vector<std::pair<int,std::optional<int>>> refs;
         string label = label_for_reg(R, C, replace, diagnostic_subst, refs);
 	o<<"label = <"<<label<<">";
 //	if (this is a gc root) // maybe call get_roots, and then make a set<int> of all the roots?
@@ -989,54 +1032,55 @@ void write_dot_graph(const reg_heap& C, std::ostream& o)
 	    o<<",fillcolor=\"#bbbb77\"";
 	o<<"];\n";
 
-	// out-edges
-	if (print_record)
-	{
-            for(auto [R2, position]: refs)
-	    {
-		if (not C.reg_is_used(R2)) continue;
+        if (auto target = closure_ref_target(C[R]))
+            refs.emplace_back(*target, std::nullopt);
+        else if (not print_record)
+            for(int target: C[R].Env)
+                refs.emplace_back(target, std::nullopt);
 
-		string name2 = "n" + convertToString(R2);
-		bool used = false;
-		for(int i: C.used_regs_for_reg(R))
-		    if (i == R2) used = true;
+        const auto& reg_edges = C.regs[R].used_forced_regs;
+        std::span<const use_force_edge> fixed{reg_edges.data(), reg_edges.size()};
+        std::span<const use_force_edge> dependent;
+        if (C.has_step1(R))
+        {
+            const auto& edges = C.step_for_reg(R).used_forced_regs;
+            dependent = {edges.data(), edges.size()};
+        }
 
-		// Don't draw ref edges to things like fmap.
-		if (replace.count(R2) and not C.reg_is_changeable(R2) and not used) continue;
+        // An argument arrow leaves the bottom of its cell, clear of the CALL on the right.
+        auto draw_edge = [&](int target, std::optional<int> position, const char* color = nullptr, bool dashed = false)
+        {
+            o<<name;
+            if (position) o<<":arg"<<*position<<":s";
+            o<<" -> n"<<target;
+            if (color) o<<" [color=\""<<color<<"\""<<(dashed ? ",style=dashed" : "")<<"]";
+            o<<";\n";
+        };
 
-                o<<name<<":arg"<<position<<":s -> "<<name2;
-                if (used) o<<" [color=\"#007777\"]";
-                o<<";\n";
-	    }
-	}
-	else if (auto R2 = closure_ref_target(C[R]))
-	{
-	    if (C.reg_is_used(*R2) and (not replace.count(*R2) or C.reg_is_changeable(*R2)))
-	    {
-		string name2 = "n" + convertToString(*R2);
-		o<<name<<" -> "<<name2<<";\n";
-	    }
-	}
-	else
-	{
-	    for(int R2: C[R].Env)
-	    {
-		if (not C.reg_is_used(R2)) continue;
+        // Draw every recorded demand, even when its target isn't visible in the closure.
+        auto draw_demands = [&](std::span<const use_force_edge> edges, std::span<const use_force_edge> others)
+        {
+            for(size_t i = 0; i < edges.size(); ++i)
+            {
+                const auto& edge = edges[i];
+                const char* color = edge.mode == use_force_mode::use ? "#007777" : "#770077";
+                bool dashed = not std::ranges::contains(C[R].Env, edge.reg);
+                draw_edge(edge.reg, demand_port(C, refs, edges, i, others), color, dashed);
+            }
+        };
+        draw_demands(fixed, dependent);
+        draw_demands(dependent, fixed);
 
-		string name2 = "n" + convertToString(R2);
-		bool used = false;
-		for(int i: C.used_regs_for_reg(R))
-		    if (i == R2) used = true;
-
-		// Don't draw ref edges to things like fmap.
-		if (replace.count(R2) and not C.reg_is_changeable(R2) and not used) continue;
-
-		if (not used)
-		    o<<name<<" -> "<<name2<<";\n";
-		else
-		    o<<name<<" -> "<<name2<<" [color=\"#007777\"];\n";
-	    }
-	}
+        // A colored arrow also represents the reference. Omit ordinary references to
+        // names like fmap and small constants already substituted into the label.
+        for(auto [target, position]: refs)
+        {
+            if (not C.reg_is_used(target)) continue;
+            if (replace.count(target) and not C.reg_is_changeable(target)) continue;
+            if (std::ranges::contains(fixed, target, &use_force_edge::reg)) continue;
+            if (std::ranges::contains(dependent, target, &use_force_edge::reg)) continue;
+            draw_edge(target, position);
+        }
 
 	// call-edges
 	// FIXME:Drawing - how can allow these to go to the right, but not above, if no ref edges?
@@ -1057,43 +1101,6 @@ void write_dot_graph(const reg_heap& C, std::ostream& o)
 	    if (created_call)
 		o<<"{rank = same; "<<name<<"; "<<name2<<";}"<<std::endl;
 	}
-
-	// USE edges
-	for(int R2: C.used_regs_for_reg(R))
-	{
-	    bool is_ref_edge_also = false;
-	    for(int R3: C[R].Env)
-		if (R2 == R3)
-		    is_ref_edge_also = true;
-
-	    if (is_ref_edge_also) continue;
-
-	    string name2 = "n" + convertToString(R2);
-	    o<<name<<" -> "<<name2<<" ";
-	    o<<"[";
-	    o<<"color=\"#007777\"";
-	    o<<",style=dashed";
-	    o<<"];\n";
-	}
-
-	// FORCE edges
-	for(int R2: C.forced_regs_for_reg(R))
-	{
-	    bool is_ref_edge_also = false;
-	    for(int R3: C[R].Env)
-		if (R2 == R3)
-		    is_ref_edge_also = true;
-
-	    if (is_ref_edge_also) continue;
-
-	    string name2 = "n" + convertToString(R2);
-	    o<<name<<" -> "<<name2<<" ";
-	    o<<"[";
-	    o<<"color=\"#770077\"";
-	    o<<",style=dashed";
-	    o<<"];\n";
-	}
-
     }
     o<<"}"<<std::endl;
 }
