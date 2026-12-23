@@ -1057,19 +1057,20 @@ void write_dot_graph(const reg_heap& C, std::ostream& o)
             o<<";\n";
         };
 
-        // Draw every recorded demand, even when its target isn't visible in the closure.
-        auto draw_demands = [&](std::span<const use_force_edge> edges, std::span<const use_force_edge> others)
+        // Color distinguishes USE from FORCE. Dashed edges belong to the current step
+        // and can change when we repeat the reduction.
+        auto draw_demands = [&](std::span<const use_force_edge> edges, std::span<const use_force_edge> others,
+                                bool is_dependent)
         {
             for(size_t i = 0; i < edges.size(); ++i)
             {
                 const auto& edge = edges[i];
                 const char* color = edge.mode == use_force_mode::use ? "#007777" : "#770077";
-                bool dashed = not std::ranges::contains(C[R].Env, edge.reg);
-                draw_edge(edge.reg, demand_port(C, refs, edges, i, others), color, dashed);
+                draw_edge(edge.reg, demand_port(C, refs, edges, i, others), color, is_dependent);
             }
         };
-        draw_demands(fixed, dependent);
-        draw_demands(dependent, fixed);
+        draw_demands(fixed, dependent, false);
+        draw_demands(dependent, fixed, true);
 
         // A colored arrow also represents the reference. Omit ordinary references to
         // names like fmap and small constants already substituted into the label.
