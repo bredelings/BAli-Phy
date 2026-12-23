@@ -690,21 +690,6 @@ string register_graph_ref_name(const GraphRef& ref, const map<int,Core::Exp<>>& 
     return loc->second.print() + " " + name;
 }
 
-string render_register_graph_table_arg_cell(const Runtime::Exp& E, const closure& CR,
-                                            const map<int,Core::Exp<>>& replace,
-                                            const Core::subst_t<>& diagnostic_subst)
-{
-    closure arg(E, CR.Env);
-    if (auto ref = graph_ref_for_arg(E, CR))
-    {
-        auto name = register_graph_ref_name(*ref, replace);
-        return "<td port=\"r" + convertToString(ref->reg) + "\">" + escape(name) + "</td>";
-    }
-
-    auto E2 = Core::subst(diagnostic_subst, deindexify(arg));
-    return "<td>" + escape(E2.print()) + "</td>";
-}
-
 map<int,Core::Exp<>> make_factor_graph_replacements(const map<int,string>& reg_names, const map<int,string>& constants)
 {
     map<int,Core::Exp<>> replace;
@@ -772,8 +757,10 @@ closure follow_reg_ref(const reg_heap& M, closure C)
     return C;
 }
 
+// Record the position of each reference while building the label. Two arguments can
+// point to the same register, so the register number cannot identify a table cell.
 string label_for_reg(int R, const reg_heap& C, const map<int,Core::Exp<>>& replace,
-                     const Core::subst_t<>& diagnostic_subst, bool skip_ref = false)
+                     const Core::subst_t<>& diagnostic_subst, vector<std::pair<int,int>>& refs, bool skip_ref = false)
 {
     auto CR = C[R];
     if (skip_ref)
@@ -799,15 +786,32 @@ string label_for_reg(int R, const reg_heap& C, const map<int,Core::Exp<>>& repla
             label += "<td>"+escape(record_app_head_name(CR.get_code()))+"</td>";
         else
             label += "<td>"+escape(CR.get_code().print())+"</td>";
+        int position = 0;
         if (auto args = record_app_args(CR.get_code()))
-	{
+        {
             for(const auto& E: *args)
-                label += render_register_graph_table_arg_cell(E, CR, replace, diagnostic_subst);
-	}
+            {
+                label += "<td port=\"arg" + std::to_string(position) + "\">";
+                if (auto ref = graph_ref_for_arg(E, CR))
+                {
+                    refs.emplace_back(ref->reg, position);
+                    label += escape(register_graph_ref_name(*ref, replace));
+                }
+                else
+                    label += escape(Core::subst(diagnostic_subst, deindexify(closure(E, CR.Env))).print());
+                label += "</td>";
+                ++position;
+            }
+        }
         else if (auto im = CR.get_code().to<IntMap>())
         {
             for(auto& [key, R2]: *im)
-                label += "<td port=\"r" +convertToString(R2)+"\">" + std::to_string(key) + "&rarr;" + escape(register_graph_ref_name({R2, GraphRefKind::direct}, replace)) + "</td>";
+            {
+                refs.emplace_back(R2, position);
+                label += "<td port=\"arg" + std::to_string(position) + "\">" + std::to_string(key) + "&rarr;";
+                label += escape(register_graph_ref_name({R2, GraphRefKind::direct}, replace)) + "</td>";
+                ++position;
+            }
         }
         label += "</tr></table>";
     }
@@ -967,7 +971,8 @@ void write_dot_graph(const reg_heap& C, std::ostream& o)
             o<<"shape = plain, ";
 
         // node label = R/name: expression
-	string label = label_for_reg(R, C, replace, diagnostic_subst);
+        vector<std::pair<int,int>> refs;
+        string label = label_for_reg(R, C, replace, diagnostic_subst, refs);
 	o<<"label = <"<<label<<">";
 //	if (this is a gc root) // maybe call get_roots, and then make a set<int> of all the roots?
 //	    o<<",style=\"dashed,filled\",color=orange";
@@ -987,9 +992,7 @@ void write_dot_graph(const reg_heap& C, std::ostream& o)
 	// out-edges
 	if (print_record)
 	{
-            vector<int> targets = record_targets(C[R]);
-
-	    for(int R2: targets)
+            for(auto [R2, position]: refs)
 	    {
 		if (not C.reg_is_used(R2)) continue;
 
@@ -1001,10 +1004,9 @@ void write_dot_graph(const reg_heap& C, std::ostream& o)
 		// Don't draw ref edges to things like fmap.
 		if (replace.count(R2) and not C.reg_is_changeable(R2) and not used) continue;
 
-		if (not used)
-		    o<<name<<":r"<<R2<<" -> "<<name2<<";\n";
-		else
-		    o<<name<<":r"<<R2<<" -> "<<name2<<" [color=\"#007777\"];\n";
+                o<<name<<":arg"<<position<<":s -> "<<name2;
+                if (used) o<<" [color=\"#007777\"]";
+                o<<";\n";
 	    }
 	}
 	else if (auto R2 = closure_ref_target(C[R]))
