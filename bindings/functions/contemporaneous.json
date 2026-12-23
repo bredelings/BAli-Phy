@@ -14,5 +14,8 @@
     "description": "Returns a list of (taxon, age) pairs in the order supplied, with every age set to zero.",
     "examples": [
         "contemporaneous([\"A\",\"B\",\"C\"])"
+    ],
+    "see": [
+        "Coalescent"
     ]
 }

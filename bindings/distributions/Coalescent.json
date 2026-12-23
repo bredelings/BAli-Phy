@@ -1,0 +1,38 @@
+{
+    "name": "Coalescent",
+    "result_type": "Distribution<Tree<Times>>",
+    "call": "coalescentTree(@tipAges,(:)((0.0,@popSize),@popSizeChanges))",
+    "import": ["Probability"],
+    "title": "The coalescent distribution on time trees",
+    "args": [
+        {
+            "name": "tipAges",
+            "type": "List<(Text,Double)>",
+            "description": "Pairs of (taxon, nonnegative sampling age). Tips are numbered in list order. Use `contemporaneous(taxa)` when all samples have age zero."
+        },
+        {
+            "name": "popSize",
+            "type": "Double",
+            "default_value": "1",
+            "description": "Present-day population size, measured by the mean time for two lineages to coalesce if the size stays constant"
+        },
+        {
+            "name": "popSizeChanges",
+            "type": "List<(Double,Double)>",
+            "default_value": "[]",
+            "description": "Pairs of (age, new population size) at strictly increasing positive ages. Each size applies back to the next change or indefinitely for the last one."
+        }
+    ],
+    "description": "Trace a sample's ancestry backwards in time. Each tip adds a lineage at its sampling age. Each pair of lineages coalesces at rate 1/N, where N is the population size at that age. Measure ages backwards from the present in the same time units as N.\n\nFor inference, supply fixed sampling ages and fixed ages for population changes. Population sizes must be positive and can be estimated.\n\nWith a constant population and all tips at age zero, setting `popSize` to 1 measures time in coalescent units. The scale factor then gives the expected substitutions per site per coalescent time unit. Alternatively, use `--scale=1` and put a prior on `popSize` to estimate it in substitutions per site.",
+    "examples": [
+        "~Coalescent(contemporaneous([\"A\",\"B\",\"C\"]))",
+        "~Coalescent(contemporaneous([\"A\",\"B\",\"C\"]),popSize~LogNormal(0,1))",
+        "~Coalescent([(\"A\",0),(\"B\",2),(\"C\",5)],100)",
+        "~Coalescent(contemporaneous([\"A\",\"B\",\"C\"]),100,popSizeChanges=[(10,50),(20,200)])"
+    ],
+    "see": [
+        "contemporaneous",
+        "Yule",
+        "BirthDeath"
+    ]
+}
