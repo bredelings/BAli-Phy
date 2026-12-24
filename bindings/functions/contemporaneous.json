@@ -1,0 +1,18 @@
+{
+    "name": "contemporaneous",
+    "result_type": "List<(Text,Double)>",
+    "no_log": true,
+    "call": "zip(@taxa,repeat(0.0))",
+    "args": [
+        {
+            "name": "taxa",
+            "type": "List<Text>",
+            "description": "Names of taxa sampled at the same time"
+        }
+    ],
+    "title": "Assign age zero to all tips",
+    "description": "Returns a list of (taxon, age) pairs in the order supplied, with every age set to zero.",
+    "examples": [
+        "contemporaneous([\"A\",\"B\",\"C\"])"
+    ]
+}
