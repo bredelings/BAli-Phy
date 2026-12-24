@@ -14,6 +14,7 @@
 #include <utility>
 #include <variant>
 #include <vector>
+#include <boost/mp11/algorithm.hpp>
 #include <boost/variant2/variant.hpp>
 #include <cereal/types/memory.hpp>
 #include <cereal/types/string.hpp>
@@ -231,9 +232,20 @@ namespace Runtime
         Exp(ConstructorApp);
         Exp(OperationApp);
 
+    private:
+        // With more than 16 alternatives Boost 1.92 can dispatch on the tag several times
+        // for get_if<T>. The index overload tests the same tag with one comparison.
+        template <typename T>
+        const T* get_if() const
+        {
+            constexpr auto index = boost::mp11::mp_find<value_type, T>::value;
+            return exp_variant::get_if<index>(&value);
+        }
+
+    public:
         bool empty() const
         {
-            return exp_variant::holds_alternative<std::monostate>(value);
+            return get_if<std::monostate>();
         }
 
         void clear()
@@ -616,13 +628,13 @@ namespace Runtime
         {
             if constexpr (is_boxed_exp_node<T>::value)
             {
-                if (auto ptr = exp_variant::get_if<ExpPtr<T>>(&value))
+                if (auto ptr = get_if<ExpPtr<T>>())
                     return ptr->get();
                 else
                     return nullptr;
             }
             else
-                return exp_variant::get_if<T>(&value);
+                return get_if<T>();
         }
     }
 
@@ -631,7 +643,7 @@ namespace Runtime
     {
         static_assert(is_boxed_exp_node<T>::value, "Exp::ptr_to<T>() requires a boxed runtime AST node");
 
-        if (auto ptr = exp_variant::get_if<ExpPtr<T>>(&value))
+        if (auto ptr = get_if<ExpPtr<T>>())
             return *ptr;
         else
             return {};
