@@ -196,6 +196,26 @@ class hyphymp(Program):
         return "hyphymp-command.hbl"
 
 
+# Boost.JSON 1.93 writes 5e-01 where earlier versions wrote 5E-1. Keep the significand
+# and all surrounding text intact when comparing JSON records and numeric TSV fields.
+def normalize_exponents(line):
+    number = r'([ \t]*-?[0-9]+(?:\.[0-9]+)?)[Ee]([+-]?[0-9]+)'
+    if line.lstrip().startswith(('{', '[')):
+        # Match quoted strings first so their contents cannot be mistaken for numbers.
+        pattern = r'"(?:[^"\\]|\\.)*"|(?<=[:\[,])' + number + r'(?=\s*[,\]}])'
+    elif '\t' in line:
+        pattern = r'(?:^|(?<=\t))' + number + r'(?=\t|$)'
+    else:
+        return line
+
+    def replace(match):
+        if match[1] is None:
+            return match[0]
+        return match[1] + 'E' + str(int(match[2]))
+
+    return re.sub(pattern, replace, line)
+
+
 class Tester:
     def __init__(self, top_test_dir, data_dir, method, test_platform):
         self.top_test_dir = pathlib.Path(top_test_dir)
@@ -311,13 +331,18 @@ class Tester:
         return outputf.read_text(encoding='utf-8').rstrip()
 
     def check_expected(self, test_subdir, name):
-        test_dir = self.dir_for_test(test_subdir)
         expected = self.read_expected(test_subdir, name)
         if expected is None:
-            return True;
-        else:
-            obtained = self.read_obtained(test_subdir, name)
-            return set(expected.splitlines()).issubset(set(obtained.splitlines()))
+            return True
+
+        expected_lines = set(expected.splitlines())
+        obtained_lines = set(self.read_obtained(test_subdir, name).splitlines())
+        if expected_lines.issubset(obtained_lines):
+            return True
+        if name != 'output' or not isinstance(self.method, BAliPhy):
+            return False
+
+        return set(map(normalize_exponents, expected_lines)).issubset(map(normalize_exponents, obtained_lines))
 
     def check_likelihood(self, test_subdir):
         import math
