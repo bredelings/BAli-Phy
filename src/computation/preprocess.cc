@@ -199,6 +199,12 @@ Core::Decls<> graph_normalize(FreshVarSource& source, Core::Decls<> decls)
     return decls;
 }
 
+// A case with a single wildcard forces its scrutinee without inspecting its value.
+static bool is_seq(const Core::Case<>& c)
+{
+    return c.alts.size() == 1 and c.alts.front().pat.is_wildcard_pat();
+}
+
 Core::Exp<> graph_normalize(FreshVarSource& source, const Core::Exp<>& E)
 {
     if (E.empty())
@@ -231,7 +237,11 @@ Core::Exp<> graph_normalize(FreshVarSource& source, const Core::Exp<>& E)
     }
     else if (auto C = E.to_case())
     {
-        auto [binds, object] = graph_normalize_lift(source, C->object, true);
+        // A single wildcard forces its scrutinee without inspecting the value. FORCE needs
+        // a register for an e-op, or the operation and its demands would be skipped entirely.
+        // A literal is already in WHNF.
+        bool allow_inline = not is_seq(*C) or C->object.to_constant();
+        auto [binds, object] = graph_normalize_lift(source, C->object, allow_inline);
         auto alts = C->alts;
         for(auto& [_, body]: alts)
             body = graph_normalize(source, body);
