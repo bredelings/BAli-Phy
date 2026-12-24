@@ -10,6 +10,7 @@
 #include <cstdint>
 #include "computation/object.hh"
 #include <utility>
+#include "computation/use-force.hh"
 #include "computation/closure.hh"
 #include "pool.hh"
 #include "computation/program.hh"
@@ -39,8 +40,6 @@ struct prev_prog_token_t
     bool can_revert;
     prev_prog_token_t(int i, std::optional<int> oi, bool b):token(i),index(oi),can_revert(b) {}
 };
-
-enum class use_force_mode : unsigned char {use, force};
 
 struct use_force_edge
 {
