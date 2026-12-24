@@ -61,13 +61,11 @@ using boost::dynamic_pointer_cast;
    @ x y1 y2 y3 ... yn
 */
 
-closure apply_op(OperationArgs& Args)
+// Peel as many lambdas as the application supplies arguments for. The arguments stay lazy.
+// Return the number consumed so an overapplication can defer the remaining arguments.
+static int bind_function_args(closure& C, const Runtime::Exp& app, const closure::Env_t& env)
 {
-    int n_args_given = Args.current_expression().num_function_args();
-    auto head_reg = Args.reg_for_code(Args.current_expression().function_head());
-    assert(head_reg);
-    closure C = Args.evaluate_reg_to_closure(*head_reg);
-
+    int n_args_given = app.num_function_args();
     assert(C.has_code());
     int n_args_needed = Runtime::count_lambdas(C.get_code());
     if (n_args_needed == 0)
@@ -78,13 +76,22 @@ closure apply_op(OperationArgs& Args)
     int n_args_applied = std::min(n_args_given, n_args_needed);
     C.set_code(Runtime::peel_lambdas(C.get_code(), n_args_applied));
     for(int i=0;i<n_args_applied;i++)
-    {
-	int arg = Args.reg_for_function_arg(i);
-	C.Env.push_back(arg);
-    }
+        C.Env.push_back(reg_for_ref(env, app.function_arg(i)));
+
+    return n_args_applied;
+}
+
+// Runtime-generated applications may have more arguments than the function accepts.
+closure apply_op(OperationArgs& Args)
+{
+    int n_args_given = Args.current_expression().num_function_args();
+    auto head_reg = Args.reg_for_code(Args.current_expression().function_head());
+    assert(head_reg);
+    closure C = Args.evaluate_reg_to_closure(*head_reg);
+    int n_args_applied = bind_function_args(C, Args.current_expression(), Args.current_environment());
 
     // 1. We can apply all the args
-    if (n_args_given <= n_args_needed)
+    if (n_args_given == n_args_applied)
 	return C;
 
     // 2. We can only apply some of the args
@@ -92,17 +99,17 @@ closure apply_op(OperationArgs& Args)
     {
 	int new_head_ref = Args.allocate(std::move(C));
 	closure::Env_t Env = {new_head_ref};
-	for(int i=n_args_needed;i<n_args_given;i++)
+	for(int i=n_args_applied;i<n_args_given;i++)
 	{
 	    int arg = Args.reg_for_function_arg(i);
 	    Env.push_back(arg);
 	}
 
         vector<Runtime::Exp> runtime_args;
-        for(int i=n_args_needed;i<n_args_given;i++)
+        for(int i=n_args_applied;i<n_args_given;i++)
             runtime_args.push_back(Runtime::IndexVar(n_args_given - i - 1));
 
-        return closure(Runtime::apply(Runtime::IndexVar(n_args_given - n_args_needed),
+        return closure(Runtime::apply(Runtime::IndexVar(n_args_given - n_args_applied),
                                       std::move(runtime_args)),
                        Env);
     }
