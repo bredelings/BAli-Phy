@@ -8,7 +8,6 @@
 #include "error_exception.hh"
 #include "computation/preprocess.hh"
 #include "computation/operations.hh"
-#include <type_traits>
 
 using std::string;
 using std::vector;
@@ -335,31 +334,19 @@ namespace
         return C.get_code().to<R::IndexVar>();
     }
 
-    o_operation_fn operation_for_reduction(const R::Exp& E)
+    // Dispatch one reduction directly on the operation or expression to be evaluated.
+    closure reduce_once(OperationArgs& Args)
     {
-        return R::exp_variant::visit([](const auto& value) -> o_operation_fn
+        const auto& code = Args.current_expression();
+        if (auto op = code.to<R::OperationApp>())
         {
-            using T = std::decay_t<decltype(value)>;
-
-            if constexpr (std::is_same_v<T, R::ExpPtr<R::Let>>)
-                return let_op;
-            else if constexpr (std::is_same_v<T, R::ExpPtr<R::Case>>)
-                return case_op;
-            else if constexpr (std::is_same_v<T, R::ExpPtr<R::FunctionApp>>)
-                return apply_op;
-            else if constexpr (std::is_same_v<T, R::ExpPtr<R::OperationApp>>)
-            {
-                assert(value);
-                assert(value->head);
-                assert(value->head->op);
-                return value->head->op;
-            }
-            else
-            {
-                std::abort();
-                return nullptr;
-            }
-        }, E.value);
+            assert(op->head and op->head->op);
+            return op->head->op(Args);
+        }
+        if (code.is<R::Let>()) return let_op(Args);
+        if (code.is<R::Case>()) return case_op(Args);
+        if (code.is<R::FunctionApp>()) return apply_op(Args);
+        std::abort();
     }
 
     R::Exp evaluate_e_op_arg(OperationArgs& Args, const R::Exp& arg_ref)
@@ -496,8 +483,7 @@ EvalResult reg_heap::incremental_evaluate1_changeable_(int r)
     try
     {
         RegOperationArgs1Changeable Args(r, s, *this);
-        auto O = operation_for_reduction(Args.current_expression());
-        closure value = (*O)(Args);
+        closure value = reduce_once(Args);
         total_reductions++;
 
         total_changeable_reductions++;
@@ -657,8 +643,7 @@ EvalResult reg_heap::incremental_evaluate1_unevaluated_(int r)
             try
             {
                 RegOperationArgs1Unevaluated Args(r, *this);
-                auto O = operation_for_reduction(Args.current_expression());
-                closure value = (*O)(Args);
+                closure value = reduce_once(Args);
                 total_reductions++;
 
                 int s = Args.step;
@@ -1276,8 +1261,7 @@ EvalResult reg_heap::incremental_evaluate2_unevaluated_(int r)
             try
             {
                 RegOperationArgs2Unevaluated Args(r, *this);
-                auto O = operation_for_reduction(Args.current_expression());
-                closure value = (*O)(Args);
+                closure value = reduce_once(Args);
                 total_reductions2++;
 
                 int s = Args.step;
@@ -1482,8 +1466,7 @@ EvalResult reg_heap::incremental_evaluate2_changeable_(int r)
     try
     {
         RegOperationArgs2Changeable Args(r, s, *this, replayed_prefix);
-        auto O = operation_for_reduction(Args.current_expression());
-        closure value = (*O)(Args);
+        closure value = reduce_once(Args);
 #ifdef DEBUG_DEPENDENT_REPLAY
         Args.check_replay_complete();
 #endif
@@ -1671,12 +1654,10 @@ int reg_heap::incremental_evaluate_unchangeable_(int r)
                 write_dot_graph(*this);
 #endif
 
-            o_operation_fn O;
             try
             {
                 RegOperationArgsUnchangeable Args(r, *this);
-                O = operation_for_reduction(Args.current_expression());
-                closure value = (*O)(Args);
+                closure value = reduce_once(Args);
                 total_reductions++;
         
                 set_C(r, std::move(value) );
@@ -1704,7 +1685,7 @@ int reg_heap::incremental_evaluate_unchangeable_(int r)
 
 #if defined(DEBUG_MACHINE) && DEBUG_MACHINE > 2
             //      std::cerr<<"   + recomputing "<<SS<<"\n\n";
-            std::cerr<<"   + Executing statement {"<<O<<"}:  "<<SS<<"\n\n";
+            std::cerr<<"   + Executing statement: "<<SS<<"\n\n";
 #endif
         }
     }
