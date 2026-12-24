@@ -8,7 +8,6 @@
 #include "error_exception.hh"
 #include "computation/preprocess.hh"
 #include "computation/operations.hh"
-#include <boost/container/small_vector.hpp>
 #include <type_traits>
 
 using std::string;
@@ -380,39 +379,27 @@ R::Exp evaluate_e_op(OperationArgs& Args, const R::Exp& E)
     assert(app->head);
     assert(app->head->e_op);
 
-    int initial_size = e_value_stack.size();
-
-    int n_args = app->args.size();
-    auto f = app->head->e_op;
-
-    boost::container::small_vector<R::Exp, 8> args;
-    args.reserve(n_args);
-
-    // Evaluate from left to right, resolving each argument as we reach it. GC during
-    // evaluation of an earlier argument can change which register an index denotes.
-    for(int i=0;i<n_args;i++)
-    {
-        const auto& arg_ref = app->args[i];
-        R::Exp arg = evaluate_e_op_arg(Args, arg_ref);
-
-        assert(arg.is_value());
-        args.push_back(std::move(arg));
-    }
-
-    // Any args pushed on the stack by evaluating arguments should be popped before we get here.
-    assert(e_value_stack.size() == initial_size);
-
-    e_value_stack.reserve(initial_size + n_args);
-    for(auto arg = args.rbegin(); arg != args.rend(); ++arg)
-        e_value_stack.emplace_back(std::move(*arg));
-
+    const auto initial_size = e_value_stack.size();
+    const auto end = initial_size + app->args.size();
+    e_value_stack.resize(end);
     try
     {
-        // Compute the result.
-        R::Exp result = f(e_value_stack);
+        // Resolve operands left to right, placing the first at the top. Nested evaluation
+        // can move the stack and GC can redirect an input, so look up each operand in turn
+        // and index the stack only after evaluation has returned.
+        auto slot = end;
+        for (const auto& arg: app->args)
+        {
+            // Assignment evaluates its right-hand side before its left-hand side.
+            e_value_stack[--slot] = evaluate_e_op_arg(Args, arg);
+            assert(e_value_stack.size() == end);
+            assert(e_value_stack[slot].is_value());
+        }
+
+        R::Exp result = app->head->e_op(e_value_stack);
         assert(result.is_value());
 
-        // After evaluating f, the n_args arguments that we added should also be popped.
+        // The primitive consumes exactly its own arguments.
         assert(e_value_stack.size() == initial_size);
 
         return result;
