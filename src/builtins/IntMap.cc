@@ -3,7 +3,7 @@
 #include "computation/operation.hh"
 #include "computation/runtime/ast.hh"
 #include "Vector.hh"
-#include "builtins/stacked-register-roots.hh"
+#include "computation/machine/stacked-register-roots.hh"
 #include "util/dense-matrix.hh"
 
 #include "computation/machine/gcobject.hh"

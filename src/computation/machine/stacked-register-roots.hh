@@ -1,10 +1,10 @@
-#ifndef BUILTINS_STACKED_REGISTER_ROOTS_HH
-#define BUILTINS_STACKED_REGISTER_ROOTS_HH
+#ifndef STACKED_REGISTER_ROOTS_HH
+#define STACKED_REGISTER_ROOTS_HH
 
 #include <cstddef>
 #include "computation/machine/args.hh"
 
-// Keep registers discovered by a native operation rooted while it builds its result.
+// Keep registers discovered during a reduction rooted while it builds its result.
 class stacked_register_roots
 {
     OperationArgs& args_;

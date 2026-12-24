@@ -3,7 +3,7 @@
 #include <limits>
 #include "Vector.hh"
 #include "builtins/haskell-list-input.hh"
-#include "builtins/stacked-register-roots.hh"
+#include "computation/machine/stacked-register-roots.hh"
 #include "computation/operation.hh"
 #include "util/myexception.hh"
 #include "util/utf8.hh"
