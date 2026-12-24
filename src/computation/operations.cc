@@ -141,7 +141,7 @@ static bool matches_pattern(const closure& object, const Runtime::Pattern& patte
 
 // Pattern-matchable constructor fields already refer to registers. Matching therefore
 // allocates no machine registers and can borrow the evaluated scrutinee throughout.
-static closure alts_op(const OperationArgs& Args, const closure& object, const Runtime::Case& runtime_case)
+static closure alts_op(const closure::Env_t& env, const closure& object, const Runtime::Case& runtime_case)
 {
 #ifndef NDEBUG
     if (object.get_code().to<Runtime::Lambda>())
@@ -162,7 +162,7 @@ static closure alts_op(const OperationArgs& Args, const closure& object, const R
         for(int j=0;j<n_args;j++)
             bindings.push_back(object.reg_for_constructor_slot(j));
 
-        return get_trimmed(alt.body, Args.current_environment(), bindings);
+        return get_trimmed(alt.body, env, bindings);
     }
 
 #ifdef NDEBUG
@@ -207,10 +207,13 @@ closure case_op(OperationArgs& Args)
 
     const auto& in_object = runtime_case->object;
     if (auto r = Args.reg_for_code(in_object))
-        return alts_op(Args, Args.evaluate_reg_to_closure(*r), *runtime_case);
+    {
+        const auto& object = Args.evaluate_reg_to_closure(*r);
+        return alts_op(Args.current_environment(), object, *runtime_case);
+    }
 
     const closure object = is_eop_exp(in_object) ? evaluate_e_op(Args, in_object) : in_object;
-    return alts_op(Args, object, *runtime_case);
+    return alts_op(Args.current_environment(), object, *runtime_case);
 }
 
 /*
