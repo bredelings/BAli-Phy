@@ -334,6 +334,41 @@ namespace
         return C.get_code().to<R::IndexVar>();
     }
 
+    // Read operands in order and invoke the e-op with its first argument at the top of the stack.
+    R::Exp invoke_e_op(const R::OperationApp& app, const auto& read_arg)
+    {
+        const auto initial_size = e_value_stack.size();
+        const auto end = initial_size + app.args.size();
+        e_value_stack.resize(end);
+        try
+        {
+            // Resolve operands left to right, placing the first at the top. Nested evaluation
+            // can move the stack and GC can redirect an input, so look up each operand in turn
+            // and index the stack only after read_arg has returned.
+            auto slot = end;
+            for (const auto& arg: app.args)
+            {
+                // Assignment evaluates its right-hand side before its left-hand side.
+                e_value_stack[--slot] = read_arg(arg);
+                assert(e_value_stack.size() == end);
+                assert(e_value_stack[slot].is_value());
+            }
+
+            R::Exp result = app.head->e_op(e_value_stack);
+            assert(result.is_value());
+
+            // The primitive consumes exactly its own arguments.
+            assert(e_value_stack.size() == initial_size);
+
+            return result;
+        }
+        catch (...)
+        {
+            e_value_stack.resize(initial_size);
+            throw;
+        }
+    }
+
     // Dispatch one reduction directly on the operation or expression to be evaluated.
     closure reduce_once(OperationArgs& Args)
     {
@@ -366,36 +401,7 @@ R::Exp evaluate_e_op(OperationArgs& Args, const R::Exp& E)
     assert(app->head);
     assert(app->head->e_op);
 
-    const auto initial_size = e_value_stack.size();
-    const auto end = initial_size + app->args.size();
-    e_value_stack.resize(end);
-    try
-    {
-        // Resolve operands left to right, placing the first at the top. Nested evaluation
-        // can move the stack and GC can redirect an input, so look up each operand in turn
-        // and index the stack only after evaluation has returned.
-        auto slot = end;
-        for (const auto& arg: app->args)
-        {
-            // Assignment evaluates its right-hand side before its left-hand side.
-            e_value_stack[--slot] = evaluate_e_op_arg(Args, arg);
-            assert(e_value_stack.size() == end);
-            assert(e_value_stack[slot].is_value());
-        }
-
-        R::Exp result = app->head->e_op(e_value_stack);
-        assert(result.is_value());
-
-        // The primitive consumes exactly its own arguments.
-        assert(e_value_stack.size() == initial_size);
-
-        return result;
-    }
-    catch (...)
-    {
-        e_value_stack.resize(initial_size);
-        throw;
-    }
+    return invoke_e_op(*app, [&](const R::Exp& arg) { return evaluate_e_op_arg(Args, arg); });
 }
 
 closure evaluate_e_op_to_c(OperationArgs& Args)
