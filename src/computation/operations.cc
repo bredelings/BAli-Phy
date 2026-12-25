@@ -139,6 +139,19 @@ static bool matches_pattern(const closure& object, const Runtime::Pattern& patte
     }, pattern);
 }
 
+namespace
+{
+    // A wildcard binds no fields, even when the object has constructor arguments.
+    struct ConstructorFields
+    {
+        const closure& object;
+        int arity;
+
+        int size() const {return arity;}
+        int operator[](int i) const {return object.reg_for_constructor_slot(i);}
+    };
+}
+
 // Pattern-matchable constructor fields already refer to registers. Matching therefore
 // allocates no machine registers and can borrow the evaluated scrutinee throughout.
 static closure alts_op(const closure::Env_t& env, const closure& object, const Runtime::Case& runtime_case)
@@ -156,13 +169,9 @@ static closure alts_op(const closure::Env_t& env, const closure& object, const R
         if (auto object_constructor = constructor_value(object.get_code()))
             assert(object.n_constructor_slots() == object_constructor->n_args());
 #endif
-        int n_args = Runtime::pattern_arity(alt.pattern);
-        closure::Env_t bindings;
-        bindings.reserve(n_args);
-        for(int j=0;j<n_args;j++)
-            bindings.push_back(object.reg_for_constructor_slot(j));
-
-        return get_trimmed(alt.body, extend(env, bindings));
+        // Only resolve the fields selected by this alternative's trim.
+        ConstructorFields fields{object, Runtime::pattern_arity(alt.pattern)};
+        return get_trimmed(alt.body, extend(env, fields));
     }
 
 #ifdef NDEBUG
