@@ -384,6 +384,18 @@ namespace
         std::abort();
     }
 
+    // A changeable reduction calls an existing reference directly. Any other result
+    // needs a register owned by this step before the interpreter can call it.
+    int call_target(OperationArgs& args, [[maybe_unused]] int step, closure&& value)
+    {
+        if (value.is_reg_ref()) return value.reg_for_ref();
+
+        int r = args.allocate(std::move(value));
+        assert(args.memory().creator_step_for_reg(r) == step);
+        assert(not args.memory().has_step1(r));
+        return r;
+    }
+
     R::Exp evaluate_e_op_arg(OperationArgs& Args, const R::Exp& arg_ref)
     {
         if (auto r = Args.reg_for_code(arg_ref))
@@ -495,17 +507,7 @@ EvalResult reg_heap::incremental_evaluate1_changeable_(int r)
         total_changeable_reductions++;
         mark_reg_changeable(r);
 
-        int r2;
-        if (value.is_reg_ref())
-        {
-            r2 = value.reg_for_ref();
-        }
-        else
-        {
-            r2 = Args.allocate( std::move(value) ) ;
-            assert(regs[r2].created_by_step.value().first == s);
-            assert(not has_step1(r2));
-        }
+        int r2 = call_target(Args, s, std::move(value));
 
         auto [call,result] = incremental_evaluate1(r2);
 
@@ -666,17 +668,7 @@ EvalResult reg_heap::incremental_evaluate1_unevaluated_(int r)
                     total_changeable_reductions++;
                     mark_reg_changeable(r);
 
-                    int r2;
-                    if (value.is_reg_ref())
-                    {
-                        r2 = value.reg_for_ref();
-                    }
-                    else
-                    {
-                        r2 = Args.allocate( std::move(value) ) ;
-                        assert(regs[r2].created_by_step.value().first == s);
-                        assert(not has_step1(r2));
-                    }
+                    int r2 = call_target(Args, s, std::move(value));
 
                     auto [call,result] = incremental_evaluate1(r2);
 
@@ -1284,17 +1276,7 @@ EvalResult reg_heap::incremental_evaluate2_unevaluated_(int r)
                     total_changeable_reductions2++;
                     mark_reg_changeable(r);
 
-                    int r2;
-                    if (value.is_reg_ref())
-                    {
-                        r2 = value.reg_for_ref();
-                    }
-                    else
-                    {
-                        r2 = Args.allocate( std::move(value) ) ;
-                        assert(regs[r2].created_by_step.value().first == s);
-                        assert(not has_step1(r2));
-                    }
+                    int r2 = call_target(Args, s, std::move(value));
 
                     auto [call,result] = incremental_evaluate2(r2, true);
 
@@ -1479,17 +1461,7 @@ EvalResult reg_heap::incremental_evaluate2_changeable_(int r)
         total_reductions2++;
         total_changeable_reductions2++;
 
-        int r2;
-        if (value.is_reg_ref())
-        {
-            r2 = value.reg_for_ref();
-        }
-        else
-        {
-            r2 = Args.allocate( std::move(value) ) ;
-            assert(regs[r2].created_by_step.value().first == s);
-            assert(not has_step1(r2));
-        }
+        int r2 = call_target(Args, s, std::move(value));
 
         auto [call,result] = incremental_evaluate2(r2, true);
 
