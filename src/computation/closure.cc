@@ -3,12 +3,8 @@
 #include "computation/operation.hh"
 #include "computation/preprocess.hh"
 #include "util/string/join.hh" // for join( )
-#include <ranges>
 #include <utility>
 
-namespace views = std::views;
-
-using std::vector;
 using std::string;
 
 void closure::set_code(Runtime::Exp c)
@@ -33,24 +29,4 @@ string closure::print() const
 int closure::reg_for_constructor_slot(int i) const
 {
     return ::reg_for_ref(Env, constructor_slot_ref(i));
-}
-
-// Build the body closure as if bindings had been appended to Env. The newest binding
-// has index zero, so the indices into Env are shifted by the number of bindings.
-closure get_trimmed(const Runtime::TrimmedExp& code, const closure::Env_t& Env,
-                    const closure::Env_t& bindings)
-{
-    int n_bindings = bindings.size();
-    closure result(code.body);
-    result.Env.reserve(code.indices.size());
-
-    // The indices are increasing, but the environment stores the newest variable last.
-    for(int index: code.indices | views::reverse)
-    {
-        int reg = index < n_bindings ? lookup_in_env(bindings, index)
-                                     : lookup_in_env(Env, index - n_bindings);
-        result.Env.push_back(reg);
-    }
-
-    return result;
 }

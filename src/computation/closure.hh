@@ -4,6 +4,8 @@
 #include <cassert>
 #include <cstdlib>
 #include <optional>
+#include <ranges>
+#include <span>
 #include <string>
 #include <utility>
 #include <boost/container/small_vector.hpp>
@@ -161,25 +163,59 @@ public:
     }
 };
 
-inline int lookup_in_env(const closure::Env_t& Env, int i) {return Env[Env.size() - 1 - i];}
+// A view of an environment followed by additional bindings. Both parts borrow their
+// storage, so the view lasts only until the next allocation or change to either source.
+template<class E, class T>
+struct ExtendedEnvironment
+{
+    E outer;
+    T bindings;
+};
+
+// Copy spans and nested views by value so extend(extend(env, values), fields) also works.
+inline auto extend(const auto& env, const auto& bindings)
+{
+    // Only the owning register vector needs converting to a view.
+    auto view = []<class T>(const T& part)
+    {
+        if constexpr (std::is_same_v<T, closure::Env_t>)
+            return std::span<const int>(part.data(), part.size());
+        else
+            return part;
+    };
+    return ExtendedEnvironment{view(env), view(bindings)};
+}
+
+// De Bruijn index zero denotes the last binding.
+inline int lookup_in_env(const auto& env, int i)
+{
+    assert(i >= 0 and i < env.size());
+    return env[env.size() - 1 - i];
+}
+
+// Older indices skip the entire extension before looking in the outer environment.
+template<class E, class T>
+inline int lookup_in_env(const ExtendedEnvironment<E,T>& env, int i)
+{
+    int n = env.bindings.size();
+    if (i < n) return lookup_in_env(env.bindings, i);
+    return lookup_in_env(env.outer, i - n);
+}
 
 inline int closure::lookup_in_env(int i) const {return ::lookup_in_env(Env,i);}
 
 // Resolve a local or direct register reference, leaving other expressions for the caller.
-inline std::optional<int> reg_for_code(const closure::Env_t& Env, const R::Exp& E)
+inline std::optional<int> reg_for_code(const auto& Env, const R::Exp& E)
 {
     if (auto index_var = E.to<Runtime::IndexVar>())
-    {
-        assert(index_var->index < Env.size());
         return lookup_in_env(Env, index_var->index);
-    }
     if (auto reg_ref = E.to<Runtime::RegRef>())
         return reg_ref->target;
     return {};
 }
 
 // Use this in positions where the runtime expression must be a register reference.
-inline int reg_for_ref(const closure::Env_t& Env, const R::Exp& E)
+inline int reg_for_ref(const auto& Env, const R::Exp& E)
 {
     if (auto r = reg_for_code(Env, E))
         return *r;
@@ -190,7 +226,15 @@ inline std::optional<int> closure::reg_for_code(const R::Exp& E) const {return :
 
 inline int closure::reg_for_ref() const {return ::reg_for_ref(Env, code);}
 
-closure get_trimmed(const Runtime::TrimmedExp& code, const closure::Env_t& Env,
-                    const closure::Env_t& bindings = {});
+// Select the free variables for the new closure. The indices are increasing, but the
+// environment stores the newest variable last.
+inline closure get_trimmed(const Runtime::TrimmedExp& code, const auto& env)
+{
+    closure result(code.body);
+    result.Env.reserve(code.indices.size());
+    for(int index: code.indices | std::views::reverse)
+        result.Env.push_back(lookup_in_env(env, index));
+    return result;
+}
 
 #endif

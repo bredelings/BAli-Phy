@@ -162,7 +162,7 @@ static closure alts_op(const closure::Env_t& env, const closure& object, const R
         for(int j=0;j<n_args;j++)
             bindings.push_back(object.reg_for_constructor_slot(j));
 
-        return get_trimmed(alt.body, env, bindings);
+        return get_trimmed(alt.body, extend(env, bindings));
     }
 
 #ifdef NDEBUG
@@ -266,7 +266,7 @@ closure let_op(OperationArgs& Args)
         if (auto nonrec = std::get_if<Runtime::NonRec>(&bind))
         {
             auto reg = Args.allocate_reg();
-            M.set_C(reg, get_trimmed(nonrec->rhs, Args.current_environment(), bindings));
+            M.set_C(reg, get_trimmed(nonrec->rhs, extend(Args.current_environment(), bindings)));
             bindings.push_back(reg);
         }
         else
@@ -280,9 +280,9 @@ closure let_op(OperationArgs& Args)
                 bindings.push_back(Args.allocate_reg());
 
             for(int i = 0; i < n_binds; i++)
-                M.set_C(bindings[start+i], get_trimmed(rhss[i], Args.current_environment(), bindings));
+                M.set_C(bindings[start+i], get_trimmed(rhss[i], extend(Args.current_environment(), bindings)));
         }
     }
 
-    return get_trimmed(runtime_let->body, Args.current_environment(), bindings);
+    return get_trimmed(runtime_let->body, extend(Args.current_environment(), bindings));
 }
