@@ -542,7 +542,7 @@ pair<Occ::Exp,set<Occ::Var>> occurrence_analyzer(const Module& m, const Core::Ex
             merge_occurrences_into(free_vars, arg_free_vars);
         }
 
-        return {Occ::BuiltinOp(B->lib_name, B->func_name, B->call_conv, args, B->op), free_vars};
+        return {Occ::BuiltinOp(*B, std::move(args)), free_vars};
     }
     // 8. Constant
     else if (auto C = E.to_constant())

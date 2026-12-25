@@ -278,7 +278,7 @@ Levels::Exp let_floater_state::set_level(const FV::Exp& E, int level, const leve
             })
             | std::ranges::to<vector>();
 
-        return Levels::BuiltinOp(B->lib_name, B->func_name, B->call_conv, lv_args, B->op);
+        return Levels::BuiltinOp(*B, std::move(lv_args));
     }
 
     std::abort();

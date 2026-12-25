@@ -1150,7 +1150,7 @@ Core::Exp<> rename(const Core::Exp<>& E, const map<Core::Var<>,Core::Var<>>& sub
         for(auto& arg: args)
             arg = rename(arg, substitution, bound);
 
-        return Core::BuiltinOp<>(B->lib_name, B->func_name, B->call_conv, args, B->op);
+        return Core::BuiltinOp<>(*B, std::move(args));
     }
     // 8. Constant
     else if (E.to_constant())

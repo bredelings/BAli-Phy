@@ -9,6 +9,7 @@
 #include <string>
 #include <cstdint>
 #include <type_traits>
+#include <utility>
 #include "util/OrderedDouble.hh"
 #include "util/cow-ptr.hh"
 #include "util/string/join.hh"
@@ -767,6 +768,11 @@ namespace Core
 	    ar(lib_name, func_name, call_conv, args);
 	}
 
+
+        // Compiler passes change the arguments and their annotations, preserving the operation.
+        template<typename V, typename E>
+        BuiltinOp(const BuiltinOp<V,E>& b, std::vector<Exp<NoteV,NoteE>> as)
+            :lib_name(b.lib_name), func_name(b.func_name), call_conv(b.call_conv), args(std::move(as)), op(b.op) {}
 
         BuiltinOp(const std::string& lib, const std::string& func, const std::string& conv, const std::vector<Exp<NoteV,NoteE>>& a, void* o)
             :lib_name(lib), func_name(func), call_conv(conv), args(a), op(o)

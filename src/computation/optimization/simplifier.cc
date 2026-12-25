@@ -1751,7 +1751,7 @@ SimplifierState::simplify(const Occ::Exp& input, const substitution& subst,
                     all_constant_args = false;
             }
 
-            Occ::BuiltinOp builtin2(builtin->lib_name, builtin->func_name, builtin->call_conv, args, builtin->op);
+            Occ::BuiltinOp builtin2(*builtin, std::move(args));
 
             Occ::Exp BB = builtin2;
             if (all_constant_args and builtin->call_conv == "ecall")

@@ -273,7 +273,7 @@ Core::Exp<> graph_normalize(FreshVarSource& source, const Core::Exp<>& E)
             std::ranges::move(binds2, std::back_inserter(binds));
         }
 
-        return make_lets(std::move(binds), Core::Exp<>{Core::BuiltinOp<>{B->lib_name, B->func_name, B->call_conv, args, B->op}});
+        return make_lets(std::move(binds), Core::Exp<>{Core::BuiltinOp<>{*B, std::move(args)}});
     }
     else
         std::abort();

@@ -320,7 +320,7 @@ float_lets(const Levels::Exp& E, int level)
             float_binds.append(arg_float_binds);
             args.push_back(arg2);
         }
-        return {Core::BuiltinOp<>(B->lib_name, B->func_name, B->call_conv, args, B->op), float_binds};
+        return {Core::BuiltinOp<>(*B, std::move(args)), float_binds};
     }
 
     std::abort();

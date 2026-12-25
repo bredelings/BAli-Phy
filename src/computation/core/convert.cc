@@ -110,7 +110,7 @@ Core::BuiltinOp<> to_core_builtin_op(const Occ::BuiltinOp& B)
     for(int i=0;i<B.args.size();i++)
 	args.push_back(to_core_exp(B.args[i]));
 
-    return {B.lib_name, B.func_name, B.call_conv, args, B.op};
+    return {B, std::move(args)};
 }
 
 Core::Exp<> to_core_exp(const Occ::Exp& E)
