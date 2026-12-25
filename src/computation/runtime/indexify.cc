@@ -184,12 +184,15 @@ Runtime::Exp indexify(const Core::Exp<>& E)
 namespace
 {
 
-Core::Var<> get_named_core_var(int n)
+// Trimming can leave gaps in the names of outer binders. For example, with a, b and d
+// still in scope, the name for depth three is d and would capture references to the outer d.
+Core::Var<> fresh_core_binder(const vector<Core::Var<>>& variables)
 {
-    if (n < 26)
-        return Core::Var<>(string{char('a' + n)});
-    else
-        return Core::Var<>("v" + std::to_string(n - 26));
+    for (int n = variables.size(); ; n++)
+    {
+        Core::Var<> x(n < 26 ? string{char('a' + n)} : "v" + std::to_string(n - 26));
+        if (not find_index_backward(variables, x)) return x;
+    }
 }
 
 Core::Var<> direct_reg_core_var(int r)
@@ -242,7 +245,7 @@ Core::Pattern<> deindexify_pattern(const Runtime::Pattern& pattern, vector<Core:
 
             for(int i = 0; i < p.head.n_args(); i++)
             {
-                auto x = get_named_core_var(variables.size());
+                auto x = fresh_core_binder(variables);
                 pattern2.args.push_back(x);
                 variables.push_back(x);
             }
@@ -293,7 +296,7 @@ Core::Exp<> deindexify(const Runtime::Exp& E, vector<Core::Var<>>& variables)
         return direct_reg_core_var(e->target);
     else if (auto e = E.to<Runtime::Lambda>())
     {
-        auto x = get_named_core_var(variables.size());
+        auto x = fresh_core_binder(variables);
         variables.push_back(x);
         auto body = deindexify(e->body, variables);
         variables.pop_back();
@@ -310,7 +313,7 @@ Core::Exp<> deindexify(const Runtime::Exp& E, vector<Core::Var<>>& variables)
             if (auto nonrec = std::get_if<Runtime::NonRec>(&bind))
             {
                 auto rhs = deindexify(nonrec->rhs, variables);
-                auto x = get_named_core_var(variables.size());
+                auto x = fresh_core_binder(variables);
                 binds.push_back(Core::NonRec<>{{x, std::move(rhs)}});
                 variables.push_back(x);
             }
@@ -322,7 +325,7 @@ Core::Exp<> deindexify(const Runtime::Exp& E, vector<Core::Var<>>& variables)
 
                 for(auto& decl: decls)
                 {
-                    decl.x = get_named_core_var(variables.size());
+                    decl.x = fresh_core_binder(variables);
                     variables.push_back(decl.x);
                 }
 

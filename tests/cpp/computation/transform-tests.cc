@@ -1,3 +1,4 @@
+#include "computation/core/func.hh"
 #include "computation/preprocess.hh"
 #include "computation/runtime/ast.hh"
 #include "computation/runtime/indexify.hh"
@@ -45,6 +46,17 @@ namespace
         return Core::Lambda<>{x, body};
     }
 
+    // After trimming away x, the name of y can be reused for z. The existing round trip
+    // has no lambda inside a trimmed right-hand side to detect that capture.
+    void check_binder_after_trimming()
+    {
+        Core::Var<> x("x"), y("y"), z("z"), f("f");
+        Core::Exp<> rhs = Core::Lambda<>{z, Core::ConApp<>{"Pair", {y, z}}};
+        Core::Exp<> let = Core::Let<>{Core::NonRec<>{{f, rhs}}, f};
+        auto code = indexify(lambda_quantify({x, y}, let));
+        require(indexify(deindexify(code)) == code, "an inner binder captured a retained outer variable");
+    }
+
     // Checks inverse preprocessing against nested Core scopes and Runtime trimming.
     void check_inverse_preprocess_round_trip()
     {
@@ -78,5 +90,6 @@ namespace
 void run_transform_tests()
 {
     check_inverse_preprocess_round_trip();
+    check_binder_after_trimming();
 }
 }
