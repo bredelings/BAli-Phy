@@ -1287,14 +1287,8 @@ std::shared_ptr<CompiledModule> compile_parsed_module(const Program& P, std::sha
         auto& fname = unloc(fdecl.function).name;
         auto loc = fdecl.function.loc;
 
-        if (call_conv == "bpcall")
+        if (call_conv == "bpcall" or call_conv == "ecall")
         {
-            // inject signature 
-            M.value_decls.signatures.insert({fdecl.function, fdecl.type});
-        }
-        else if (call_conv == "ecall")
-        {
-            // inject signature 
             M.value_decls.signatures.insert({fdecl.function, fdecl.type});
         }
         else if (call_conv == "trcall")
@@ -2017,23 +2011,16 @@ Core::Decls<> Module::optimize(const simplifier_options& opts, FreshVarState& fv
  * - cs_rec_map :: out_exp -> out_exp.  This is a separate map for self-recursive bindings.
  */
 
-Core::Exp<> load_builtin(const module_loader& loader, const string& plugin_name, const string& symbol_name, const string& call_conv, int n)
+// Build the raw operation at its full ABI arity. Wrapping IO and translating the
+// public argument types are separate from the demands made by the operation.
+static Core::Exp<> load_builtin(const Haskell::ForeignDecl& decl, int n, const module_loader& loader)
 {
-    assert(not call_conv.empty());
-    auto fn = loader.load_builtin_ptr(plugin_name, symbol_name, call_conv);
-
+    const auto& conv = unloc(decl.call_conv);
+    auto fn = loader.load_builtin_ptr(decl.plugin_name, decl.symbol_name, conv);
     auto args = make_vars<>(n);
     auto args_exp = args | std::ranges::to<vector<Core::Exp<>>>();
-
-    Core::Exp<> body = Core::BuiltinOp<>(plugin_name, symbol_name, call_conv, args_exp, fn);
-    return lambda_quantify(args, body);
-}
-
-Core::Exp<> parse_builtin(const Haskell::ForeignDecl& B, int n_args, const module_loader& L)
-{
-    auto call_conv = unloc(B.call_conv);
-    assert(not call_conv.empty());
-    return load_builtin(L, B.plugin_name, B.symbol_name, call_conv, n_args);
+    Core::BuiltinOp<> body(decl.plugin_name, decl.symbol_name, conv, args_exp, fn);
+    return lambda_quantify(args, Core::Exp<>(body));
 }
 
 Core::Decls<> Module::load_builtins(const module_loader& L, const std::vector<Hs::ForeignDecl>& foreign_decls)
@@ -2051,7 +2038,8 @@ Core::Decls<> Module::load_builtins(const module_loader& L, const std::vector<Hs
 
         Core::Exp<> body;
 
-        if (unloc(decl.call_conv) == "bpcall" or unloc(decl.call_conv) == "ecall")
+        const auto& conv = unloc(decl.call_conv);
+        if (conv == "bpcall" or conv == "ecall")
         {
             auto S = lookup_symbol(function_name);
             
@@ -2060,7 +2048,7 @@ Core::Decls<> Module::load_builtins(const module_loader& L, const std::vector<Hs
             if (foreign_info.needs_io_wrapper)
             {
                 assert(abi_arity > 0);
-                auto builtin = parse_builtin(decl, abi_arity, L);
+                auto builtin = load_builtin(decl, abi_arity, L);
                 auto xs = make_vars<>(abi_arity - 1);
                 auto f1 = Core::Var<>("f1");
                 auto f2 = Core::Var<>("f2");
@@ -2073,12 +2061,12 @@ Core::Decls<> Module::load_builtins(const module_loader& L, const std::vector<Hs
                 body = lambda_quantify(xs, body);  // \x1 .. xn -> let {f1 = builtin; f2 = f1 x1 .. xn} in makeIO f2
             }
             else
-                body = parse_builtin(decl, abi_arity, L);
+                body = load_builtin(decl, abi_arity, L);
         }
-        else if (unloc(decl.call_conv) == "trcall")
+        else if (conv == "trcall")
         {
             function_name = unloc(decl.function).name + "$raw";
-            body = parse_builtin(decl, abi_arity, L);
+            body = load_builtin(decl, abi_arity, L);
         }
 
         decls.push_back( { Core::Var<>(function_name), body} );
