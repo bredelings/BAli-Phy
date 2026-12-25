@@ -212,18 +212,6 @@ namespace Runtime
                    trim(FunctionApp(std::move(head), std::move(app_args))));
     }
 
-    int count_lambdas(const Exp& E)
-    {
-        const Exp* E2 = &E;
-        int n = 0;
-        while(const auto* lambda = E2->to<Lambda>())
-        {
-            E2 = &lambda->body;
-            n++;
-        }
-        return n;
-    }
-
     Exp peel_lambdas(const Exp& E, int n)
     {
         const Exp* E2 = &E;

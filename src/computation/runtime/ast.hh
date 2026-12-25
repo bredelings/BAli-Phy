@@ -927,7 +927,6 @@ namespace Runtime
     Exp apply_env_function(int, std::vector<Exp>);
     const Exp& rpair_first(const Exp&);
     const Exp& rpair_second(const Exp&);
-    int count_lambdas(const Exp&);
     Exp peel_lambdas(const Exp&, int);
 
     int pattern_arity(const Pattern&);

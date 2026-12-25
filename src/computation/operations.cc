@@ -67,17 +67,22 @@ static int bind_function_args(closure& C, const Runtime::Exp& app, const closure
 {
     int n_args_given = app.num_function_args();
     assert(C.has_code());
-    int n_args_needed = Runtime::count_lambdas(C.get_code());
-    if (n_args_needed == 0)
-	throw myexception()<<"Trying to apply non-lambda '"<<C.get_code()<<"'";
-    assert(n_args_needed >= 1);
     assert(n_args_given >= 1);
 
-    int n_args_applied = std::min(n_args_given, n_args_needed);
-    C.set_code(Runtime::peel_lambdas(C.get_code(), n_args_applied));
-    for(int i=0;i<n_args_applied;i++)
-        C.Env.push_back(reg_for_ref(env, app.function_arg(i)));
+    const auto* body = &C.get_code();
+    int n_args_applied = 0;
+    while (n_args_applied < n_args_given)
+    {
+        auto lambda = body->to<Runtime::Lambda>();
+        if (not lambda) break;
+        C.Env.push_back(reg_for_ref(env, app.function_arg(n_args_applied)));
+        body = &lambda->body;
+        n_args_applied++;
+    }
+    if (not n_args_applied)
+        throw myexception()<<"Trying to apply non-lambda '"<<C.get_code()<<"'";
 
+    C.set_code(*body);
     return n_args_applied;
 }
 
