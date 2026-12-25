@@ -83,12 +83,11 @@ extern "C" closure builtin_function_subscript(OperationArgs& Args)
     auto arg0 = Args.evaluate_slot_to_value(0);
     auto& m = arg0.as_<IntMap>();
 
-    if (not m.has_key(key))
+    auto result = m.lookup(key);
+    if (not result)
         throw myexception()<<"IntMap.!: key "<<key<<" not found in map of size "<<m.size();
 
-    int result_reg = m[key];
-
-    return {R::IndexVar(0), {result_reg}};
+    return {R::IndexVar(0), {*result}};
 }
 
 extern "C" closure builtin_function_map(OperationArgs& Args)
