@@ -940,6 +940,47 @@ namespace Runtime
 
     std::ostream& operator<<(std::ostream&, const Exp&);
 
+    // Visit immediate subexpressions, including the expressions inside trimmed bindings.
+    // The caller handles recursion. This traversal carries no information about scope.
+    void for_each_child(const Exp& E, const auto& f)
+    {
+        // Only a function application's head is itself an expression.
+        E.visit([&](const auto& e)
+        {
+            using T = std::decay_t<decltype(e)>;
+
+            if constexpr (std::is_same_v<T, Lambda>)
+            {
+                f(e.body);
+            }
+            else if constexpr (std::is_same_v<T, Let>)
+            {
+                for(const auto& bind: e.binds)
+                    if (auto nonrec = std::get_if<NonRec>(&bind))
+                        f(nonrec->rhs.body);
+                    else
+                        for(const auto& rhs: std::get<Rec>(bind).rhss)
+                            f(rhs.body);
+                f(e.body.body);
+            }
+            else if constexpr (std::is_same_v<T, Case>)
+            {
+                f(e.object);
+                for(const auto& alt: e.alts)
+                    f(alt.body.body);
+            }
+            else if constexpr (std::is_same_v<T, FunctionApp> or
+                               std::is_same_v<T, ConstructorApp> or
+                               std::is_same_v<T, OperationApp>)
+            {
+                if constexpr (std::is_same_v<T, FunctionApp>)
+                    f(e.head);
+                for(const auto& arg: e.args)
+                    f(arg);
+            }
+        });
+    }
+
     void check_invariants(const Exp&);
     void check_no_reg_refs(const Exp&);
     void check_translated(const Exp&);

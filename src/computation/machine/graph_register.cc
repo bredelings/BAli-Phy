@@ -2109,50 +2109,15 @@ void reg_heap::check_reg_vars_are_pinned(const Runtime::Exp& E) const
     if (not E)
         return;
 
-    E.visit([&](const auto& e)
+    if (auto ref = E.to<Runtime::RegRef>())
     {
-        using T = std::decay_t<decltype(e)>;
-
-        if constexpr (std::is_same_v<T, Runtime::RegRef>)
-        {
-            int r = e.target;
-            assert(regs.is_valid_address(r));
-            assert(regs.is_used(r));
-            assert(reg_is_pinned(r));
-        }
-        else if constexpr (std::is_same_v<T, Runtime::Lambda>)
-        {
-            check_reg_vars_are_pinned(e.body);
-        }
-        else if constexpr (std::is_same_v<T, Runtime::Let>)
-        {
-            for(const auto& bind: e.binds)
-                if (auto nonrec = std::get_if<Runtime::NonRec>(&bind))
-                    check_reg_vars_are_pinned(nonrec->rhs.body);
-                else
-                    for(const auto& rhs: std::get<Runtime::Rec>(bind).rhss)
-                        check_reg_vars_are_pinned(rhs.body);
-            check_reg_vars_are_pinned(e.body.body);
-        }
-        else if constexpr (std::is_same_v<T, Runtime::Case>)
-        {
-            check_reg_vars_are_pinned(e.object);
-            for(const auto& alt: e.alts)
-                check_reg_vars_are_pinned(alt.body.body);
-        }
-        else if constexpr (std::is_same_v<T, Runtime::FunctionApp>)
-        {
-            check_reg_vars_are_pinned(e.head);
-            for(const auto& arg: e.args)
-                check_reg_vars_are_pinned(arg);
-        }
-        else if constexpr (std::is_same_v<T, Runtime::ConstructorApp> or
-                           std::is_same_v<T, Runtime::OperationApp>)
-        {
-            for(const auto& arg: e.args)
-                check_reg_vars_are_pinned(arg);
-        }
-    });
+        int r = ref->target;
+        assert(regs.is_valid_address(r));
+        assert(regs.is_used(r));
+        assert(reg_is_pinned(r));
+    }
+    else
+        Runtime::for_each_child(E, [&](const Runtime::Exp& child) { check_reg_vars_are_pinned(child); });
 }
 
 void reg_heap::set_C(int R, closure&& C)

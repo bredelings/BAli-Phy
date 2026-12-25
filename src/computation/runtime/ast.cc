@@ -607,49 +607,19 @@ namespace Runtime
 #endif
     }
 
+    // The structural check already traversed the tree. Check only the excluded node here.
+    template<typename T>
+    static void check_absent(const Exp& E)
+    {
+        if (E.to<T>()) std::abort();
+        for_each_child(E, check_absent<T>);
+    }
+
     void check_no_reg_refs(const Exp& E)
     {
 #ifndef NDEBUG
         check_invariants(E);
-
-        E.visit([](const auto& e)
-        {
-            using T = std::decay_t<decltype(e)>;
-
-            if constexpr (std::is_same_v<T, RegRef>)
-            {
-                std::abort();
-            }
-            else if constexpr (std::is_same_v<T, Lambda>)
-            {
-                check_no_reg_refs(e.body);
-            }
-            else if constexpr (std::is_same_v<T, Let>)
-            {
-                for(const auto& bind: e.binds)
-                    if (auto nonrec = std::get_if<NonRec>(&bind))
-                        check_no_reg_refs(nonrec->rhs.body);
-                    else
-                        for(const auto& rhs: std::get<Rec>(bind).rhss)
-                            check_no_reg_refs(rhs.body);
-                check_no_reg_refs(e.body.body);
-            }
-            else if constexpr (std::is_same_v<T, Case>)
-            {
-                check_no_reg_refs(e.object);
-                for(const auto& alt: e.alts)
-                    check_no_reg_refs(alt.body.body);
-            }
-            else if constexpr (std::is_same_v<T, FunctionApp> or
-                               std::is_same_v<T, ConstructorApp> or
-                               std::is_same_v<T, OperationApp>)
-            {
-                if constexpr (std::is_same_v<T, FunctionApp>)
-                    check_no_reg_refs(e.head);
-                for(const auto& arg: e.args)
-                    check_no_reg_refs(arg);
-            }
-        });
+        check_absent<RegRef>(E);
 #endif
     }
 
@@ -657,45 +627,7 @@ namespace Runtime
     {
 #ifndef NDEBUG
         check_invariants(E);
-
-        E.visit([](const auto& e)
-        {
-            using T = std::decay_t<decltype(e)>;
-
-            if constexpr (std::is_same_v<T, GlobalVar>)
-            {
-                std::abort();
-            }
-            else if constexpr (std::is_same_v<T, Lambda>)
-            {
-                check_translated(e.body);
-            }
-            else if constexpr (std::is_same_v<T, Let>)
-            {
-                for(const auto& bind: e.binds)
-                    if (auto nonrec = std::get_if<NonRec>(&bind))
-                        check_translated(nonrec->rhs.body);
-                    else
-                        for(const auto& rhs: std::get<Rec>(bind).rhss)
-                            check_translated(rhs.body);
-                check_translated(e.body.body);
-            }
-            else if constexpr (std::is_same_v<T, Case>)
-            {
-                check_translated(e.object);
-                for(const auto& alt: e.alts)
-                    check_translated(alt.body.body);
-            }
-            else if constexpr (std::is_same_v<T, FunctionApp> or
-                               std::is_same_v<T, ConstructorApp> or
-                               std::is_same_v<T, OperationApp>)
-            {
-                if constexpr (std::is_same_v<T, FunctionApp>)
-                    check_translated(e.head);
-                for(const auto& arg: e.args)
-                    check_translated(arg);
-            }
-        });
+        check_absent<GlobalVar>(E);
 #endif
     }
 }
