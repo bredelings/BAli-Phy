@@ -404,7 +404,8 @@ fs::path module_loader::find_plugin(const string& plugin_name) const
 
 #include <dlfcn.h>
 
-std::string function_prefix(const std::string& call_conv)
+// Loading a builtin and reporting its exported symbol must use the same calling convention.
+std::string builtin_function_prefix(const std::string& call_conv)
 {
     if (call_conv == "bpcall")
         return "builtin_function_";
@@ -439,7 +440,7 @@ void* module_loader::load_builtin_ptr(const string& plugin_name, const string& s
 {
     // Presumably on windows we don't need to search separately for ".DLL", since the FS isn't case sensitive.
     auto filename = find_plugin(plugin_name);
-    auto exported_symbol_name = function_prefix(call_conv) + symbol_name;
+    auto exported_symbol_name = builtin_function_prefix(call_conv) + symbol_name;
 
     auto op = tuple<string,string>(plugin_name, exported_symbol_name);
     if (not cached_builtins.count(op))

@@ -108,12 +108,7 @@ static string tidy_type(const Type& type)
 
 static string ffi_cpp_symbol(const Hs::CompiledForeignInfo& info)
 {
-    string prefix;
-    if (info.call_conv == "ecall")
-        prefix = "simple_function_";
-    else
-        prefix = "builtin_function_";
-    return info.plugin_name + ":" + prefix + info.symbol_name;
+    return info.plugin_name + ":" + builtin_function_prefix(info.call_conv) + info.symbol_name;
 }
 
 static void print_ffi_slots(ostream& out,

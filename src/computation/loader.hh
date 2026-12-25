@@ -16,6 +16,8 @@ class Module;
 class CompiledModule;
 class Program;
 
+std::string builtin_function_prefix(const std::string& call_conv);
+
 class module_loader: public simplifier_options
 {
     // Source and parser diagnostics can be reused across Programs without retaining compiled objects.
