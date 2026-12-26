@@ -52,24 +52,8 @@ extern "C" closure builtin_function_getVerbosity(OperationArgs&)
     return log_verbose;
 }
 
-// Decode ExitCode and unwind to the top-level runner; this must not terminate inside evaluation.
+// Unwind to the top-level runner so the machine can finish cleaning up on exit.
 extern "C" closure builtin_function_exitWithRaw(OperationArgs& Args)
 {
-    const closure& exit_code = Args.evaluate_reg_to_closure(Args.reg_for_slot(0));
-    auto constructor = exit_code.get_code().to<Runtime::ConstructorApp>();
-    if (not constructor)
-        throw myexception()<<"exitWithRaw: expected an ExitCode constructor";
-
-    if (constructor->head.name() == "System.Exit.ExitSuccess" and constructor->head.n_args() == 0)
-        throw requested_exit{0};
-    if (constructor->head.name() == "System.Exit.ExitFailure" and constructor->head.n_args() == 1)
-    {
-        int status_reg = exit_code.reg_for_constructor_slot(0);
-        int status = Args.evaluate_reg_to_closure(status_reg).get_code().as_cpp_int();
-        if (status == 0)
-            throw error_exception("exitWith: invalid argument (ExitFailure 0)");
-        throw requested_exit{status};
-    }
-
-    throw myexception()<<"exitWithRaw: invalid ExitCode constructor '"<<constructor->head.print()<<"'";
+    throw requested_exit{Args.evaluate_slot_to_value(0).as_cpp_int()};
 }

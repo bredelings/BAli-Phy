@@ -1,6 +1,7 @@
 {-# LANGUAGE NoImplicitPrelude #-}
 module System.Exit (ExitCode(..), exitWith, exitSuccess, exitFailure) where
 
+import Compiler.Error (error)
 import Compiler.IO
 import Data.Eq
 import Data.Ord
@@ -10,10 +11,15 @@ import Text.Show
 data ExitCode = ExitSuccess | ExitFailure Int
     deriving (Eq, Ord, Read, Show)
 
-foreign import bpcall "Environment:" exitWithRaw :: ExitCode -> IO a
+foreign import bpcall "Environment:" exitWithRaw :: Int -> IO a
 
 exitWith :: ExitCode -> IO a
-exitWith = exitWithRaw
+exitWith code = exitWithRaw (status code)
+    where
+      status ExitSuccess = 0#
+      status (ExitFailure n)
+          | n == 0#   = error "exitWith: invalid argument (ExitFailure 0)"
+          | otherwise = n
 
 exitSuccess :: IO a
 exitSuccess = exitWith ExitSuccess
