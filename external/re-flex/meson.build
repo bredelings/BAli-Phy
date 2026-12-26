@@ -11,7 +11,8 @@ reflex_lib = static_library('reflex_runtime',
   'lib/utf8.cpp',
   'lib/simd.cpp',
   include_directories: reflex_inc,
-  cpp_args: ['-UHAVE_CONFIG_H'],
+  # RE-flex checks both EAGAIN and EWOULDBLOCK, which have the same value on Linux.
+  cpp_args: ['-UHAVE_CONFIG_H'] + cpp.get_supported_arguments(['-Wno-logical-op']),
   install: false)
 
 reflex_dep = declare_dependency(
