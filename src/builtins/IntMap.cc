@@ -4,7 +4,6 @@
 #include "computation/operation.hh"
 #include "computation/runtime/ast.hh"
 #include "Vector.hh"
-#include "builtins/haskell-list-input.hh"
 #include "util/dense-matrix.hh"
 
 #include "computation/machine/gcobject.hh"
@@ -450,29 +449,20 @@ namespace
         return values;
     }
 
-    // The parent USEs determine which entries exist. Returning a block gives those
-    // entries fixed USE edges in a child if the selection can change. The environment
-    // and the new binders have the same order, hence the same de Bruijn indices.
-    closure use_entries(closure::Env_t entries)
+    // The payload's map determines the order of its values. The first input is the
+    // already observed map, and the following inputs are exactly its entries.
+    closure pack_map(const ValueArgs& args)
     {
-        static const object_ptr<const Operation> pack = new Operation(pack_values, "IntMap:packValues");
-        if (entries.empty())
-            return new R::RVector;
-
-        R::UseForceBlock block;
-        R::OperationApp body(pack);
-        block.inputs.reserve(entries.size());
-        body.args.reserve(entries.size());
-        for (int i = checked_cpp_int(entries.size()); i > 0; --i)
-        {
-            block.inputs.emplace_back(use_force_mode::use, R::IndexVar(i-1));
-            body.args.emplace_back(R::IndexVar(i-1));
-        }
-        block.body = std::move(body);
-        closure result(std::move(block));
-        result.Env = std::move(entries);
+        const auto& map = args.value(0).as_<IntMap>();
+        object_ptr<R::RIntMap> result(new R::RIntMap);
+        int slot = 1;
+        for (const auto& [key, _]: map)
+            result->emplace(key, args.value(slot++));
         return result;
     }
+
+    const object_ptr<const Operation> pack_vector_entries = new Operation(pack_values, "IntMap:packValues");
+    const object_ptr<const Operation> pack_map_entries = new Operation(pack_map, "IntMap:packMap");
 }
 
 // Parallel selections on different maps must follow the same set traversal order.
@@ -484,7 +474,7 @@ extern "C" closure value_function_restrictKeysToVector(const ValueArgs& args)
     entries.reserve(keys.size());
     for (auto key: keys)
         entries.push_back(map[key]);
-    return use_entries(std::move(entries));
+    return make_use_force_block(std::move(entries), use_force_mode::use, pack_vector_entries);
 }
 
 extern "C" closure value_function_withoutKeys(const ValueArgs& args)
@@ -524,16 +514,26 @@ extern "C" closure value_function_ekeysSet(const ValueArgs& args)
     return keys;
 }
 
-// IM.elems follows the native key order of this same map. Pair each key with
-// the WHNF supplied by the Haskell traversal, leaving no machine references.
+// The map may change. Its value and the entry registers it selects remain
+// fixed in the returned block, even if the values at those entries change.
 extern "C" closure value_function_exportIntMap(const ValueArgs& args)
 {
     const auto& map = args.value(0).as_<IntMap>();
-    auto values = read_reversed_list(args, 1);
-    assert(map.size() == values.size());
-    object_ptr<R::RIntMap> result(new R::RIntMap);
-    auto next = values.begin();
-    for (const auto& [key, _]: map)
-        result->emplace(key, args.value_at(*next++).get_code());
-    return result;
+    closure::Env_t entries;
+    entries.reserve(1 + map.size());
+    entries.push_back(args.retain_used_value(0));
+    for (auto [_, r]: map)
+        entries.push_back(r);
+    return make_use_force_block(std::move(entries), use_force_mode::use, pack_map_entries);
+}
+
+// Use all entry registers in native key order, as in keys and elems.
+extern "C" closure value_function_toVector(const ValueArgs& args)
+{
+    const auto& map = args.value(0).as_<IntMap>();
+    closure::Env_t entries;
+    entries.reserve(map.size());
+    for (auto [_, r]: map)
+        entries.push_back(r);
+    return make_use_force_block(std::move(entries), use_force_mode::use, pack_vector_entries);
 }

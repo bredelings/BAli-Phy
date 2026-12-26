@@ -69,4 +69,28 @@ public:
     int allocate(closure&& c) const { return reduction.allocate(std::move(c)); }
 };
 
+// The caller has determined which registers to demand. Returning a block gives
+// them fixed edges in a child if the selection can change. The environment and
+// the new binders have the same order, hence the same de Bruijn indices.
+inline closure make_use_force_block(closure::Env_t entries, use_force_mode mode,
+                                    const object_ptr<const Operation>& operation)
+{
+    R::OperationApp body(operation);
+    if (entries.empty())
+        return closure(std::move(body));
+
+    R::UseForceBlock block;
+    block.inputs.reserve(entries.size());
+    body.args.reserve(entries.size());
+    for (int i = checked_cpp_int(entries.size()); i > 0; --i)
+    {
+        block.inputs.emplace_back(mode, R::IndexVar(i-1));
+        body.args.emplace_back(R::IndexVar(i-1));
+    }
+    block.body = std::move(body);
+    closure result(std::move(block));
+    result.Env = std::move(entries);
+    return result;
+}
+
 #endif
