@@ -58,14 +58,8 @@ struct Step
 
     int call = 0;
 
-    // NOTE: There is a space-time trade-off in the number of use/force edges here.
-    //       However, small_vector< ,1> takes little or no extra space, and noticeably saves time.
-
     /// Does C reduce to another reg that we need to evaluate to get the true value?
     std::optional<std::tuple<int,int,int>> call_edge;
-
-    /// Dependent USE/FORCE edges discovered while executing this step.
-    boost::container::small_vector<use_force_edge, 2> used_forced_regs;
 
     boost::container::small_vector< int, 2 > created_regs;
 
@@ -150,9 +144,6 @@ public:
     /// Which regs (reg,edge-index) USE this reg?
     boost::container::small_vector<std::pair<int,int>, 2> used_by_reg;
 
-    /// Which steps (step,edge-index) dynamically USE this reg?
-    boost::container::small_vector<std::pair<int,int>, 2> used_by_step;
-
     /// Which reduction values made use of the value of this expression (via call)
     boost::container::small_vector<int, 5> called_by;
 
@@ -195,9 +186,9 @@ typedef std::variant<set_op, interchange_op> set_interchange_op;
 constexpr int unshare_result_bit = 1;
 constexpr int unshare_step_bit   = 2;
 constexpr int unshare_count_bit  = 3;
-// An invalid step had its demands removed, or a valid step's only demand (its call)
-// was deferred. Evaluation counts the demands as it replays or follows the step.
-constexpr int step_edges_uncounted_bit = 4;
+// This call's count was deferred or removed during unsharing. If the source
+// keeps the call, evaluating it must supply the missing count.
+constexpr int call_uncounted_bit = 4;
 // This bit can only be set if unshare_result_bit was originally set.
 // If we don't follow this rule, it could be set on regs not in unshared_regs,
 //   and then it might not get cleared.
@@ -263,9 +254,7 @@ private:
 
     bool reg_is_called_by(int, int) const;
     bool reg_is_used_by_reg(int, int) const;
-    bool reg_is_used_by_step(int, int) const;
     bool reg_is_forced_by(int, int) const;
-    bool reg_is_forced_by_step(int, int) const;
 
     void allocate_identifiers_for_program();
 
@@ -316,8 +305,6 @@ public:
 
     void set_used_reg(int r1, int r2);
     int set_forced_reg(int r1, int r2);
-    void set_used_reg_for_step(int s1, int r2);
-    int set_forced_reg_for_step(int s1, int r2);
     void set_call(int s, int r2, bool = false);
     void destroy_step_and_created_regs(int s);
     void destroy_all_computations_in_token(int t);
@@ -845,9 +832,9 @@ public:
     void find_unshared_regs(std::vector<int>&, std::vector<int>&, int t);
     void tweak_deltas_and_unshare_bits(int t);
     void reroot_at_token_with_tweaked_deltas_and_bits(int t);
-    void increment_counts_from_new_step_demands();
+    void increment_counts_from_new_calls();
     void evaluate_unconditional_regs(const std::vector<int>& unshared_regs);
-    void decrement_counts_from_invalid_step_demands(const std::vector<int>&, std::vector<int>&);
+    void decrement_counts_from_invalid_calls(const std::vector<int>&, std::vector<int>&);
     void evaluate_forced_invalid_regs(const std::vector<int>&);
     void cleanup_count_deltas_and_bits();
     void remove_zero_count_regs(const std::vector<int>&, const std::vector<int>&);

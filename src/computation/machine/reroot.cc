@@ -223,7 +223,6 @@ void reg_heap::check_created_regs_unshared(int t)
  *  and then restart the inner loop to invalidate downstream steps and results.
  * result <-- called_by -- result
  * result <-- used_by_reg  --- (step,result)
- * result <-- used_by_step --- step
  *                         step <--- created_by --- reg <---located-at-- (step,result)
  */
 
@@ -334,14 +333,9 @@ void reg_heap::unshare_regs1(int t)
             if (int r2 = steps[s2].source_reg; prog_steps[r2] == s2)
                 unshare_result(r2);
 
-        // Look at steps that USE the reg in the root (that has overridden result in t)
+        // Invalidate steps of registers that USE the changed result.
         for(auto& [r2,_]: R.used_by_reg)
             if (prog_steps[r2] > 0)
-                unshare_step(r2);
-
-        // Look at steps with dependent USE edges to the changed reg.
-        for(auto& [s2,_]: R.used_by_step)
-            if (int r2 = steps[s2].source_reg; prog_steps[r2] == s2)
                 unshare_step(r2);
     };
 
@@ -478,14 +472,9 @@ void reg_heap::find_unshared_regs(vector<int>& unshared_regs, vector<int>& zero_
             if (int r2 = steps[s2].source_reg; prog_steps[r2] == s2 and has_result1(r2))
                 unshare_result(r2);
 
-        // Look at steps that USE the reg in the root (that has overridden result in t)
+        // Invalidate steps of registers that USE the changed result.
         for(auto& [r2,_]: R.used_by_reg)
             if (prog_steps[r2] > 0 and has_result1(r2))
-                unshare_step(r2);
-
-        // Look at steps with dependent USE edges to the changed reg.
-        for(auto& [s2,_]: R.used_by_step)
-            if (int r2 = steps[s2].source_reg; prog_steps[r2] == s2 and has_result1(r2))
                 unshare_step(r2);
     };
 
@@ -550,7 +539,7 @@ void reg_heap::reroot_at_token_with_tweaked_deltas_and_bits(int t)
     tokens[t2].flags.reset(0);
 }
 
-void reg_heap::increment_counts_from_new_step_demands()
+void reg_heap::increment_counts_from_new_calls()
 {
     int t2 = tokens[root_token].children[0];
     const auto& interchanges = tokens[t2].interchanges;
@@ -570,28 +559,21 @@ void reg_heap::increment_counts_from_new_step_demands()
             prog_unshare[b].flip(interchange_count_changed_bit);
         }
 
-    // Count the demands of a step newly installed at a forced register.
-    auto add_step_demands = [&](int r)
+    // Count the call of a step newly installed at a forced register.
+    auto add_call_count = [&](int r)
     {
-        const auto& step = step_for_reg(r);
-        for(const auto& edge: step.used_forced_regs)
-            inc_count(edge.reg);
-
         // Protect an already forced target before removing old demands. A zero-count
         // target needs evaluation to activate its own demands if this call survives.
-        int call = step.call;
+        int call = call_for_reg(r);
         if (reg_is_constant(call)) return;
         if (reg_is_changeable_or_forcing(call) and reg_is_forced(call))
             inc_count(call);
         else
-        {
-            assert(step.used_forced_regs.empty());
-            prog_unshare[r].set(step_edges_uncounted_bit);
-        }
+            prog_unshare[r].set(call_uncounted_bit);
     };
 
     for(auto [r,_]: tokens[t2].vm_step.delta())
-        if (reg_is_forced(r)) add_step_demands(r);
+        if (reg_is_forced(r)) add_call_count(r);
 
     // Clear each addition once, even if the same register occurs in several swaps.
     for(auto [a,b]: interchanges)
@@ -599,7 +581,7 @@ void reg_heap::increment_counts_from_new_step_demands()
             if (prog_unshare[r].test(interchange_count_changed_bit) and reg_is_forced(r))
             {
                 prog_unshare[r].reset(interchange_count_changed_bit);
-                add_step_demands(r);
+                add_call_count(r);
             }
 }
 
@@ -613,7 +595,7 @@ void reg_heap::evaluate_unconditional_regs(const vector<int>& unshared_regs)
         }
 }
 
-void reg_heap::decrement_counts_from_invalid_step_demands(const vector<int>& unshared_regs, vector<int>& zero_count_regs)
+void reg_heap::decrement_counts_from_invalid_calls(const vector<int>& unshared_regs, vector<int>& zero_count_regs)
 {
     int t2 = tokens[root_token].children[0];
 
@@ -636,26 +618,14 @@ void reg_heap::decrement_counts_from_invalid_step_demands(const vector<int>& uns
             zero_count_regs.push_back(r);
     };
 
-    // Decrement the outgoing demands owned by a step: dependent USE/FORCE
-    // edges first, then the call edge that represents the step result.
-    auto dec_step_demands = [&](int s) -> bool
+    // Constant call targets have no force count to release.
+    auto remove_call_count = [&](int s)
     {
-        bool decremented = false;
-        for(const auto& edge: steps[s].used_forced_regs)
-        {
-            dec_force_count(edge.reg);
-            decremented = true;
-        }
-
         int call = steps[s].call;
         assert(call > 0);
-        if (reg_is_changeable_or_forcing(call))
-        {
-            dec_force_count(call);
-            decremented = true;
-        }
-
-        return decremented;
+        if (not reg_is_changeable_or_forcing(call)) return false;
+        dec_force_count(call);
+        return true;
     };
 
     // The remaining marks identify old contributions to remove. Early evaluation
@@ -665,10 +635,10 @@ void reg_heap::decrement_counts_from_invalid_step_demands(const vector<int>& uns
             if (prog_unshare[r].test(interchange_count_changed_bit))
             {
                 prog_unshare[r].reset(interchange_count_changed_bit);
-                dec_step_demands(prog_steps[r]);
+                remove_call_count(prog_steps[r]);
             }
 
-    // 1. Decrement demands from steps bumped during execution.
+    // 1. Decrement call counts from steps bumped during execution.
     //    A bumped old step owned outgoing counts only if its source was forced
     //    before unsharing started; current force counts are transient here.
     for(auto& [r,s]: vm_step2->delta())
@@ -678,11 +648,11 @@ void reg_heap::decrement_counts_from_invalid_step_demands(const vector<int>& uns
         {
             // But we should only be able to bump old steps here with new valid steps.
             assert(prog_steps[r] > 0);
-            dec_step_demands(s);
+            remove_call_count(s);
         }
     }
 
-    // 2. Decrement demands from invalid steps.
+    // 2. Decrement call counts from invalid steps.
     int n_invalid_control_flow = 0;
     for(int r : unshared_regs)
     {
@@ -690,14 +660,10 @@ void reg_heap::decrement_counts_from_invalid_step_demands(const vector<int>& uns
         // and so excludes e.g. the calls from modifiables.
         if (prog_unshare[r].test(unshare_step_bit))
         {
-            // These regs may still be forced.
-
-            // We tentatively remove counts from the old invalid step-owned demands.
-            // If the step is later retained, step_edges_uncounted_bit tells
-            //   incremental_evaluate2_changeable_() to add those demands back.
-            prog_unshare[r].set(step_edges_uncounted_bit);
+            // If the old step is retained, recount its call during evaluation.
+            prog_unshare[r].set(call_uncounted_bit);
             int s = prog_steps[r];
-            if (dec_step_demands(s))
+            if (remove_call_count(s))
                 n_invalid_control_flow++;
         }
     }
@@ -716,12 +682,12 @@ void reg_heap::decrement_counts_from_invalid_step_demands(const vector<int>& uns
 
         // Invalid steps have already lost their counts. A deferred call may have lost
         // its last incoming demand before evaluation ever counted the call.
-        if (reg_is_changeable(r) and not prog_unshare[r].test(step_edges_uncounted_bit))
+        if (reg_is_changeable(r) and not prog_unshare[r].test(call_uncounted_bit))
         {
             assert(not prog_unshare[r].test(unshare_step_bit));
             int s = prog_steps[r];
             assert(s > 0 and s < steps.size());
-            dec_step_demands(s);
+            remove_call_count(s);
         }
     }
 
@@ -923,15 +889,15 @@ void reg_heap::unshare_regs2(int t)
 
     // 4. Determine which invalid regs we can safely execute.
 
-    // 4a. Increment counts for new step demands, if count > 0
+    // 4a. Count calls from steps newly installed at forced registers.
     //
     //     Add counts from assignments and interchanges to already forced targets.
     //     Other calls will activate their targets when evaluated.
-    //     This must happen before subtracting invalid old step demands, or the
+    //     This must happen before removing the old call counts, or the
     //     forced-invalid scan can temporarily undercount regs demanded by newly
     //     installed steps.
     //
-    increment_counts_from_new_step_demands();
+    increment_counts_from_new_calls();
 
     tokens[t2].flags.set(0);    // Before execution: mark t2 a root-child for execution
 
@@ -944,12 +910,12 @@ void reg_heap::unshare_regs2(int t)
     //
     evaluate_unconditional_regs(unshared_regs);
 
-    // 4c. Decrement counts from bumped and invalid-but-not-bumped step demands
+    // 4c. Remove contributions from the calls of bumped or invalid steps.
     //
     //     We need to know which regs have counts that will not go down to zero
     //       in order to know which ones we are allowed to re-execute.
     //
-    decrement_counts_from_invalid_step_demands(unshared_regs, zero_count_regs);
+    decrement_counts_from_invalid_calls(unshared_regs, zero_count_regs);
 
     // 5. Evaluate all forced invalid regs.
     //

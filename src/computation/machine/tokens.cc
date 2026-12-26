@@ -195,8 +195,7 @@ void reg_heap::destroy_step_and_created_regs(int s)
     {
         // Clearing the reg deallocates RAM used by (For example) cached conditional likelihoods.
 
-        // This removes target-side backrefs for fixed USE edges owned by r.
-        // Dependent USE edges owned by s are cleared below by clear_back_edges_for_step(s).
+        // Remove the reverse edges from registers used by r.
         clear_back_edges_for_reg(r,false);    // We don't need to adjust steps[s].created_regs, since we will destroy steps[s].
 
 	// Unforgettable regs include modifiables with 1 argument.

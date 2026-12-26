@@ -1031,8 +1031,7 @@ map<int,Core::Exp<>> get_names_for_regs(const reg_heap& M)
 // distribute identical demands in argument order only when the multiplicities agree.
 // Otherwise draw from the node so we don't attribute a particular demand to the wrong cell.
 static std::optional<int> demand_port(const reg_heap& C, const vector<std::pair<int,std::optional<int>>>& refs,
-                                      std::span<const use_force_edge> edges, size_t i,
-                                      std::span<const use_force_edge> other_edges)
+                                      std::span<const use_force_edge> edges, size_t i)
 {
     const auto& edge = edges[i];
     boost::container::small_vector<int,2> positions;
@@ -1050,9 +1049,6 @@ static std::optional<int> demand_port(const reg_heap& C, const vector<std::pair<
     if (positions.empty()) return {};
     if (positions.front() == positions.back()) return positions.front();
 
-    for(const auto& other: other_edges)
-        if (other.reg == edge.reg) return {};
-
     size_t count = 0, index = 0;
     for(size_t j = 0; j < edges.size(); ++j)
         if (edges[j].reg == edge.reg)
@@ -1066,7 +1062,7 @@ static std::optional<int> demand_port(const reg_heap& C, const vector<std::pair<
     return positions[index];
 }
 
-// Draw the current root token's register graph, including its fixed and dependent demands.
+// Draw the current root token's register graph, including its USE and FORCE edges.
 void write_dot_graph(const reg_heap& C, std::ostream& o)
 {
     int t = C.get_root_token();
@@ -1131,39 +1127,24 @@ void write_dot_graph(const reg_heap& C, std::ostream& o)
                 });
         }
 
-        const auto& reg_edges = C.regs[R].used_forced_regs;
-        std::span<const use_force_edge> fixed{reg_edges.data(), reg_edges.size()};
-        std::span<const use_force_edge> dependent;
-        if (C.has_step1(R))
-        {
-            const auto& edges = C.step_for_reg(R).used_forced_regs;
-            dependent = {edges.data(), edges.size()};
-        }
-
         // An argument arrow leaves the bottom of its cell, clear of the CALL on the right.
-        auto draw_edge = [&](int target, std::optional<int> position, const char* color = nullptr, bool dashed = false)
+        auto draw_edge = [&](int target, std::optional<int> position, const char* color = nullptr)
         {
             o<<name;
             if (position) o<<":arg"<<*position<<":s";
             o<<" -> n"<<target;
-            if (color) o<<" [color=\""<<color<<"\""<<(dashed ? ",style=dashed" : "")<<"]";
+            if (color) o<<" [color=\""<<color<<"\"]";
             o<<";\n";
         };
 
-        // Color distinguishes USE from FORCE. Dashed edges belong to the current step
-        // and can change when we repeat the reduction.
-        auto draw_demands = [&](std::span<const use_force_edge> edges, std::span<const use_force_edge> others,
-                                bool is_dependent)
+        // Color distinguishes USE from FORCE.
+        const auto& edges = C.regs[R].used_forced_regs;
+        for(size_t i = 0; i < edges.size(); ++i)
         {
-            for(size_t i = 0; i < edges.size(); ++i)
-            {
-                const auto& edge = edges[i];
-                const char* color = edge.mode == use_force_mode::use ? "#007777" : "#770077";
-                draw_edge(edge.reg, demand_port(C, refs, edges, i, others), color, is_dependent);
-            }
-        };
-        draw_demands(fixed, dependent, false);
-        draw_demands(dependent, fixed, true);
+            const auto& edge = edges[i];
+            const char* color = edge.mode == use_force_mode::use ? "#007777" : "#770077";
+            draw_edge(edge.reg, demand_port(C, refs, edges, i), color);
+        }
 
         // A colored arrow also represents the reference. Omit ordinary references to
         // names like fmap and small constants already substituted into the label.
@@ -1171,8 +1152,7 @@ void write_dot_graph(const reg_heap& C, std::ostream& o)
         {
             if (not C.reg_is_used(target)) continue;
             if (replace.count(target) and not C.reg_is_changeable(target)) continue;
-            if (std::ranges::contains(fixed, target, &use_force_edge::reg)) continue;
-            if (std::ranges::contains(dependent, target, &use_force_edge::reg)) continue;
+            if (std::ranges::contains(edges, target, &use_force_edge::reg)) continue;
             draw_edge(target, position);
         }
 

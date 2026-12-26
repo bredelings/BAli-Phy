@@ -1015,9 +1015,9 @@ EvalResult reg_heap::incremental_evaluate2_changeable_(int r)
         int s = step_index_for_reg(r);
         // Even a forced source can have a deferred call. Count its target on demand,
         // after looking through unchangeable redirections.
-        bool deferred = prog_unshare[r].test(step_edges_uncounted_bit);
+        bool deferred = prog_unshare[r].test(call_uncounted_bit);
         auto [call, result] = incremental_evaluate2(steps[s].call, deferred or not reg_is_forced(r));
-        if (deferred) prog_unshare[r].reset(step_edges_uncounted_bit);
+        if (deferred) prog_unshare[r].reset(call_uncounted_bit);
 
 	// If the back-edge has not been set, then we need to update the call to look through
 	// ref_no_force and set the back-edge on the first non-reference if it is changeable.
@@ -1073,7 +1073,7 @@ EvalResult reg_heap::incremental_evaluate2_changeable_(int r)
         int r2 = steps[s].call;
 
         // Restore the old call count only if it was removed during unsharing.
-        auto [call,result] = incremental_evaluate2(r2, prog_unshare[r].test(step_edges_uncounted_bit));
+        auto [call,result] = incremental_evaluate2(r2, prog_unshare[r].test(call_uncounted_bit));
 
         if (prog_unshare[r].test(unshare_result_bit) and regs_maybe_different_value(prog_results[r],result))
             prog_unshare[r].set(different_result_bit);
@@ -1088,7 +1088,7 @@ EvalResult reg_heap::incremental_evaluate2_changeable_(int r)
 
         prog_unshare[r].reset(unshare_result_bit);
         prog_unshare[r].reset(unshare_step_bit);
-        prog_unshare[r].reset(step_edges_uncounted_bit);
+        prog_unshare[r].reset(call_uncounted_bit);
 
         return {r, result};
     }
@@ -1126,7 +1126,7 @@ EvalResult reg_heap::incremental_evaluate2_changeable_(int r)
 
         prog_unshare[r].reset(unshare_result_bit);
         prog_unshare[r].reset(unshare_step_bit);
-        prog_unshare[r].reset(step_edges_uncounted_bit);
+        prog_unshare[r].reset(call_uncounted_bit);
 
         return {r, result};
     }
