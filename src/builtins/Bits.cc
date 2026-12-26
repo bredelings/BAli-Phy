@@ -1,5 +1,4 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
-#include "builtins/haskell-list-input.hh"
 #include "computation/machine/args.hh"
 #include "computation/machine/value-args.hh"
 #include "computation/haskell/ids.hh"
@@ -9,6 +8,7 @@
 
 #include <boost/dynamic_bitset.hpp>
 #include <limits>
+#include <utility>
 #include <bit>
 #include <cstdint>
 #include "computation/haskell/Integer.hh"
@@ -40,76 +40,6 @@ closure truncated_commutative_bitwise(const ValueArgs& args, Apply apply)
     return result;
 }
 
-// Decode one U.Vector Bit constructor and retain its exact packed owner.
-// Bit slices already normalize to offset zero, so the cached length must equal the owner size.
-object_ptr<const bitvector> read_unboxed_bit_vector(OperationArgs& Args, int vector_reg,
-                                                    EdgeContingency contingency)
-{
-    auto vector = Args.evaluate_reg_use_with_contingency(vector_reg, contingency);
-    const closure& vector_closure = Args.memory().closure_at(vector.value_reg);
-    auto constructor = vector_closure.get_code().to<Runtime::ConstructorApp>();
-    if (not constructor or get_unqualified_name(constructor->head.name()) != "V_Bit" or
-        constructor->head.n_args() != 2 or constructor->args.size() != 2)
-        throw myexception()<<"Data.Vector.Unboxed.concat: expected V_Bit, but got "
-                           <<vector_closure.get_code().print();
-
-    int length_reg = vector_closure.reg_for_constructor_slot(0);
-    int owner_reg = vector_closure.reg_for_constructor_slot(1);
-    int length_value_reg = Args.evaluate_reg_use(length_reg, vector.edge_contingency);
-    auto length_value = Args.memory().closure_at(length_value_reg).get_code();
-    if (not length_value.is_int())
-        throw myexception()<<"Data.Vector.Unboxed.concat: V_Bit length is not an Int";
-
-    int owner_value_reg = Args.evaluate_reg_use(owner_reg, vector.edge_contingency);
-    const auto& owner_value = Args.memory().closure_at(owner_value_reg).get_code();
-    auto object_value = owner_value.to<Runtime::ObjectValue>();
-    object_ptr<const bitvector> owner;
-    if (object_value)
-        owner = boost::dynamic_pointer_cast<const bitvector>(object_value->value);
-    if (not owner)
-        throw myexception()<<"Data.Vector.Unboxed.concat: V_Bit owner has the wrong native representation";
-    if (not std::cmp_equal(length_value.as_int(), owner->size()))
-        throw myexception()<<"Data.Vector.Unboxed.concat: V_Bit length does not match its native owner";
-    return owner;
-}
-
-// Append packed inputs at their logical high end, removing each final block's padding.
-// The supplied cached length is checked against the exact packed owners encountered.
-closure concat_unboxed_bit_vectors(OperationArgs& Args)
-{
-    auto count_arg = Args.evaluate_slot_to_value_with_contingency(0);
-    if (not count_arg.value.is_int())
-        throw myexception()<<"Data.Vector.Unboxed.concat: result length is not an Int";
-    int expected_count = count_arg.value.as_cpp_int();
-    if (expected_count < 0)
-        throw myexception()<<"Data.Vector.Unboxed.concat: negative result length "<<expected_count;
-
-    std::size_t total = static_cast<std::size_t>(expected_count);
-    bitvector result;
-    result.reserve(total);
-    std::vector<bitvector::block_type> blocks;
-    auto xs = Args.evaluate_reg_use_with_contingency(Args.reg_for_slot(1), count_arg.edge_contingency);
-
-    // Copy each owner immediately while retaining the shared walker's list and field dependencies.
-    // Resizing after append removes unused high bits before the next owner is added.
-    for_each_haskell_list_element(Args, xs, "Data.Vector.Unboxed.concat",
-        [&](int vector_reg, EdgeContingency contingency)
-        {
-            auto input = read_unboxed_bit_vector(Args, vector_reg, contingency);
-            if (input->size() > total - result.size())
-                throw myexception()<<"Data.Vector.Unboxed.concat: input lengths exceed cached result length";
-            auto old_size = result.size();
-            blocks.resize(input->num_blocks());
-            boost::to_block_range(input->value(), blocks.begin());
-            result.append(blocks.begin(), blocks.end());
-            result.resize(old_size + input->size());
-        });
-
-    if (result.size() != total)
-        throw myexception()<<"Data.Vector.Unboxed.concat: input lengths do not match cached result length";
-    return result;
-}
-
 }
 
 extern "C" closure value_function_empty_bitvector(const ValueArgs& args)
@@ -121,54 +51,56 @@ extern "C" closure value_function_empty_bitvector(const ValueArgs& args)
     return { bitvector(n) };
 }
 
-// Pack exactly the requested number of Boolean list elements, leaving an
-// excess tail unevaluated and rejecting a list that is too short.
-extern "C" closure builtin_function_sized_bitvector_from_list(OperationArgs& Args)
+// Haskell supplies at most the requested number of bits, even for infinite lists.
+extern "C" closure value_function_sized_bitvector_from_list(const ValueArgs& args)
 {
-    auto size_arg = Args.evaluate_slot_to_value_with_contingency(0);
-    int expected_size = size_arg.value.as_cpp_int();
-    if (expected_size < 0)
-        throw myexception()<<"bit vector: negative length "<<expected_size;
+    int count = args.value(0).as_cpp_int();
+    if (count < 0)
+        throw myexception()<<"bit vector: negative length "<<count;
+    const auto& values = args.value(1).as_<R::RVector>();
+    if (not std::cmp_equal(values.size(), count))
+        throw myexception()<<"bit vector: expected "<<count<<" elements, but got "<<values.size();
 
-    bitvector result(expected_size);
-    if (expected_size == 0)
-        return result;
-
-    auto xs = Args.evaluate_reg_use_with_contingency(Args.reg_for_slot(1), size_arg.edge_contingency);
-    for(int index = 0; index < expected_size; index++)
+    bitvector result(count);
+    for (int i = 0; i < count; ++i)
     {
-        const closure& xs_closure = Args.memory().closure_at(xs.value_reg);
-        auto list_cell = xs_closure.get_code().to<Runtime::ConstructorApp>();
-        if (not list_cell)
-            throw myexception()<<"bit vector: expected a list constructor, but got "<<xs_closure.get_code().print();
-
-        const auto& tag = list_cell->head;
-        if (tag.name() == "[]" and tag.n_args() == 0)
-            throw myexception()<<"bit vector: expected "<<expected_size<<" elements, but got "<<index;
-        if (tag.name() != ":" or tag.n_args() != 2)
-            throw myexception()<<"bit vector: expected ':' or '[]', but got "<<tag.print();
-
-        int element = xs_closure.reg_for_constructor_slot(0);
-        auto value_reg = Args.evaluate_reg_use(element, xs.edge_contingency);
-        const auto& value = Args.memory().closure_at(value_reg).get_code();
-        if (R::has_constructor(value, bool_true_name))
-            result.set(index);
-        else if (not R::has_constructor(value, bool_false_name))
-            throw myexception()<<"bit vector: expected a Boolean, but got "<<value.print();
-
-        if (index + 1 < expected_size)
-        {
-            int tail = xs_closure.reg_for_constructor_slot(1);
-            xs = Args.evaluate_reg_use_with_contingency(tail, xs.edge_contingency);
-        }
+        if (R::has_constructor(values[i], bool_true_name))
+            result.set(i);
+        else if (not R::has_constructor(values[i], bool_false_name))
+            throw myexception()<<"bit vector: expected a Boolean, but got "<<values[i].print();
     }
     return result;
 }
 
-// Concatenate exact packed bit-vector owners without unpacking individual bits.
-extern "C" closure builtin_function_concat_bitvectors(OperationArgs& Args)
+// Each input owns exactly its logical bits. Remove the final block's high
+// padding before appending the next input at the logical end of the result.
+extern "C" closure value_function_concat_bitvectors(const ValueArgs& args)
 {
-    return concat_unboxed_bit_vectors(Args);
+    int count = args.value(0).as_cpp_int();
+    if (count < 0)
+        throw myexception()<<"Data.Vector.Unboxed.concat: negative result length "<<count;
+
+    std::size_t total = count;
+    bitvector result;
+    result.reserve(total);
+    std::vector<bitvector::block_type> blocks;
+    for (const auto& view: args.value(1).as_<R::RVector>())
+    {
+        const auto& input = R::rpair_second(view).as_checked<bitvector>();
+        if (not std::cmp_equal(R::rpair_first(view).as_int(), input.size()))
+            throw myexception()<<"Data.Vector.Unboxed.concat: V_Bit length does not match its native owner";
+        if (input.size() > total - result.size())
+            throw myexception()<<"Data.Vector.Unboxed.concat: input lengths exceed cached result length";
+        auto old_size = result.size();
+        blocks.resize(input.num_blocks());
+        boost::to_block_range(input.value(), blocks.begin());
+        result.append(blocks.begin(), blocks.end());
+        result.resize(old_size + input.size());
+    }
+
+    if (result.size() != total)
+        throw myexception()<<"Data.Vector.Unboxed.concat: input lengths do not match cached result length";
+    return result;
 }
 
 // Native index zero is the vector's first element.  Shifting the requested

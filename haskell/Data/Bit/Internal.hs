@@ -14,6 +14,9 @@ import Data.Bits
 import Data.Bool
 import Data.Eq
 import Data.Maybe
+import qualified Data.OldList as List
+import Foreign.Pair (EPair, c_pair)
+import Foreign.Vector (EVector, listToVector)
 import Data.Ord
 import qualified Data.Vector.Unboxed as U
 import Data.Vector.Unboxed.Internal (Vector(..), Unbox(..))
@@ -72,10 +75,10 @@ instance COutput CBitVector
 data instance Vector Bit = V_Bit !Int CBitVector
 
 foreign import vcall @U "Bits:empty_bitvector" emptyBitVectorNative :: Int -> CBitVector
--- Bit is a newtype, so raw list elements reach C++ as their underlying Bool
--- constructors without allocating a second mapped list spine.
-foreign import bpcall "Bits:sized_bitvector_from_list" bitVectorFromListNative :: Int -> [Bit] -> CBitVector
-foreign import bpcall "Bits:concat_bitvectors" concatBitVectorsNative :: Int -> [Vector Bit] -> CBitVector
+foreign import vcall @U "Bits:sized_bitvector_from_list"
+    bitVectorFromListNative :: Int -> EVector Bool -> CBitVector
+foreign import vcall @U "Bits:concat_bitvectors"
+    concatBitVectorsNative :: Int -> EVector (EPair Int CBitVector) -> CBitVector
 foreign import vcall @U "Bits:slice" sliceBitVectorNative :: CBitVector -> Int -> Int -> CBitVector
 foreign import ecall "Bits:test_bit" testBitVectorNative :: CBitVector -> Int -> Bool
 foreign import ecall "Bits:size" bitVectorSizeNative :: CBitVector -> Int
@@ -96,10 +99,14 @@ instance Unbox Bit where
     basicUnsafeSlice start count (V_Bit total owner)
         | start == 0 && count == total = V_Bit total owner
         | otherwise = V_Bit count (sliceBitVectorNative owner start count)
-    basicFromListN count values = V_Bit count (bitVectorFromListNative count values)
+    basicFromListN count values =
+        V_Bit count (bitVectorFromListNative count (listToVector (List.map unBit (List.take count values))))
     basicReplicate count (Bit False) = V_Bit count (emptyBitVectorNative count)
     basicReplicate count (Bit True) = V_Bit count (complementBitVectorNative (emptyBitVectorNative count))
-    basicConcatN count values = V_Bit count (concatBitVectorsNative count values)
+    basicConcatN count values =
+        V_Bit count (concatBitVectorsNative count (listToVector (List.map view values)))
+      where
+        view (V_Bit n owner) = c_pair n owner
 
 -- Wrap a complete native owner and cache its physical size as the authoritative
 -- logical length of the new unboxed vector.
