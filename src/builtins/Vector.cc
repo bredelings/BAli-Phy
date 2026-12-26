@@ -4,7 +4,7 @@
 #include <limits>
 #include "Vector.hh"
 #include "builtins/haskell-list-input.hh"
-#include "computation/machine/stacked-register-roots.hh"
+#include "computation/machine/gcobject.hh"
 #include "computation/operation.hh"
 #include "util/myexception.hh"
 #include "util/utf8.hh"
@@ -107,253 +107,20 @@ extern "C" closure value_function_boxedFromReversedPrefix(const ValueArgs& args)
     return make_boxed_vector(std::move(elements));
 }
 
-// Build a boxed Vector from linear (Int,value) associations, retaining lazy
-// value registers and letting each later duplicate overwrite the earlier one.
-extern "C" closure builtin_function_boxedFromIndexedList(OperationArgs& Args)
+// Haskell resolves duplicate updates in source order. Copy the vector once
+// and replace the affected registers without demanding the stored values.
+extern "C" closure value_function_boxedReplaceFromMap(const ValueArgs& args)
 {
-    int length = Args.evaluate_slot_to_value(0).as_cpp_int();
-    if (length < 0)
-        throw myexception()<<"Data.Vector.Internal.fromIndexedList: negative length "
-                           <<length;
-
-    int default_reg = Args.reg_for_slot(1);
-    closure::Env_t elements(length, default_reg);
-    stacked_register_roots roots(Args.memory());
-    auto xs = Args.evaluate_slot_use_with_contingency(2);
-
-    while(true)
+    auto elements = boxed_vector_element_regs(args.value_closure(0));
+    const auto& updates = args.value(1).as_<IntMap>();
+    for (const auto& [index, r]: updates)
     {
-        const closure& xs_closure = Args.memory().closure_at(xs.value_reg);
-        auto list_cell = xs_closure.get_code().to<Runtime::ConstructorApp>();
-        if (not list_cell)
-            throw myexception()<<"Data.Vector.Internal.fromIndexedList: expected a list "
-                               <<"constructor, but got "
-                               <<xs_closure.get_code().print();
-
-        const auto& list_tag = list_cell->head;
-        if (list_tag.name() == "[]" and list_tag.n_args() == 0 and
-            list_cell->args.empty())
-            return make_boxed_vector(std::move(elements));
-        if (list_tag.name() != ":" or list_tag.n_args() != 2 or
-            list_cell->args.size() != 2)
-            throw myexception()<<"Data.Vector.Internal.fromIndexedList: expected ':' or "
-                               <<"'[]', but got "<<list_tag.print();
-
-        auto association_reg = xs_closure.reg_for_code(list_cell->args[0]);
-        auto tail_reg = xs_closure.reg_for_code(list_cell->args[1]);
-        if (not association_reg or not tail_reg)
-            throw myexception()<<"Data.Vector.Internal.fromIndexedList: malformed ':' "
-                               <<"constructor";
-
-        // Capture the list registers before evaluating the association, since
-        // that evaluation can invalidate the xs_closure reference.
-        auto association = Args.evaluate_reg_use_with_contingency(
-            *association_reg, xs.edge_contingency);
-        const closure& association_closure =
-            Args.memory().closure_at(association.value_reg);
-        auto pair = association_closure.get_code().to<Runtime::ConstructorApp>();
-        if (not pair or pair->head.name() != "(,)" or
-            pair->head.n_args() != 2 or pair->args.size() != 2)
-            throw myexception()<<"Data.Vector.Internal.fromIndexedList: expected an "
-                               <<"(Int,value) pair";
-
-        auto index_reg = association_closure.reg_for_code(pair->args[0]);
-        auto value_reg = association_closure.reg_for_code(pair->args[1]);
-        if (not index_reg or not value_reg)
-            throw myexception()<<"Data.Vector.Internal.fromIndexedList: malformed pair "
-                               <<"constructor";
-
-        // Root the lazy value before evaluating the index; evaluating it here
-        // would make array construction unnecessarily strict in elements.
-        roots.add(*value_reg);
-        int evaluated_index = Args.evaluate_reg_use(
-            *index_reg, association.edge_contingency);
-        const auto& index_value = Args.memory().closure_at(evaluated_index).get_code();
-        if (not index_value.is_int())
-            throw myexception()<<"Data.Vector.Internal.fromIndexedList: association index "
-                               <<"is not an Int";
-        int index = index_value.as_cpp_int();
-        if (index < 0 or index >= length)
-            throw myexception()<<"Data.Vector.Internal.fromIndexedList: index "<<index
-                               <<" is outside vector length "<<length;
-
-        elements[index] = *value_reg;
-        xs = Args.evaluate_reg_use_with_contingency(
-            *tail_reg, xs.edge_contingency);
+        if (index < 0 or static_cast<std::size_t>(index) >= elements.size())
+            throw myexception()<<"Data.Vector.Internal: index "<<index
+                               <<" is outside vector length "<<elements.size();
+        elements[index] = r;
     }
-}
-
-// Copy a boxed Vector once and replace indexed slots from a complete Haskell
-// association list, retaining each replacement value as an unevaluated reg.
-extern "C" closure builtin_function_boxedReplaceIndexed(OperationArgs& Args)
-{
-    const closure& base = Args.evaluate_reg_to_closure(Args.reg_for_slot(0));
-    const auto& base_elements = boxed_vector_element_regs(base);
-    int length = static_cast<int>(base_elements.size());
-    closure::Env_t elements(base_elements.begin(), base_elements.end());
-
-    // The copied base registers are local C++ state, so root each one before
-    // evaluating the independently supplied association list.
-    stacked_register_roots roots(Args.memory());
-    for(int reg: elements)
-        roots.add(reg);
-
-    auto xs = Args.evaluate_slot_use_with_contingency(1);
-    while(true)
-    {
-        const closure& xs_closure = Args.memory().closure_at(xs.value_reg);
-        auto list_cell = xs_closure.get_code().to<Runtime::ConstructorApp>();
-        if (not list_cell)
-            throw myexception()<<"Data.Vector.Internal.replaceIndexed: expected a list "
-                               <<"constructor, but got "
-                               <<xs_closure.get_code().print();
-
-        const auto& list_tag = list_cell->head;
-        if (list_tag.name() == "[]" and list_tag.n_args() == 0 and
-            list_cell->args.empty())
-            return make_boxed_vector(std::move(elements));
-        if (list_tag.name() != ":" or list_tag.n_args() != 2 or
-            list_cell->args.size() != 2)
-            throw myexception()<<"Data.Vector.Internal.replaceIndexed: expected ':' or "
-                               <<"'[]', but got "<<list_tag.print();
-
-        auto association_reg = xs_closure.reg_for_code(list_cell->args[0]);
-        auto tail_reg = xs_closure.reg_for_code(list_cell->args[1]);
-        if (not association_reg or not tail_reg)
-            throw myexception()<<"Data.Vector.Internal.replaceIndexed: malformed ':' "
-                               <<"constructor";
-
-        // Capture the list registers before evaluating the association, since
-        // that evaluation can invalidate the xs_closure reference.  Keep the
-        // tail rooted through index evaluation before following it.
-        roots.add(*tail_reg);
-        auto association = Args.evaluate_reg_use_with_contingency(
-            *association_reg, xs.edge_contingency);
-        const closure& association_closure =
-            Args.memory().closure_at(association.value_reg);
-        auto pair = association_closure.get_code().to<Runtime::ConstructorApp>();
-        if (not pair or pair->head.name() != "(,)" or
-            pair->head.n_args() != 2 or pair->args.size() != 2)
-            throw myexception()<<"Data.Vector.Internal.replaceIndexed: expected an "
-                               <<"(Int,value) pair";
-
-        auto index_reg = association_closure.reg_for_code(pair->args[0]);
-        auto value_reg = association_closure.reg_for_code(pair->args[1]);
-        if (not index_reg or not value_reg)
-            throw myexception()<<"Data.Vector.Internal.replaceIndexed: malformed pair "
-                               <<"constructor";
-
-        // Keep the lazy replacement alive while evaluating its index and all
-        // later associations, without evaluating the replacement itself.
-        roots.add(*value_reg);
-        int evaluated_index = Args.evaluate_reg_use(
-            *index_reg, association.edge_contingency);
-        const auto& index_value = Args.memory().closure_at(evaluated_index).get_code();
-        if (not index_value.is_int())
-            throw myexception()<<"Data.Vector.Internal.replaceIndexed: association index "
-                               <<"is not an Int";
-        int index = index_value.as_cpp_int();
-        if (index < 0 or index >= length)
-            throw myexception()<<"Data.Vector.Internal.replaceIndexed: index "<<index
-                               <<" is outside vector length "<<length;
-
-        elements[index] = *value_reg;
-        xs = Args.evaluate_reg_use_with_contingency(
-            *tail_reg, xs.edge_contingency);
-    }
-}
-
-// Copy a boxed Vector and accumulate indexed associations in source order,
-// forcing every combine result before it can feed a later duplicate index.
-extern "C" closure builtin_function_boxedAccumIndexed(OperationArgs& Args)
-{
-    int combine_reg = Args.reg_for_slot(0);
-    const closure& base = Args.evaluate_reg_to_closure(Args.reg_for_slot(1));
-    const auto& base_elements = boxed_vector_element_regs(base);
-    int length = static_cast<int>(base_elements.size());
-    closure::Env_t elements(base_elements.begin(), base_elements.end());
-
-    // Root the copied base registers before association and combine evaluation
-    // can grow or collect the machine heap.
-    stacked_register_roots roots(Args.memory());
-    for(int reg: elements)
-        roots.add(reg);
-
-    auto xs = Args.evaluate_slot_use_with_contingency(2);
-    while(true)
-    {
-        const closure& xs_closure = Args.memory().closure_at(xs.value_reg);
-        auto list_cell = xs_closure.get_code().to<Runtime::ConstructorApp>();
-        if (not list_cell)
-            throw myexception()<<"Data.Vector.Internal.accumIndexed: expected a list "
-                               <<"constructor, but got "
-                               <<xs_closure.get_code().print();
-
-        const auto& list_tag = list_cell->head;
-        if (list_tag.name() == "[]" and list_tag.n_args() == 0 and
-            list_cell->args.empty())
-            return make_boxed_vector(std::move(elements));
-        if (list_tag.name() != ":" or list_tag.n_args() != 2 or
-            list_cell->args.size() != 2)
-            throw myexception()<<"Data.Vector.Internal.accumIndexed: expected ':' or "
-                               <<"'[]', but got "<<list_tag.print();
-
-        auto association_reg = xs_closure.reg_for_code(list_cell->args[0]);
-        auto tail_reg = xs_closure.reg_for_code(list_cell->args[1]);
-        if (not association_reg or not tail_reg)
-            throw myexception()<<"Data.Vector.Internal.accumIndexed: malformed ':' "
-                               <<"constructor";
-
-        // Capture the list registers before evaluating the association, since
-        // that evaluation can invalidate the xs_closure reference.  Keep the
-        // tail rooted through index and combine evaluation before following it.
-        roots.add(*tail_reg);
-        auto association = Args.evaluate_reg_use_with_contingency(
-            *association_reg, xs.edge_contingency);
-        const closure& association_closure =
-            Args.memory().closure_at(association.value_reg);
-        auto pair = association_closure.get_code().to<Runtime::ConstructorApp>();
-        if (not pair or pair->head.name() != "(,)" or
-            pair->head.n_args() != 2 or pair->args.size() != 2)
-            throw myexception()<<"Data.Vector.Internal.accumIndexed: expected an "
-                               <<"(Int,value) pair";
-
-        auto index_reg = association_closure.reg_for_code(pair->args[0]);
-        auto value_reg = association_closure.reg_for_code(pair->args[1]);
-        if (not index_reg or not value_reg)
-            throw myexception()<<"Data.Vector.Internal.accumIndexed: malformed pair "
-                               <<"constructor";
-
-        // Root the new value without forcing it before evaluating the index.
-        // The combine function determines how much of old and new it needs.
-        roots.add(*value_reg);
-        int evaluated_index = Args.evaluate_reg_use(
-            *index_reg, association.edge_contingency);
-        const auto& index_value = Args.memory().closure_at(evaluated_index).get_code();
-        if (not index_value.is_int())
-            throw myexception()<<"Data.Vector.Internal.accumIndexed: association index "
-                               <<"is not an Int";
-        int index = index_value.as_cpp_int();
-        if (index < 0 or index >= length)
-            throw myexception()<<"Data.Vector.Internal.accumIndexed: index "<<index
-                               <<" is outside vector length "<<length;
-
-        int old_reg = elements[index];
-        // Args.allocate keeps the application as a temporary machine root for
-        // the remainder of this native operation.
-        int apply_reg = Args.allocate(
-            closure(Runtime::apply(Runtime::IndexVar(2),
-                                   {Runtime::IndexVar(1), Runtime::IndexVar(0)}),
-                    {combine_reg, old_reg, *value_reg}));
-
-        // Keep the application register, rather than only the evaluator's
-        // result register, so its creator step stays reachable.  Forcing now
-        // gives accum and accumArray their per-association WHNF strictness.
-        Args.evaluate_reg_force(apply_reg);
-        elements[index] = apply_reg;
-        xs = Args.evaluate_reg_use_with_contingency(
-            *tail_reg, xs.edge_contingency);
-    }
+    return make_boxed_vector(std::move(elements));
 }
 
 // Return the number of lazy element registers stored by a boxed Vector.

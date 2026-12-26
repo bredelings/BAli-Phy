@@ -38,7 +38,7 @@ safeIndex arrayBounds count value
   where offset = index arrayBounds value
 
 -- Lazily translate public Ix associations to checked linear offsets while
--- leaving each associated value unevaluated for the native consumer.
+-- leaving each associated value unevaluated.
 linearizeAssociations :: Ix i => (i,i) -> Int -> [(i,a)] -> [(Int,a)]
 linearizeAssociations arrayBounds count associations =
     [(safeIndex arrayBounds count arrayIndex, value) |
@@ -49,7 +49,7 @@ undefinedArrayElement :: e
 undefinedArrayElement = error "(Array.!): undefined array element"
 
 -- Construct an immutable array by translating arbitrary Ix associations to
--- checked linear offsets consumed incrementally by the native vector builder.
+-- checked linear offsets. The last association for each index wins.
 array :: Ix i => (i,i) -> [(i,e)] -> Array i e
 array arrayBounds@(lower,upper) associations =
     Array lower upper count
@@ -79,7 +79,7 @@ values@(Array lower upper count elements) // associations =
             (linearizeAssociations (bounds values) count associations))
 
 -- Accumulate checked associations in source order while preserving the
--- original bounds and the native operation's WHNF result strictness.
+-- original bounds and forcing each result to WHNF.
 accum :: Ix i => (e -> a -> e) -> Array i e -> [(i,a)] -> Array i e
 accum combine values@(Array lower upper count elements) associations =
     Array lower upper count
