@@ -9,6 +9,7 @@
 #include "haskell/ids.hh"
 #include "computation/module.hh"
 #include "util/set.hh"
+#include "util/assert.hh"
 
 using std::string;
 using std::vector;

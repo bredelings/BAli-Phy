@@ -9,6 +9,7 @@
 #include <limits>
 #include "compile.hh"
 #include "util/set.hh"
+#include "util/assert.hh"
 
 using std::vector;
 using std::set;

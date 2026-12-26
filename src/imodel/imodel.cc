@@ -31,6 +31,7 @@
 #include "util/mapping.hh"
 #include "util/range.hh"
 #include "dp/1way.hh"
+#include "util/assert.hh"
 
 using std::vector;
 using std::string;

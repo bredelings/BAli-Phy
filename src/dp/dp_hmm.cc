@@ -26,6 +26,7 @@ along with BAli-Phy; see the file COPYING.  If not see
 ///
 
 #include "probability/choose.hh"
+#include "util/assert.hh"
 
 using std::vector;
 

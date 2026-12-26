@@ -3,6 +3,7 @@
 #include "computation/typecheck/solver.hh"
 
 #include "util/variant.hh"
+#include "util/assert.hh"
 
 
 

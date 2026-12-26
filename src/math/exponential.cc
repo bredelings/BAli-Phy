@@ -26,10 +26,10 @@
 #include <vector>
 #include <set>
 #include <iostream>
-#include <cassert>
 #include <unsupported/Eigen/MatrixFunctions>
 #include "exponential.hh"
 #include "util/log-level.hh"
+#include "util/assert.hh"
 
 
 // The approach used in this file works because of general properties

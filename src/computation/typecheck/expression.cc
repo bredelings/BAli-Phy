@@ -4,7 +4,7 @@
 #include "match.hh" // for tcMatchesFun
 #include "haskell/ids.hh"
 #include "computation/record_utils.hh"
-#include <cassert>
+#include "util/assert.hh"
 
 using std::string;
 using std::vector;

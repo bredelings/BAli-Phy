@@ -13,7 +13,6 @@
 #include "util/log-level.hh"
 #include "util/range.hh"
 #include "util/math/log-double.hh"
-#include "util/assert.hh"
 #include "alignment/alignment.hh"
 #include "alignment/alignment-util.hh"
 #include "probability/choose.hh"
@@ -25,6 +24,7 @@
 
 #include <Eigen/Dense>
 #include <unsupported/Eigen/MatrixFunctions>
+#include "util/assert.hh"
 
 inline int ipow(int i, int n)
 {
