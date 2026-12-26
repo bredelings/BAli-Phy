@@ -51,6 +51,7 @@ protected:
     const int r;
 
     std::optional<int> creator_step;
+    int step;
 
     virtual int evaluate_reg_contingent_force(int) = 0;
 
@@ -73,7 +74,9 @@ public:
 
     virtual bool evaluate_changeables() const = 0;
 
-    virtual void make_changeable() = 0;
+    int current_step() const { return step; }
+
+    void make_changeable();
 
     int n_args() const { return current_expression().num_operation_args(); }
 
@@ -155,8 +158,7 @@ public:
 
     Runtime::Exp evaluate_slot_to_value_(int);
 
-    // Making this virtual allows the step to be passed by the derived class.
-    virtual void set_effect(int r);
+    void set_effect(int r_effect);
 
     int allocate(closure&&);
 
@@ -166,7 +168,7 @@ public:
 
     int allocate_non_contingent_reg();
 
-    OperationArgs(reg_heap& m, int r);
+    OperationArgs(reg_heap& m, int r, int s = 0);
 
     virtual ~OperationArgs();
 };

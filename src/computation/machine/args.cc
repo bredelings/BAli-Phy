@@ -188,14 +188,32 @@ int OperationArgs::allocate_non_contingent_reg()
     return M.push_temp_head();
 }
 
-void OperationArgs::set_effect(int /*r*/)
+// A re-execution starts with its own step. Earlier allocations on first entry
+// keep their inherited owner when the reduction becomes changeable.
+OperationArgs::OperationArgs(reg_heap& m, int r_, int s)
+    :M(m), r(r_), creator_step(s ? optional<int>(s) : m.creator_step_for_reg(r)), step(s)
+{ }
+
+// The first demand or effect that makes the reduction changeable creates its step.
+void OperationArgs::make_changeable()
 {
-    make_changeable();
+    if (step) return;
+    if (not evaluate_changeables()) throw no_context();
+    step = M.get_shared_step(r);
+    creator_step = step;
 }
 
-OperationArgs::OperationArgs(reg_heap& m, int r_)
-    :M(m), r(r_), creator_step(m.creator_step_for_reg(r))
-{ }
+// The effect is the step's call target. Register it before continuing with the call.
+void OperationArgs::set_effect(int r_effect)
+{
+    // If we unreference regs that evaluate to a variable, then we unreference p->let q=2 in q
+    // and point references to q instead of p.  But then it would not be true that a variable can
+    // only be referenced if the slot that created it is still referenced.
+    make_changeable();
+    M.mark_step_with_effect(step);
+    M.set_call(step, r_effect, true);
+    M._register_effect_at_reg(r_effect, step);
+}
 
 OperationArgs::~OperationArgs()
 {

@@ -72,8 +72,6 @@ void annotate_reg_exception(reg_heap& M, int t, int R, myexception& e, bool chan
 /// Since the reg has already been marked changeable, dependencies have already been recorded.
 class RegOperationArgs1Changeable final: public OperationArgs
 {
-    const int s;
-
     bool evaluate_changeables() const override {return true;}
 
     /// Evaluate the reg r2 without recording new dependencies.
@@ -93,7 +91,7 @@ class RegOperationArgs1Changeable final: public OperationArgs
             auto [r3, result] = M.incremental_evaluate1(r2);
 
             if (M.reg_is_changeable_or_forcing(r3))
-                M.set_forced_reg_for_step(s, r3);
+                M.set_forced_reg_for_step(step, r3);
 
 #ifdef DEBUG_DEPENDENT_REPLAY
             end_dependent_demand(use_force_mode::force, demand_begin);
@@ -124,11 +122,11 @@ class RegOperationArgs1Changeable final: public OperationArgs
 
             if (M.reg_is_to_changeable(r3))
             {
-                M.set_used_reg_for_step(s, r3);
+                M.set_used_reg_for_step(step, r3);
                 contingency = EdgeContingency::contingent;
             }
             else if (M.reg_is_changeable_or_forcing(r3))
-                M.set_forced_reg_for_step(s, r3);
+                M.set_forced_reg_for_step(step, r3);
 
 #ifdef DEBUG_DEPENDENT_REPLAY
             end_dependent_demand(use_force_mode::use, demand_begin);
@@ -137,25 +135,9 @@ class RegOperationArgs1Changeable final: public OperationArgs
         }
 
 public:
-
-    void make_changeable() override {}
-
-    // If we unreference regs that evaluate to a variable, then we unreference p->let q=2 in q
-    // and point references to q instead of p.  But then it would not be true that a variable can
-    // only be referenced if the slot that created it is still referenced.
-
-    void set_effect(int r_effect) override
-        {
-            memory().mark_step_with_effect(s);
-            M.set_call(s, r_effect, true);
-            M._register_effect_at_reg(r_effect, s);
-        }
-
     RegOperationArgs1Changeable(int r_, int s_, reg_heap& m)
-        :OperationArgs(m, r_), s(s_)
-        {
-	    creator_step = s;
-        }
+        :OperationArgs(m, r_, s_)
+        {}
 };
 
 /// These are LAZY operation args! They don't evaluate arguments until they are evaluated by the operation (and then only once).
@@ -243,32 +225,6 @@ class RegOperationArgs1Unevaluated final: public OperationArgs
     }
 
 public:
-
-    int step = 0;
-
-    // Earlier allocations keep their inherited owner. Once the reduction becomes
-    // changeable, its own step owns subsequent allocations.
-    void make_changeable() override
-    {
-        if (not step)
-        {
-            step = M.get_shared_step(r);
-            creator_step = step;
-        }
-    }
-
-    // If we unreference regs that evaluate to a variable, then we unreference p->let q=2 in q
-    // and point references to q instead of p.  But then it would not be true that a variable can
-    // only be referenced if the slot that created it is still referenced.
-
-    void set_effect(int r_effect) override
-        {
-            make_changeable();
-            M.mark_step_with_effect(step);
-            M.set_call(step, r_effect, true);
-            M._register_effect_at_reg(r_effect, step);
-        }
-
     RegOperationArgs1Unevaluated(int r_, reg_heap& m)
         :OperationArgs(m, r_)
         {
@@ -654,7 +610,7 @@ EvalResult reg_heap::incremental_evaluate1_unevaluated_(int r)
                 closure value = reduce_once(Args);
                 total_reductions++;
 
-                int s = Args.step;
+                int s = Args.current_step();
                 // If the reduction is unchangeable, replace E with the value.
                 if (not s)
                 {
@@ -751,7 +707,6 @@ EvalResult reg_heap::incremental_evaluate1_(int r)
 /// their replayed prefix may already supply counts that must not be incremented again.
 class RegOperationArgs2Changeable final: public OperationArgs
 {
-    const int s;
     // If old counts are still live, count every replacement edge normally; unsharing removes
     // the old demands later. Otherwise, replay has already restored this prefix's counts.
     const int restored_prefix;
@@ -764,20 +719,20 @@ class RegOperationArgs2Changeable final: public OperationArgs
     // Its back-reference is new, but a restored prefix count transfers without another increment.
     bool count_already_restored() const
     {
-        assert(not M.steps[s].used_forced_regs.empty());
-        int position = M.steps[s].used_forced_regs.size() - 1;
+        assert(not M.steps[step].used_forced_regs.empty());
+        int position = M.steps[step].used_forced_regs.size() - 1;
 #ifdef DEBUG_DEPENDENT_REPLAY
         if (position < checked_prefix)
         {
             const auto& expected = M.steps[old_step].used_forced_regs[position];
-            const auto& actual = M.steps[s].used_forced_regs[position];
+            const auto& actual = M.steps[step].used_forced_regs[position];
             if (expected.reg != actual.reg or expected.target != actual.target or expected.mode != actual.mode)
                 throw myexception() << "dependent replay edge mismatch: source=" << r
-                                    << " old_step=" << old_step << " new_step=" << s << " edge=" << position
+                                    << " old_step=" << old_step << " new_step=" << step << " edge=" << position
                                     << " expected=" << expected.reg << "/" << expected.target << "/" << int(expected.mode)
                                     << " actual=" << actual.reg << "/" << actual.target << "/" << int(actual.mode);
             if (trace_dependent_replay())
-                std::cerr << "replay replace source=" << r << " old_step=" << old_step << " new_step=" << s
+                std::cerr << "replay replace source=" << r << " old_step=" << old_step << " new_step=" << step
                           << " edge=" << position << " transferred=" << (position < restored_prefix) << "\n";
         }
 #endif
@@ -810,7 +765,7 @@ class RegOperationArgs2Changeable final: public OperationArgs
 
             if (M.reg_is_changeable_or_forcing(r3))
             {
-                int r4 = M.set_forced_reg_for_step(s, r3);
+                int r4 = M.set_forced_reg_for_step(step, r3);
 
                 M.count_new_force_edge(r3, r4, count_already_restored());
             }
@@ -850,14 +805,14 @@ class RegOperationArgs2Changeable final: public OperationArgs
 
             if (M.reg_is_to_changeable(r3))
             {
-                M.set_used_reg_for_step(s, r3);
+                M.set_used_reg_for_step(step, r3);
                 if (not count_already_restored())
                     M.inc_count(r3);
                 contingency = EdgeContingency::contingent;
             }
             else if (M.reg_is_changeable_or_forcing(r3))
             {
-                int r4 = M.set_forced_reg_for_step(s, r3);
+                int r4 = M.set_forced_reg_for_step(step, r3);
 
                 M.count_new_force_edge(r3, r4, count_already_restored());
             }
@@ -874,50 +829,35 @@ public:
     // no edge. Ignore the suffix: after the first changed USE, a different path is legitimate.
     void check_replay_complete() const
     {
-        if (M.steps[s].used_forced_regs.size() < checked_prefix)
+        if (M.steps[step].used_forced_regs.size() < checked_prefix)
             throw myexception() << "dependent replay prefix incomplete: source=" << r
-                                << " old_step=" << old_step << " new_step=" << s
+                                << " old_step=" << old_step << " new_step=" << step
                                 << " expected=" << checked_prefix
-                                << " actual=" << M.steps[s].used_forced_regs.size();
+                                << " actual=" << M.steps[step].used_forced_regs.size();
         if (checked_prefix == 0) return;
         const auto& old_requests = M.steps[old_step].dependent_observations;
-        const auto& new_requests = M.steps[s].dependent_observations;
+        const auto& new_requests = M.steps[step].dependent_observations;
         for(int i=0; i < old_requests.size(); ++i)
         {
             const auto& expected = old_requests[i];
             if (i >= new_requests.size() or expected.mode != new_requests[i].mode or
                 expected.edge_index != new_requests[i].edge_index)
                 throw myexception() << "dependent replay request mismatch: source=" << r
-                                    << " old_step=" << old_step << " new_step=" << s << " request=" << i;
+                                    << " old_step=" << old_step << " new_step=" << step << " request=" << i;
             if (expected.edge_index == checked_prefix - 1) return;
         }
         throw myexception() << "dependent replay prefix missing from request observations: source=" << r;
     }
 #endif
 
-    void make_changeable() override {}
-
-    // If we unreference regs that evaluate to a variable, then we unreference p->let q=2 in q
-    // and point references to q instead of p.  But then it would not be true that a variable can
-    // only be referenced if the slot that created it is still referenced.
-
-    void set_effect(int r_effect) override
-        {
-            memory().mark_step_with_effect(s);
-            M.set_call(s, r_effect, true);
-            M._register_effect_at_reg(r_effect, s);
-        }
-
     // The old step and its uncounted flag remain installed until this replacement finishes.
     RegOperationArgs2Changeable(int r_, int s_, reg_heap& m, int replayed_prefix)
-        :OperationArgs(m, r_), s(s_),
+        :OperationArgs(m, r_, s_),
          restored_prefix(m.prog_unshare[r_].test(step_edges_uncounted_bit) ? replayed_prefix : 0)
 #ifdef DEBUG_DEPENDENT_REPLAY
         ,old_step(m.step_index_for_reg(r_)), checked_prefix(replayed_prefix)
 #endif
-        {
-	    creator_step = s;
-        }
+        {}
 };
 
 /// These are LAZY operation args! They don't evaluate arguments until they are evaluated by the operation (and then only once).
@@ -1028,32 +968,6 @@ class RegOperationArgs2Unevaluated final: public OperationArgs
         }
 
 public:
-
-    int step = 0;
-
-    // Earlier allocations keep their inherited owner. Once the reduction becomes
-    // changeable, its own step owns subsequent allocations.
-    void make_changeable() override
-    {
-        if (not step)
-        {
-            step = M.get_shared_step(r);
-            creator_step = step;
-        }
-    }
-
-    // If we unreference regs that evaluate to a variable, then we unreference p->let q=2 in q
-    // and point references to q instead of p.  But then it would not be true that a variable can
-    // only be referenced if the slot that created it is still referenced.
-
-    void set_effect(int r_effect) override
-        {
-            make_changeable();
-            memory().mark_step_with_effect(step);
-            M.set_call(step, r_effect, true);
-            M._register_effect_at_reg(r_effect, step);
-        }
-
     RegOperationArgs2Unevaluated(int r_, reg_heap& m)
         :OperationArgs(m, r_)
         {
@@ -1262,7 +1176,7 @@ EvalResult reg_heap::incremental_evaluate2_unevaluated_(int r)
                 closure value = reduce_once(Args);
                 total_reductions2++;
 
-                int s = Args.step;
+                int s = Args.current_step();
                 // If the reduction is unchangeable, replace E with the value.
                 if (not s)
                 {
@@ -1549,11 +1463,6 @@ class RegOperationArgsUnchangeable final: public OperationArgs
         }
 
 public:
-
-    void make_changeable() override
-    {
-        throw no_context();
-    }
 
     RegOperationArgsUnchangeable(int r_, reg_heap& m)
         :OperationArgs(m, r_)

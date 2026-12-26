@@ -395,9 +395,7 @@ private:
 
     void note_step_in_root(int s);
 
-#ifdef DEBUG_DEPENDENT_REPLAY
     friend class OperationArgs;
-#endif
     friend class RegOperationArgs1Changeable;
     friend class RegOperationArgs1Unevaluated;
     friend class RegOperationArgs2Changeable;
