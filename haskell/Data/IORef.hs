@@ -21,7 +21,7 @@ foreign import vcall @U "Prelude:" readIORef :: IORef a -> IO a
 -- We need to use the builtin here in order to avoid inlining IORefs.
 -- IORefs can change value, which breaks the assumptions of inlining.
 
-foreign import bpcall "Prelude:" writeIORef :: IORef a -> a -> IO ()
+foreign import vcall UR "Prelude:" writeIORef :: IORef a -> a -> IO ()
 
 foreign import vcall UR "Prelude:" modifyIORef :: IORef a -> (a -> a) -> IO ()
 
@@ -41,7 +41,7 @@ atomicModifyIORef' r f = do
   writeIORef r x'
   x' `seq` y `seq` return y
 
-foreign import bpcall "Prelude:writeIORef" atomicWriteIORef :: IORef a -> a -> IO ()
+foreign import vcall UR "Prelude:writeIORef" atomicWriteIORef :: IORef a -> a -> IO ()
 
 {-
 mkWeakIORef :: IORef a -> IO () -> IO (Weak (IORef a))

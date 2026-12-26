@@ -67,12 +67,11 @@ public:
     const closure& value_closure(int slot) const { return value_at(value_reg(slot)); }
     const Runtime::Exp& value(int slot) const { return value_closure(slot).get_code(); }
 
-    // An R slot still points into the enclosing environment or to a pinned register.
+    // R slots name the original registers. U and F slots name the values instead.
+    // A generated operation can accept a mixture, e.g. lazy fields and copied values.
     int reg_for_slot(int slot) const
     {
-        const auto& arg = app.args[slot];
-        assert(not arg.is<Runtime::IndexVar>() or arg.as<Runtime::IndexVar>().index >= count);
-        return reg_for_ref(extend(reduction.current_environment(), bindings()), arg);
+        return reg_for_ref(extend(reduction.current_environment(), bindings()), app.args[slot]);
     }
 
     reg_heap& memory() const { return reduction.memory(); }
@@ -87,6 +86,7 @@ public:
     }
 
     // As for LET, new registers stay rooted until the reduction installs its result.
+    int allocate_non_contingent_reg() const { return reduction.allocate_non_contingent_reg(); }
     int allocate_reg() const { return reduction.allocate_reg(); }
     int allocate(closure&& c) const { return reduction.allocate(std::move(c)); }
 };

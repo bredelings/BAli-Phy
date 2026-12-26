@@ -574,65 +574,106 @@ extern "C" closure value_function_readIORef(const ValueArgs& args)
     return closure(Runtime::IndexVar(0), {C.Env[0]});
 }
 
-int copy_out_of_machine(reg_heap& M, OperationArgs& Args, int r)
+// A persistent IORef may outlive the step which supplied its value. Copy the code
+// with the new field registers once all step-owned fields have been copied.
+static closure finish_copy(const ValueArgs& args)
 {
-    // DO: make an object that pins a reg in memory until it is destroyed.
-    // push_temp head KIND of works, but the stack-based approach is problematic.
-    // We should use a hash.
-    // So, we would have a hash map of heads -> counts inside reg_heap.
-
-    // 1. If the reg r is already non-contingent, use it direcctly.
-    if (not M.reg_is_contingent(r)) return r;
-
-    // 2. Evaluate the reg to a constant.
-    auto C = Args.evaluate_reg_to_closure(r);
-
-    // 3. Complain if there the object isn't atomic
-    if (auto object_value = C.get_code().to<Runtime::ObjectValue>(); C.get_code().is_gcable_object_value())
-    {
-	vector<int> tmp;
-	auto gco = convert<GCObject>(object_value->value);
-	gco->get_regs(tmp);
-	for(int& r: tmp)
-	    r = copy_out_of_machine(M, Args, r);
-
-	if (tmp.size())
-	    throw myexception()<<"copy_out_of_machine: currently we don't handle GCObjects";
-    }
-    else
-    {
-	for(int& r: C.Env)
-	    r = copy_out_of_machine(M, Args, r);
-    }
-
-    return Args.allocate_non_contingent(std::move(C));
+    int r = args.allocate_non_contingent_reg();
+    closure copy = args.value_closure(0);
+    for (int i = 1; i < args.n_args(); ++i)
+        copy.Env[i-1] = args.reg_for_slot(i);
+    args.memory().set_C(r, std::move(copy));
+    return {R::IndexVar(0), {r}};
 }
 
+static closure copy_out_of_machine(const ValueArgs&);
 
-extern "C" closure builtin_function_writeIORef(OperationArgs& Args)
+// Each copy demands one value. Only its WHNF determines which fields to copy next.
+static closure copy_request(int source)
 {
-    // 1. IORef
-    int r_ioref = Args.evaluate_slot_unchangeable(0);
-    closure C = Args.evaluate_reg_to_closure(Args.reg_for_slot(0));
-    assert(Runtime::has_constructor(C.get_code(),"Data.IORef.IORef"));
-    assert(C.Env.size() == 1);
+    static const object_ptr<const Operation> copy = new Operation(copy_out_of_machine, "copyOutOfMachine");
+    return make_use_force_block({source}, use_force_mode::use, copy);
+}
 
-    // 2. New value
-    int r_value = Args.reg_for_slot(1);
-
-    // 3. Write the IORef
-    auto& M = Args.memory();
-    assert(Runtime::has_constructor(M.closure_at(r_ioref).get_code(),"Data.IORef.IORef"));
-    if (not M.reg_is_contingent(r_ioref))
+// Return a block that demands copies of the contingent fields. Other fields stay
+// lazy. A separate reduction per copy lets each block record only fixed USE edges.
+static closure copy_out_of_machine(const ValueArgs& args)
+{
+    if (args.value(0).is_gcable_object_value())
     {
-	// The IORef is non-contingent, but the value is contingent!
-
-	r_value = copy_out_of_machine(M, Args, r_value);
+        vector<int> regs;
+        convert<GCObject>(args.value(0).as<R::ObjectValue>().value)->get_regs(regs);
+        if (not regs.empty())
+            throw myexception()<<"copy_out_of_machine: currently we don't handle GCObjects";
     }
-    C.Env[0] = r_value;
-    M.set_C(r_ioref, std::move(C));
 
-    return closure(Runtime::ConstructorApp("()", 0, {}));
+    int n = checked_cpp_int(args.value_closure(0).Env.size());
+    closure::Env_t fields(n, 0);
+    int copies = 0;
+    for (int i = 0; i < n; ++i)
+    {
+        int field = args.value_closure(0).Env[i];
+        if (args.memory().reg_is_contingent(field))
+        {
+            fields[i] = args.allocate_reg();
+            args.memory().set_C(fields[i], copy_request(args.value_closure(0).Env[i]));
+            ++copies;
+        }
+    }
+    if (not copies) return finish_copy(args);
+
+    // The environment contains the fields followed by the source WHNF. Its binding
+    // and the copy results follow in the same order as the block's inputs. An R
+    // argument skips those bindings to refer to its original, unforced field.
+    static const object_ptr<const Operation> finish = new Operation(finish_copy, "finishCopy");
+    R::UseForceBlock block;
+    R::OperationApp body(finish);
+    block.inputs.emplace_back(use_force_mode::use, R::IndexVar(0));
+    body.args.emplace_back(R::IndexVar(copies));
+    int next = copies;
+    for (int i = 0; i < n; ++i)
+    {
+        int index = n - i;
+        if (fields[i])
+        {
+            block.inputs.emplace_back(use_force_mode::use, R::IndexVar(index));
+            body.args.emplace_back(R::IndexVar(--next));
+        }
+        else
+        {
+            fields[i] = args.value_closure(0).Env[i];
+            body.args.emplace_back(R::IndexVar(copies + 1 + index));
+        }
+    }
+    fields.push_back(args.value_reg(0));
+    block.body = std::move(body);
+    closure result(std::move(block));
+    result.Env = std::move(fields);
+    return result;
+}
+
+// The second register is either the original thunk or the completed copy.
+static closure store_io_ref(const ValueArgs& args)
+{
+    closure ref = args.value_closure(0);
+    assert(R::has_constructor(ref.get_code(), "Data.IORef.IORef") and ref.Env.size() == 1);
+    ref.Env[0] = args.reg_for_slot(1);
+    args.memory().set_C(args.value_reg(0), std::move(ref));
+    return closure(R::ConstructorApp("()", 0, {}));
+}
+
+// Only a write from a step to a non-contingent IORef needs to copy the value.
+extern "C" closure value_function_writeIORef(const ValueArgs& args)
+{
+    int ref = args.value_reg(0);
+    int value = args.reg_for_slot(1);
+    if (args.memory().reg_is_contingent(ref) or not args.memory().reg_is_contingent(value))
+        return store_io_ref(args);
+
+    static const object_ptr<const Operation> store = new Operation(store_io_ref, "storeIORef");
+    int copy = args.allocate_reg();
+    args.memory().set_C(copy, copy_request(args.reg_for_slot(1)));
+    return make_use_force_block({ref, copy}, use_force_mode::use, store);
 }
 
 // Both variants store the application before the strict variant forces it.
