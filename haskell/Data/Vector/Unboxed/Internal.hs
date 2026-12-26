@@ -18,7 +18,7 @@ import Compiler.FFI.Import (CInput(..), COutput(..))
 import qualified Data.OldList as List
 import Data.Ord (min)
 import Data.Tuple (fst, snd)
-import Foreign.NativeVector (NativeVector)
+import Foreign.NativeVector (NativeVector, sizedIntVectorFromListNative, sizedDoubleVectorFromListNative)
 import Foreign.Pair (EPair, c_fst, c_snd)
 
 data family Vector a
@@ -42,8 +42,6 @@ class Unbox a where
     basicReplicate :: Int -> a -> Vector a
     basicConcatN :: Int -> [Vector a] -> Vector a
 
-foreign import bpcall "NativeVector:sizedIntVectorFromList" sizedIntVectorFromListNative :: Int -> [Int] -> NativeVector Int
-foreign import bpcall "NativeVector:sizedDoubleVectorFromList" sizedDoubleVectorFromListNative :: Int -> [Double] -> NativeVector Double
 foreign import bpcall "NativeVector:vectorKonstNative" intVectorReplicateNative :: Int -> Int -> NativeVector Int
 foreign import bpcall "NativeVector:vectorKonstNative" doubleVectorReplicateNative :: Double -> Int -> NativeVector Double
 foreign import bpcall "NativeVector:concatIntVectors" concatIntVectorsNative :: Int -> [Vector Int] -> NativeVector Int

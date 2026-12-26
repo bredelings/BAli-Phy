@@ -28,7 +28,7 @@ module Numeric.LinearAlgebra.Data
 import Compiler.FFI.Runtime (RuntimeValue)
 import Compiler.FFI.Import (CInput(..), COutput(..))
 import Foreign.CList (mapFrom)
-import Foreign.NativeVector (NativeVector)
+import Foreign.NativeVector (NativeVector, sizedIntVectorFromListNative, sizedDoubleVectorFromListNative)
 
 type R = Double
 type I = Int
@@ -113,8 +113,6 @@ class (Num a, Ord a) => Element a where
     (|>) :: Int -> [a] -> Vector a
     (><) :: Int -> Int -> [a] -> Matrix a
 
-foreign import bpcall "NativeVector:sizedIntVectorFromList" sizedIntVectorFromListNative :: Int -> [Int] -> NativeVector Int
-foreign import bpcall "NativeVector:sizedDoubleVectorFromList" sizedDoubleVectorFromListNative :: Int -> [Double] -> NativeVector Double
 foreign import bpcall "Matrix:intMatrixFromList" intMatrixFromListNative :: Int -> Int -> [Int] -> NativeMatrix Int
 foreign import bpcall "Matrix:doubleMatrixFromList" doubleMatrixFromListNative :: Int -> Int -> [Double] -> NativeMatrix Double
 
