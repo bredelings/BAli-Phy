@@ -28,7 +28,7 @@ foreign import ecall "IntMap:" empty :: IntMap a
 
 foreign import vcall UR "IntMap:" singleton :: Key -> a -> IntMap a
 
-foreign import bpcall "IntMap:" fromSet :: (Key -> a) -> IntSet -> IntMap a
+foreign import vcall RU "IntMap:" fromSet :: (Key -> a) -> IntSet -> IntMap a
 
 foreign import trcall "IntMap:" fromDistinctKeysAndValues :: U.Vector Int -> V.Vector a -> IntMap a
 
@@ -42,7 +42,7 @@ fromListWith f = F.foldl' (\m (k,v) -> insertWith f k v m) empty
 
 foreign import vcall URU "IntMap:" insert :: Key -> a -> IntMap a -> IntMap a
 
-foreign import bpcall "IntMap:" insertWith :: (a -> a -> a) -> Key -> a -> IntMap a -> IntMap a
+foreign import vcall RURU "IntMap:" insertWith :: (a -> a -> a) -> Key -> a -> IntMap a -> IntMap a
 
 -- insertWithKey :: (Key -> a -> a -> a) -> Key -> a -> IntMap a -> IntMap a
 
@@ -88,7 +88,7 @@ foreign import ecall "IntMap:" size :: IntMap a -> Int
 
 foreign import vcall @U "IntMap:" union :: IntMap a -> IntMap a -> IntMap a
                                         
-foreign import bpcall "IntMap:" unionWith :: (a -> a -> a) -> IntMap a -> IntMap a -> IntMap a
+foreign import vcall RUU "IntMap:" unionWith :: (a -> a -> a) -> IntMap a -> IntMap a -> IntMap a
 
 -- foreign import bpcall "IntMap:" unionWithKey :: (Key -> a -> a -> a) > IntMap a -> IntMap a -> IntMap a
                                         
@@ -105,7 +105,7 @@ foreign import vcall @U "IntMap:" difference :: IntMap a -> IntMap b -> IntMap a
 
 foreign import vcall @U "IntMap:" intersection :: IntMap a -> IntMap b -> IntMap a
 
-foreign import bpcall "IntMap:" intersectionWith :: (a -> b -> c) -> IntMap a -> IntMap b -> IntMap c
+foreign import vcall RUU "IntMap:" intersectionWith :: (a -> b -> c) -> IntMap a -> IntMap b -> IntMap c
 
 -- intersectionWithKey :: (Key -> a -> b -> c) -> IntMap a -> IntMap b -> IntMap c
 
@@ -117,9 +117,9 @@ disjoint m1 m2 = case _disjoint m1 m2 of
 -- compose :: IntMap a -> IntMap Int -> IntMap a
 
 
-foreign import bpcall "IntMap:map" map :: (a -> b) -> IntMap a -> IntMap b
+foreign import vcall RU "IntMap:map" map :: (a -> b) -> IntMap a -> IntMap b
 
-foreign import bpcall "IntMap:mapWithKey" mapWithKey :: (Key -> a -> b) -> IntMap a -> IntMap b
+foreign import vcall RU "IntMap:mapWithKey" mapWithKey :: (Key -> a -> b) -> IntMap a -> IntMap b
 
 ---
 

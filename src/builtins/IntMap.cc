@@ -91,36 +91,33 @@ extern "C" closure value_function_subscript(const ValueArgs& args)
     return {R::IndexVar(0), {*result}};
 }
 
-extern "C" closure builtin_function_map(OperationArgs& Args)
+extern "C" closure value_function_map(const ValueArgs& args)
 {
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto& m = arg1.as_<IntMap>();
+    const auto& m = args.value(1).as_<IntMap>();
 
     IntMap m2;
 
-    // GC can redirect a reference in the environment between successive allocations.
     for(auto& [k,r1]: m)
     {
-        int r2 = Args.allocate(closure(R::apply(R::IndexVar(1), {R::IndexVar(0)}),
-                                       {Args.reg_for_slot(0), r1}));
+        int r2 = args.allocate(closure(R::apply(R::IndexVar(1), {R::IndexVar(0)}),
+                                       {args.reg_for_slot(0), r1}));
         m2.insert(k,r2);
     }
 
     return m2;
 }
 
-extern "C" closure builtin_function_mapWithKey(OperationArgs& Args)
+extern "C" closure value_function_mapWithKey(const ValueArgs& args)
 {
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto& m = arg1.as_<IntMap>();
+    const auto& m = args.value(1).as_<IntMap>();
 
     IntMap m2;
 
     for(auto& [k,r_val]: m)
     {
-        int r_key = Args.allocate({k});
-        int r_val2 = Args.allocate(closure(R::apply(R::IndexVar(2), {R::IndexVar(1), R::IndexVar(0)}),
-                                           {Args.reg_for_slot(0), r_key, r_val}));
+        int r_key = args.allocate({k});
+        int r_val2 = args.allocate(closure(R::apply(R::IndexVar(2), {R::IndexVar(1), R::IndexVar(0)}),
+                                           {args.reg_for_slot(0), r_key, r_val}));
         m2.insert(k,r_val2);
     }
 
@@ -152,17 +149,19 @@ extern "C" closure value_function_insert(const ValueArgs& args)
     return m;
 }
 
-extern "C" closure builtin_function_insertWith(OperationArgs& Args)
+extern "C" closure value_function_insertWith(const ValueArgs& args)
 {
-    auto key   = Args.evaluate_slot_to_value(1).as_int();
-    auto m = Args.evaluate_slot_to_value(3).as_<IntMap>();
+    int f_reg = args.reg_for_slot(0);
+    auto key   = args.value(1).as_int();
+    int new_reg = args.reg_for_slot(2);
 
-    int new_reg = Args.reg_for_slot(2);
+    auto m = args.value(3).as_<IntMap>();
+
     if (m.has_key(key))
     {
         int old_reg = m[key];
-        int combined_reg = Args.allocate(closure(R::apply(R::IndexVar(2), {R::IndexVar(1), R::IndexVar(0)}),
-                                                 {Args.reg_for_slot(0), new_reg, old_reg}));
+        int combined_reg = args.allocate(closure(R::apply(R::IndexVar(2), {R::IndexVar(1), R::IndexVar(0)}),
+                                                 {f_reg, new_reg, old_reg}));
         m.insert(key, combined_reg);
     }
     else
@@ -220,12 +219,10 @@ extern "C" closure value_function_union(const ValueArgs& args)
     }
 }
 
-extern "C" closure builtin_function_unionWith(OperationArgs& Args)
+extern "C" closure value_function_unionWith(const ValueArgs& args)
 {
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto arg2 = Args.evaluate_slot_to_value(2);
-    const auto& left = arg1.as_<IntMap>();
-    const auto& right = arg2.as_<IntMap>();
+    const auto& left = args.value(1).as_<IntMap>();
+    const auto& right = args.value(2).as_<IntMap>();
 
     // Iterate over the smaller map, keeping the original argument order for collisions.
     // Allocate all applications before copying any lazy references into the result.
@@ -239,8 +236,8 @@ extern "C" closure builtin_function_unionWith(OperationArgs& Args)
         {
             int x = smaller_left ? value : *other;
             int y = smaller_left ? *other : value;
-            applications.push_back(Args.allocate(closure(R::apply(R::IndexVar(2), {R::IndexVar(1), R::IndexVar(0)}),
-                                                          {Args.reg_for_slot(0), x, y})));
+            applications.push_back(args.allocate(closure(R::apply(R::IndexVar(2), {R::IndexVar(1), R::IndexVar(0)}),
+                                                          {args.reg_for_slot(0), x, y})));
         }
 
     auto result = large;
@@ -331,13 +328,10 @@ extern "C" closure value_function_intersection(const ValueArgs& args)
     return m3;
 }
 
-extern "C" closure builtin_function_intersectionWith(OperationArgs& Args)
+extern "C" closure value_function_intersectionWith(const ValueArgs& args)
 {
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto arg2 = Args.evaluate_slot_to_value(2);
-
-    auto& m1 = arg1.as_<IntMap>();
-    auto& m2 = arg2.as_<IntMap>();
+    const auto& m1 = args.value(1).as_<IntMap>();
+    const auto& m2 = args.value(2).as_<IntMap>();
 
     // Loop over the smaller map
     IntMap m3;
@@ -348,8 +342,8 @@ extern "C" closure builtin_function_intersectionWith(OperationArgs& Args)
             if (m2.has_key(k))
             {
                 int v2_reg = m2[k];
-                int v3_reg = Args.allocate(closure(R::apply(R::IndexVar(2), {R::IndexVar(1), R::IndexVar(0)}),
-                                                   {Args.reg_for_slot(0), v1_reg, v2_reg}));
+                int v3_reg = args.allocate(closure(R::apply(R::IndexVar(2), {R::IndexVar(1), R::IndexVar(0)}),
+                                                   {args.reg_for_slot(0), v1_reg, v2_reg}));
                 m3.insert(k, v3_reg);
             }
         }
@@ -362,8 +356,8 @@ extern "C" closure builtin_function_intersectionWith(OperationArgs& Args)
             if (m1.has_key(k))
             {
                 int v1_reg = m1[k];
-                int v3_reg = Args.allocate(closure(R::apply(R::IndexVar(2), {R::IndexVar(1), R::IndexVar(0)}),
-                                                   {Args.reg_for_slot(0), v1_reg, v2_reg}));
+                int v3_reg = args.allocate(closure(R::apply(R::IndexVar(2), {R::IndexVar(1), R::IndexVar(0)}),
+                                                   {args.reg_for_slot(0), v1_reg, v2_reg}));
                 m3.insert(k, v3_reg);
             }
         }
@@ -372,17 +366,16 @@ extern "C" closure builtin_function_intersectionWith(OperationArgs& Args)
     return m3;
 }
 
-extern "C" closure builtin_function_fromSet(OperationArgs& Args)
+extern "C" closure value_function_fromSet(const ValueArgs& args)
 {
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto& S = arg1.as_<IntSet>();
+    const auto& S = args.value(1).as_<IntSet>();
 
     IntMap m;
     for(auto& k: S)
     {
-        int r1 = Args.allocate(k);
-        int r2 = Args.allocate(closure(R::apply(R::IndexVar(1), {R::IndexVar(0)}),
-                                       {Args.reg_for_slot(0), r1}));
+        int r1 = args.allocate(k);
+        int r2 = args.allocate(closure(R::apply(R::IndexVar(1), {R::IndexVar(0)}),
+                                       {args.reg_for_slot(0), r1}));
         m.insert(k,r2);
     }
 
