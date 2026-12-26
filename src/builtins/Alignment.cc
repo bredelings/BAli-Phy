@@ -729,9 +729,9 @@ extern "C" closure value_function_load_alignment(const ValueArgs& args)
     return A;
 }
 
-extern "C" closure builtin_function_loadSequences(OperationArgs& Args)
+extern "C" closure value_function_loadSequences(const ValueArgs& args)
 {
-    string filename = Args.evaluate_slot_to_value(0).as_string();
+    string filename = args.value(0).as_string();
 
     auto sequences_ = sequence_format::load_from_file(filename);
 
@@ -742,10 +742,10 @@ extern "C" closure builtin_function_loadSequences(OperationArgs& Args)
     return sequences;
 }
 
-extern "C" closure builtin_function_getRange(OperationArgs& Args)
+extern "C" closure value_function_getRange(const ValueArgs& args)
 {
-    string range = Args.evaluate_slot_to_value(0).as_string();
-    int L = Args.evaluate_slot_to_value(1).as_cpp_int();
+    string range = args.value(0).as_string();
+    int L = args.value(1).as_cpp_int();
 
     // 2. Find columns
     vector<int> columns = parse_multi_range(range, L);
@@ -828,17 +828,17 @@ extern "C" closure value_function_encodeCharacterData(const ValueArgs& args)
     return R::RPair(ambiguities, std::move(encoded_sequences));
 }
 
-extern "C" closure builtin_function_sequence_name(OperationArgs& Args)
+extern "C" closure value_function_sequence_name(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& s = arg0.as_checked<Box<sequence>>();
 
     return s.name;
 }
 
-extern "C" closure builtin_function_sequenceDataRaw(OperationArgs& Args)
+extern "C" closure value_function_sequenceDataRaw(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& s = arg0.as_checked<Box<sequence>>();
 
     return std::string(s);

@@ -906,22 +906,22 @@ log_double_t smc(double rho_over_theta,
     return Pr;
 }
 
-extern "C" closure builtin_function_smc_density(OperationArgs& Args)
+extern "C" closure value_function_smc_density(const ValueArgs& args)
 {
-    double rho_over_theta = Args.evaluate_slot_to_value(0).as_double();
+    double rho_over_theta = args.value(0).as_double();
 
-    auto thetas_value = Args.evaluate_slot_to_value(1);
+    const auto& thetas_value = args.value(1);
     const auto& thetas = thetas_value.as_<Box<DenseVector<double>>>();
 
-    auto boundaries_value = Args.evaluate_slot_to_value(2);
+    const auto& boundaries_value = args.value(2);
     const auto& level_boundaries = boundaries_value.as_<Box<DenseVector<double>>>();
 
     // Perhaps we should make this different, depending on whether a sequence matches the reference.
-    double error_rate = Args.evaluate_slot_to_value(3).as_double();
+    double error_rate = args.value(3).as_double();
 
     DenseVector<double> coalescent_rates = 2.0 / thetas.array();
 
-    auto a = Args.evaluate_slot_to_value(4);
+    const auto& a = args.value(4);
     auto& A = a.as_<Box<alignment>>().value();
 
     std::span<const double> rate_view(
@@ -933,22 +933,22 @@ extern "C" closure builtin_function_smc_density(OperationArgs& Args)
     return { smc(rho_over_theta, rate_view, boundary_view, error_rate, A) };
 }
 
-extern "C" closure builtin_function_smc_trace(OperationArgs& Args)
+extern "C" closure value_function_smc_trace(const ValueArgs& args)
 {
-    double rho_over_theta = Args.evaluate_slot_to_value(0).as_double();
+    double rho_over_theta = args.value(0).as_double();
 
-    auto thetas_value = Args.evaluate_slot_to_value(1);
+    const auto& thetas_value = args.value(1);
     const auto& thetas = thetas_value.as_<Box<DenseVector<double>>>();
 
-    auto boundaries_value = Args.evaluate_slot_to_value(2);
+    const auto& boundaries_value = args.value(2);
     const auto& level_boundaries = boundaries_value.as_<Box<DenseVector<double>>>();
 
     // Perhaps we should make this different, depending on whether a sequence matches the reference.
-    double error_rate = Args.evaluate_slot_to_value(3).as_double();
+    double error_rate = args.value(3).as_double();
 
     DenseVector<double> coalescent_rates = 2.0 / thetas.array();
 
-    auto a = Args.evaluate_slot_to_value(4);
+    const auto& a = args.value(4);
     auto& A = a.as_<Box<alignment>>().value();
 
     std::span<const double> rate_view(
@@ -1319,12 +1319,12 @@ log_double_t wilson_mcvean_2006_composite_likelihood(const alignment& A, const D
     return Pr;
 }
 
-extern "C" closure builtin_function_wilson_mcvean_2006_composite_likelihood_raw(OperationArgs& Args)
+extern "C" closure value_function_wilson_mcvean_2006_composite_likelihood_raw(const ValueArgs& args)
 {
-    auto arg0  = Args.evaluate_slot_to_value(0);
+    const auto& arg0  = args.value(0);
     auto& Q = arg0.as_<Box<DenseMatrix<double>>>();
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
 
     auto& rho_func = arg1.as_<R::RVector>();
     vector<Chunk> rhos;
@@ -1334,9 +1334,9 @@ extern "C" closure builtin_function_wilson_mcvean_2006_composite_likelihood_raw(
 	rhos.push_back({ c[0].as_double(), c[1].as_double(), c[2].as_double()} );
     }
 
-    double theta = Args.evaluate_slot_to_value(2).as_double();
+    double theta = args.value(2).as_double();
 
-    auto arg3 = Args.evaluate_slot_to_value(3);
+    const auto& arg3 = args.value(3);
     auto& A = arg3.as_<Box<alignment>>().value();
 
     auto pi = compute_stationary_freqs(Q);

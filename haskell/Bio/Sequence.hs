@@ -19,8 +19,8 @@ import Foreign.String (CPPString)
 data ESequence
 instance CInput ESequence
 
-foreign import trcall "Alignment:sequence_name" sequenceName :: ESequence -> Text
-foreign import trcall "Alignment:" sequenceDataRaw :: ESequence -> Text
+foreign import trcall @U "Alignment:sequence_name" sequenceName :: ESequence -> Text
+foreign import trcall @U "Alignment:" sequenceDataRaw :: ESequence -> Text
 
 type Sequence = (Text,Text)
 
@@ -32,7 +32,7 @@ mkSequence s = (sequenceName s, sequenceDataRaw s)
 
 foreign import trcall "Alignment:statesToLetters" statesToLetters :: U.Vector Int -> U.Vector Int -> U.Vector Int
 
-foreign import trcall "Alignment:loadSequences" loadSequencesRaw :: String -> IO (EVector ESequence)
+foreign import trcall @U "Alignment:loadSequences" loadSequencesRaw :: String -> IO (EVector ESequence)
 loadSequences :: String -> IO [Sequence]
 loadSequences filename = fmap (fmap mkSequence . vectorToList) $ loadSequencesRaw filename
 
@@ -71,7 +71,7 @@ commonTaxa files@((_, names):_)
                  | otherwise = show count ++ " of " ++ show (length files)
                                ++ " files, including " ++ show first
 
-foreign import trcall "Alignment:getRange" getRange :: String -> Int -> U.Vector Int
+foreign import trcall @U "Alignment:getRange" getRange :: String -> Int -> U.Vector Int
 foreign import trcall "Alignment:" selectRangeRaw :: U.Vector Int -> Text -> Text
 selectRange :: String -> [Sequence] -> [Sequence]
 selectRange range sequences = let maxLength = maximum [ T.length $ snd s | s <- sequences ]

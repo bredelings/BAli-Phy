@@ -378,10 +378,10 @@ extern "C" closure value_function_gamma_quantile(const ValueArgs& args)
 }
 
 // Construct equal-probability Gamma categories represented by their conditional means.
-extern "C" closure builtin_function_gammaMeanNative(OperationArgs& Args)
+extern "C" closure value_function_gammaMeanNative(const ValueArgs& args)
 {
-    double alpha = Args.evaluate_slot_to_value(0).as_double();
-    int count = Args.evaluate_slot_to_value(1).as_cpp_int();
+    double alpha = args.value(0).as_double();
+    int count = args.value(1).as_cpp_int();
     if (count <= 0)
         throw myexception()<<"gammaMean: the number of categories must be positive, but is "<<count;
     if (alpha < 0)
@@ -477,10 +477,10 @@ extern "C" closure builtin_function_gammaMeanNative(OperationArgs& Args)
 }
 
 // Construct an n-point Gaussian quadrature rule for a unit-mean Gamma distribution.
-extern "C" closure builtin_function_gammaQuadratureNative(OperationArgs& Args)
+extern "C" closure value_function_gammaQuadratureNative(const ValueArgs& args)
 {
-    double alpha = Args.evaluate_slot_to_value(0).as_double();
-    int count = Args.evaluate_slot_to_value(1).as_cpp_int();
+    double alpha = args.value(0).as_double();
+    int count = args.value(1).as_cpp_int();
     if (count <= 0)
         throw myexception()<<"gammaQuadrature: the number of nodes must be positive";
     if (alpha < 0)
@@ -551,11 +551,11 @@ extern "C" closure builtin_function_gammaQuadratureNative(OperationArgs& Args)
 }
 
 // Decode a beta quadrature request, preserving numerical unavailability as a density defect.
-extern "C" closure builtin_function_betaQuadratureNative(OperationArgs& Args)
+extern "C" closure value_function_betaQuadratureNative(const ValueArgs& args)
 {
-    double a = Args.evaluate_slot_to_value(0).as_double();
-    double b = Args.evaluate_slot_to_value(1).as_double();
-    int count = Args.evaluate_slot_to_value(2).as_cpp_int();
+    double a = args.value(0).as_double();
+    double b = args.value(1).as_double();
+    int count = args.value(2).as_cpp_int();
     if (count <= 0)
         throw myexception()<<"betaQuadrature: the number of nodes must be positive";
     if (a < 0 || b < 0)
@@ -696,11 +696,11 @@ extern "C" closure value_function_normal_quantile(const ValueArgs& args)
 }
 
 // Construct an n-point Gaussian quadrature rule for a log-normal distribution.
-extern "C" closure builtin_function_logNormalQuadratureNative(OperationArgs& Args)
+extern "C" closure value_function_logNormalQuadratureNative(const ValueArgs& args)
 {
-    double log_mean = Args.evaluate_slot_to_value(0).as_double();
-    double log_sigma = Args.evaluate_slot_to_value(1).as_double();
-    int count = Args.evaluate_slot_to_value(2).as_cpp_int();
+    double log_mean = args.value(0).as_double();
+    double log_sigma = args.value(1).as_double();
+    int count = args.value(2).as_cpp_int();
     if (count <= 0)
         throw myexception()<<"logNormalQuadrature: the number of nodes must be positive";
     if (log_sigma < 0)
@@ -794,11 +794,11 @@ extern "C" closure value_function_cauchy_quantile(const ValueArgs& args)
 // First convert N from tuple to list...
 // Second convert this builtin routine to just take two Vector<double> arguments.
 // Third convert all value arguments here to "var" and use Distribution_Functions()
-extern "C" closure builtin_function_dirichlet_density(OperationArgs& Args)
+extern "C" closure value_function_dirichlet_density(const ValueArgs& args)
 {
-    auto n_value = Args.evaluate_slot_to_value(0);
+    const auto& n_value = args.value(0);
     const auto& native_n = n_value.as_<Box<DenseVector<double>>>();
-    auto x_value = Args.evaluate_slot_to_value(1);
+    const auto& x_value = args.value(1);
     const auto& native_x = x_value.as_<Box<DenseVector<double>>>();
 
     // NOTE: probability.cc still accepts std::vector; remove these copies

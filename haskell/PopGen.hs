@@ -121,7 +121,7 @@ li_stephens_2003 locs rho = LiStephens2003 (U.fromList locs) rho
 
 data WilsonMcVean2006 = WilsonMcVean2006 (Matrix Double) [(Double,Double,Double)] Double
 
-foreign import trcall "SMC:wilson_mcvean_2006_composite_likelihood_raw" wilsonMcVeanNative :: Matrix Double -> EVector (EVector Double) -> Double -> AlignmentMatrix -> Log Double
+foreign import trcall @U "SMC:wilson_mcvean_2006_composite_likelihood_raw" wilsonMcVeanNative :: Matrix Double -> EVector (EVector Double) -> Double -> AlignmentMatrix -> Log Double
 
 wilson_mcvean_2006_composite_likelihood q rhos theta alignment = wilsonMcVeanNative q rhosRaw theta alignment
     where rhosRaw = toVector [toVector [x,start,end] | (x,start,end) <- rhos]

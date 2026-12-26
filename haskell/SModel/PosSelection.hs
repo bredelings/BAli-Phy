@@ -11,7 +11,7 @@ import MCMC.Types (ContextAction, Modifiable)
 import Data.JSON (Object)
 import qualified Data.Text as T
 
-foreign import trcall "Distribution:betaQuadratureNative"
+foreign import trcall @U "Distribution:betaQuadratureNative"
     betaQuadratureNative :: Double -> Double -> Int -> (Vector Double, Vector Double)
 
 positiveSelectionFields :: Modifiable Int -> ContextAction Object

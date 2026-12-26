@@ -7,13 +7,13 @@ import Numeric.LinearAlgebra (Vector, overrideVectorSize, toList)
 import Probability.Distribution.Gamma     (gamma)
 import Probability.Distribution.Transform (logNormal)
 
-foreign import trcall "Distribution:gammaMeanNative"
+foreign import trcall @U "Distribution:gammaMeanNative"
     gammaMeanNative :: Double -> Int -> Vector Double
 
-foreign import trcall "Distribution:gammaQuadratureNative"
+foreign import trcall @U "Distribution:gammaQuadratureNative"
     gammaQuadratureNative :: Double -> Int -> (Vector Double, Vector Double)
 
-foreign import trcall "Distribution:logNormalQuadratureNative"
+foreign import trcall @U "Distribution:logNormalQuadratureNative"
     logNormalQuadratureNative :: Double -> Double -> Int -> (Vector Double, Vector Double)
 
 -- Convert native quadrature arrays with a known common length to a discrete distribution.
