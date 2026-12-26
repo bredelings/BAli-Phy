@@ -10,12 +10,6 @@
 #include "computation/machine/value-args.hh"
 #include "computation/object.hh"
 
-enum class ForeignDemand
-{
-    use,
-    force
-};
-
 namespace native_vector_input_detail
 {
     template<typename T>
@@ -37,22 +31,6 @@ namespace native_vector_input_detail
         return "Double";
     }
 
-    // Temporary overload while the two multinomial operations still evaluate
-    // their probability vectors through OperationArgs.
-    template<ForeignDemand>
-    const Runtime::Exp& evaluate_slot(const ValueArgs& args, int slot)
-    {
-        return args.value(slot);
-    }
-
-    template<ForeignDemand Demand>
-    Runtime::Exp evaluate_slot(OperationArgs& args, int slot)
-    {
-        if constexpr (Demand == ForeignDemand::use)
-            return args.evaluate_slot_to_value(slot);
-        else
-            return args.evaluate_slot_to_value_(slot);
-    }
 }
 
 template<typename T>
@@ -83,9 +61,10 @@ public:
     std::span<const T> view() const && = delete;
 };
 
-template<typename T, ForeignDemand Demand = ForeignDemand::use>
+// The declaration specifies the demands on offset, length and owner.
+template<typename T>
 NativeVectorInput<T>
-read_native_vector_input(auto& args, int first_slot,
+read_native_vector_input(const ValueArgs& args, int first_slot,
                          std::string_view argument_name)
 {
     static_assert(native_vector_input_detail::supported_element<T>,
@@ -99,25 +78,22 @@ read_native_vector_input(auto& args, int first_slot,
                            <<first_slot<<"): expected three slots, but operation has "
                            <<args.n_args();
 
-    const auto& offset_value =
-        native_vector_input_detail::evaluate_slot<Demand>(args, first_slot);
+    const auto& offset_value = args.value(first_slot);
     if (not offset_value.is_int())
         throw myexception()<<argument_name<<" (raw slots "<<first_slot<<".."
                            <<first_slot + 2<<"): expected Int offset at slot "
                            <<first_slot;
     int offset = offset_value.as_cpp_int();
 
-    const auto& length_value =
-        native_vector_input_detail::evaluate_slot<Demand>(args, first_slot + 1);
+    const auto& length_value = args.value(first_slot + 1);
     if (not length_value.is_int())
         throw myexception()<<argument_name<<" (raw slots "<<first_slot<<".."
                            <<first_slot + 2<<"): expected Int length at slot "
                            <<first_slot + 1;
     int length = length_value.as_cpp_int();
 
-    const auto& owner_value =
-        native_vector_input_detail::evaluate_slot<Demand>(args, first_slot + 2);
-    auto object_value = owner_value.template to<Runtime::ObjectValue>();
+    const auto& owner_value = args.value(first_slot + 2);
+    auto object_value = owner_value.to<Runtime::ObjectValue>();
     object_ptr<const Box<DenseVector<T>>> owner;
     if (object_value)
         owner = boost::static_pointer_cast<const Box<DenseVector<T>>>(

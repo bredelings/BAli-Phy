@@ -57,31 +57,14 @@ std::optional<string> numerical_rule_failure(F&& computation)
     catch (const boost::math::rounding_error& e)   { return e.what(); }
 }
 
-// Resolve a boxed vector's lazy elements with USE dependencies and recover the
-// log-domain values stored by Haskell's Log Double newtype.
-vector<log_double_t> read_boxed_log_probabilities(OperationArgs& Args, int slot)
+// The block passes the evaluated elements in the original boxed vector order.
+vector<log_double_t> log_probabilities(const ValueArgs& args, int first)
 {
-    auto probabilities_arg = Args.evaluate_slot_use_with_contingency(slot);
-    int probabilities_reg = probabilities_arg.value_reg;
-    std::size_t count = boxed_vector_element_regs(
-        Args.memory().closure_at(probabilities_reg)).size();
-
-    vector<log_double_t> probabilities;
-    probabilities.reserve(count);
-    for(std::size_t i = 0; i < count; i++)
-    {
-        // Copy the register before evaluation, which may grow the heap and
-        // invalidate the environment reference used to discover it.
-        int element_reg = boxed_vector_element_regs(
-            Args.memory().closure_at(probabilities_reg))[i];
-        // The element USE is contingent because a changed vector can expose a
-        // different element register when this operation is reevaluated.
-        int value_reg = Args.evaluate_reg_use(
-            element_reg, probabilities_arg.edge_contingency);
-        probabilities.push_back(
-            Args.memory().closure_at(value_reg).get_code().as_log_double());
-    }
-    return probabilities;
+    vector<log_double_t> result;
+    result.reserve(args.n_args() - first);
+    for (int i = first; i < args.n_args(); ++i)
+        result.push_back(args.value(i).as_log_double());
+    return result;
 }
 
 // Derive Gaussian nodes and weights from the two diagonals of a symmetric Jacobi matrix.
@@ -952,28 +935,43 @@ extern "C" closure value_function_binomial_density_from_logs(const ValueArgs& ar
     return { ::binomial_pdf_from_logs(n, log_p, log_q, k) };
 }
 
-// Read the same probabilities and counts for the collapsed and uncollapsed densities.
-static ProbDensity multinomial_probability(OperationArgs& Args)
+// RURRR first exposes the vector. The resulting block demands the trial count,
+// the three raw count-vector slots, then the selected probability registers.
+static closure multinomial_inputs(const ValueArgs& args, const object_ptr<const Operation>& operation)
 {
-    auto n = Args.evaluate_slot_to_value(0).as_int();
-    auto probabilities = read_boxed_log_probabilities(Args, 1);
-    auto counts = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 2, "multinomial counts");
+    const auto& probabilities = boxed_vector_element_regs(args.value_closure(1));
+    closure::Env_t entries{args.reg_for_slot(0), args.reg_for_slot(2), args.reg_for_slot(3), args.reg_for_slot(4)};
+    entries.insert(entries.end(), probabilities.begin(), probabilities.end());
+    return make_use_force_block(std::move(entries), use_force_mode::use, operation);
+}
 
+// Both density representations use the same probabilities and count-vector slice.
+static ProbDensity multinomial_probability(const ValueArgs& args)
+{
+    auto n = args.value(0).as_int();
+    auto counts = read_native_vector_input<haskell_int>(args, 1, "multinomial counts");
+    auto probabilities = log_probabilities(args, 4);
     if (probabilities.size() != counts.view().size())
         throw myexception()<<"multinomial_density: |ps| != |ks|";
     return ::multinomial_pdf(n, probabilities, counts.view());
 }
 
-extern "C" closure builtin_function_multinomial_density(OperationArgs& Args)
+// Collapse the density to a single Log Double for pdf.
+extern "C" closure value_function_multinomial_density(const ValueArgs& args)
 {
-    return log_double_t(multinomial_probability(Args));
+    static const object_ptr<const Operation> pdf = new Operation(
+        [](const ValueArgs& inputs) -> closure { return log_double_t(multinomial_probability(inputs)); },
+        "Distribution:multinomialPdf");
+    return multinomial_inputs(args, pdf);
 }
 
 // Return the uncollapsed multinomial density for MCMC prior and likelihood registration.
-extern "C" closure builtin_function_multinomial_prob_density(OperationArgs& Args)
+extern "C" closure value_function_multinomial_prob_density(const ValueArgs& args)
 {
-    return new Box<ProbDensity>(multinomial_probability(Args));
+    static const object_ptr<const Operation> density = new Operation(
+        [](const ValueArgs& inputs) -> closure { return new Box<ProbDensity>(multinomial_probability(inputs)); },
+        "Distribution:multinomialDensity");
+    return multinomial_inputs(args, density);
 }
 
 extern "C" closure value_function_sample_binomial_from_logs(const ValueArgs& args)
@@ -1176,16 +1174,6 @@ extern "C" closure value_function_sample_CRP(const ValueArgs& args)
     }
 
     return S;
-}
-
-// The block passes the evaluated elements in the original boxed vector order.
-static vector<log_double_t> log_probabilities(const ValueArgs& args, int first)
-{
-    vector<log_double_t> result;
-    result.reserve(args.n_args() - first);
-    for (int i = first; i < args.n_args(); ++i)
-        result.push_back(args.value(i).as_log_double());
-    return result;
 }
 
 // Sample the stored log probabilities directly, retaining categories whose

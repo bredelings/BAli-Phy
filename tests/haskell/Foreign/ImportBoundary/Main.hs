@@ -36,13 +36,13 @@ replicateInts = fromCImport replicateIntsRaw
 type MultinomialDensity =
     Int -> V.Vector (Log Double) -> U.Vector Int -> Log Double
 
-foreign import bpcall "Distribution:multinomial_density"
+foreign import vcall RURRR "Distribution:multinomial_density"
     multinomialDensityRaw :: RawImport MultinomialDensity
 
 multinomialDensity :: MultinomialDensity
 multinomialDensity = fromCImport multinomialDensityRaw
 
-foreign import trcall "Distribution:multinomial_density"
+foreign import trcall RURRR "Distribution:multinomial_density"
     multinomialDensitySugar :: MultinomialDensity
 
 main = do

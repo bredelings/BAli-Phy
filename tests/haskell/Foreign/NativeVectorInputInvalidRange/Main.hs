@@ -9,7 +9,7 @@ import Foreign.NativeVector (NativeVector)
 import Numeric.Log (Log)
 import System.IO (print)
 
-foreign import bpcall "Distribution:multinomial_density"
+foreign import vcall RURRR "Distribution:multinomial_density"
     invalidRange :: Int -> V.Vector (Log Double)
                  -> Int -> Int -> NativeVector Int -> Log Double
 

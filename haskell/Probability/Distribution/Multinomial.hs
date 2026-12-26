@@ -6,10 +6,10 @@ import Probability.Distribution.Binomial
 import qualified Data.Vector as V
 import qualified Data.Vector.Unboxed as U
 
-foreign import trcall "Distribution:multinomial_density" builtin_multinomial_density
+foreign import trcall RURRR "Distribution:multinomial_density" builtin_multinomial_density
     :: Int -> V.Vector (Log Double) -> U.Vector Int -> Log Double
 
-foreign import trcall "Distribution:multinomial_prob_density" builtin_multinomial_prob_density
+foreign import trcall RURRR "Distribution:multinomial_prob_density" builtin_multinomial_prob_density
     :: Int -> V.Vector (Log Double) -> U.Vector Int -> ProbDensity
 
 data Multinomial = Multinomial Int (V.Vector (Log Double))
