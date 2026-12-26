@@ -3,7 +3,6 @@
 #include <vector>
 #include <limits>
 #include "Vector.hh"
-#include "builtins/haskell-list-input.hh"
 #include "computation/machine/gcobject.hh"
 #include "computation/operation.hh"
 #include "util/myexception.hh"
@@ -32,6 +31,21 @@ namespace
         result.set_code(Runtime::ConstructorApp("Vector", length,
                                                 std::move(elements)));
         return result;
+    }
+
+    // The Haskell fold links each new cell to the WHNF of the previous cell. Recover
+    // the original order without evaluating any registers. Heads can still be lazy.
+    closure::Env_t read_reversed_list(const ValueArgs& args, int slot)
+    {
+        closure::Env_t elements;
+        auto cell = &args.value_closure(slot);
+        while (cell->n_constructor_slots())
+        {
+            elements.push_back(cell->reg_for_constructor_slot(0));
+            cell = &args.value_at(cell->reg_for_constructor_slot(1));
+        }
+        std::reverse(elements.begin(), elements.end());
+        return elements;
     }
 
     const R::Exp cons = R::ConstructorApp(":", 2, {R::IndexVar(1), R::IndexVar(0)});
