@@ -1328,13 +1328,13 @@ extern "C" closure builtin_function_setAtomicModifiableValueInContext(OperationA
     return closure(R::ConstructorApp("()", 0, {}));
 }
 
-extern "C" closure builtin_function_copyContext(OperationArgs& Args)
+extern "C" closure value_function_copyContext(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
+    assert(not args.evaluate_changeables());
 
-    reg_heap& M = Args.memory();
+    reg_heap& M = args.memory();
 
-    int c1 = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int c1 = args.value(0).as_cpp_int();
 
     int c2 = M.copy_context(c1);
 
@@ -1342,45 +1342,45 @@ extern "C" closure builtin_function_copyContext(OperationArgs& Args)
 }
 
 
-extern "C" closure builtin_function_releaseContext(OperationArgs& Args)
+extern "C" closure value_function_releaseContext(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
+    assert(not args.evaluate_changeables());
 
-    reg_heap& M = Args.memory();
+    reg_heap& M = args.memory();
 
-    int c = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int c = args.value(0).as_cpp_int();
 
     M.release_context(c);
 
     return closure(R::ConstructorApp("()", 0, {}));
 }
 
-extern "C" closure builtin_function_switchToContext(OperationArgs& Args)
+extern "C" closure value_function_switchToContext(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
+    assert(not args.evaluate_changeables());
 
-    reg_heap& M = Args.memory();
+    reg_heap& M = args.memory();
 
-    int c1 = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int c1 = args.value(0).as_cpp_int();
 
-    int c2 = Args.evaluate_slot_to_value(1).as_cpp_int();
+    int c2 = args.value(1).as_cpp_int();
 
     M.switch_to_context(c1,c2);
 
     return closure(R::ConstructorApp("()", 0, {}));
 }
 
-extern "C" closure builtin_function_acceptMH(OperationArgs& Args)
+extern "C" closure value_function_acceptMH(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
+    assert(not args.evaluate_changeables());
 
-    reg_heap& M = Args.memory();
+    reg_heap& M = args.memory();
 
-    int c1 = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int c1 = args.value(0).as_cpp_int();
 
-    int c2 = Args.evaluate_slot_to_value(1).as_cpp_int();
+    int c2 = args.value(1).as_cpp_int();
 
-    log_double_t ratio = Args.evaluate_slot_to_value(2).as_log_double();
+    log_double_t ratio = args.value(2).as_log_double();
 
     context_ref C1(M,c1);
 
@@ -1391,9 +1391,9 @@ extern "C" closure builtin_function_acceptMH(OperationArgs& Args)
     return {accept};
 }
 
-extern "C" closure builtin_function_getInterchangeableId(OperationArgs& Args)
+extern "C" closure value_function_getInterchangeableId(const ValueArgs& args)
 {
-    reg_heap& M = Args.memory();
+    reg_heap& M = args.memory();
 
     int id = M.next_interchangeable_id++;
 
@@ -1454,18 +1454,17 @@ pair<int,int> random_different_element_pair(const vector<int>& v)
 }
 
 
-extern "C" closure builtin_function_interchangeEntriesRaw(OperationArgs& Args)
+extern "C" closure value_function_interchangeEntriesRaw(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
+    assert(not args.evaluate_changeables());
+    auto& M = args.memory();
 
     //------------- 1. Get list arguments --------------//
-    int c1 = Args.evaluate_slot_to_value(1).as_cpp_int();
+    int c1 = args.value(1).as_cpp_int();
 
     context_ref C1(M, c1);
 
-    // int id = Args.evaluate_slot_to_value(0).as_int();
-    int id = C1.get_reg_value(Args.reg_for_slot(0)).as_cpp_int();
+    int id = C1.get_reg_value(args.reg_for_slot(0)).as_cpp_int();
 
     //------------ 2. Find interchangeable regs ----------//
     auto group = M.interchangeables.find(id);
@@ -1502,14 +1501,14 @@ extern "C" closure builtin_function_interchangeEntriesRaw(OperationArgs& Args)
     return closure(R::ConstructorApp("()", 0, {}));
 }
 
-extern "C" closure builtin_function_createContext(OperationArgs& Args)
+extern "C" closure value_function_createContext(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
+    assert(not args.evaluate_changeables());
+    auto& M = args.memory();
 
-    int r_prog = Args.reg_for_slot(0);
+    int r_prog = args.reg_for_slot(0);
 
-    int r_log = Args.reg_for_slot(1);
+    int r_log = args.reg_for_slot(1);
 
     int c = M.get_first_context(r_prog, r_log);
 
@@ -1517,7 +1516,8 @@ extern "C" closure builtin_function_createContext(OperationArgs& Args)
 }
 
 // Log the current state before each iteration and the final state when requested.
-static void run_iterations(context_ref& C, const Runtime::Exp& sampler, int first, int end, bool log_final)
+// Copy the sampler handle because executing the model can move the register pool.
+static void run_iterations(context_ref& C, Runtime::Exp sampler, int first, int end, bool log_final)
 {
     for (int iteration = first; iteration < end; ++iteration)
     {
@@ -1542,24 +1542,24 @@ extern "C" closure value_function_createSamplerRaw(const ValueArgs& args)
 }
 
 // Split a generated run at a training boundary while continuing its logger indices.
-extern "C" closure builtin_function_runIterationRange(OperationArgs& Args)
+extern "C" closure value_function_runIterationRange(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
-    int first = Args.evaluate_slot_to_value(1).as_cpp_int();
-    int end = Args.evaluate_slot_to_value(2).as_cpp_int();
-    bool log_final = R::has_constructor(Args.evaluate_slot_to_value(3), bool_true_name);
-    context_ref C(Args.memory(), Args.evaluate_slot_to_value(4).as_cpp_int());
-    run_iterations(C, Args.evaluate_slot_to_value(0), first, end, log_final);
+    assert(not args.evaluate_changeables());
+    int first = args.value(1).as_cpp_int();
+    int end = args.value(2).as_cpp_int();
+    bool log_final = R::has_constructor(args.value(3), bool_true_name);
+    context_ref C(args.memory(), args.value(4).as_cpp_int());
+    run_iterations(C, args.value(0), first, end, log_final);
     return closure(R::ConstructorApp("()", 0, {}));
 }
 
 // Really this should return a Text
-extern "C" closure builtin_function_writeTraceGraph(OperationArgs& Args)
+extern "C" closure value_function_writeTraceGraph(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
+    assert(not args.evaluate_changeables());
+    auto& M = args.memory();
 
-    int c = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int c = args.value(0).as_cpp_int();
     context_ref C(M, c);
 
     C.evaluate_program();
@@ -1573,15 +1573,15 @@ void simplify(json::object& j);
 json::object flatten_me(const json::object& j);
 
 // Probably we should put this whole thing into the machine.
-extern "C" closure builtin_function_logJSONRaw(OperationArgs& Args)
+extern "C" closure value_function_logJSONRaw(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
+    assert(not args.evaluate_changeables());
+    auto& M = args.memory();
 
-    int c = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int c = args.value(0).as_cpp_int();
     context_ref C(M, c);
 
-    auto t = Args.evaluate_slot_to_value(1).as_int();
+    auto t = args.value(1).as_int();
 
     json::object j;
 
@@ -1597,11 +1597,11 @@ extern "C" closure builtin_function_logJSONRaw(OperationArgs& Args)
     return result;
 }
 
-extern "C" closure builtin_function_jsonToTableLineRaw(OperationArgs& Args)
+extern "C" closure value_function_jsonToTableLineRaw(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
+    assert(not args.evaluate_changeables());
 
-    auto j = Args.evaluate_slot_to_value(0).as_<Box<json::value>>().as_object();
+    auto j = args.value(0).as_<Box<json::value>>().as_object();
 
     simplify(j);
     j = flatten_me(j);
@@ -1614,34 +1614,34 @@ extern "C" closure builtin_function_jsonToTableLineRaw(OperationArgs& Args)
     return line.str();
 }
 
-extern "C" closure builtin_function_prior(OperationArgs& Args)
+extern "C" closure value_function_prior(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
+    assert(not args.evaluate_changeables());
+    auto& M = args.memory();
 
-    int c = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int c = args.value(0).as_cpp_int();
     context_ref C(M, c);
 
     return {(log_double_t)C.prior()};
 }
 
-extern "C" closure builtin_function_likelihood(OperationArgs& Args)
+extern "C" closure value_function_likelihood(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
+    assert(not args.evaluate_changeables());
+    auto& M = args.memory();
 
-    int c = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int c = args.value(0).as_cpp_int();
     context_ref C(M, c);
 
     return {(log_double_t)C.likelihood()};
 }
 
-extern "C" closure builtin_function_posterior(OperationArgs& Args)
+extern "C" closure value_function_posterior(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
+    assert(not args.evaluate_changeables());
+    auto& M = args.memory();
 
-    int c = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int c = args.value(0).as_cpp_int();
     context_ref C(M, c);
 
     return {(log_double_t)C.probability()};

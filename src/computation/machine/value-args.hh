@@ -77,6 +77,7 @@ public:
 
     reg_heap& memory() const { return reduction.memory(); }
 
+    bool evaluate_changeables() const { return reduction.evaluate_changeables(); }
     void make_changeable() const { reduction.make_changeable(); }
 
     // An effect registers itself with the current step and returns its own reference.

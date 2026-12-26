@@ -13,7 +13,7 @@ foreign import vcall @U "MCMC:" createSamplerRaw :: CPPString -> IO Sampler
 createSampler :: Maybe FilePath -> IO Sampler
 createSampler destination = createSamplerRaw (list_to_string (maybe "" id destination))
 
-foreign import bpcall "MCMC:" runIterationRange :: Sampler -> Int -> Int -> Bool -> ContextIndex -> IO ()
+foreign import vcall @U "MCMC:" runIterationRange :: Sampler -> Int -> Int -> Bool -> ContextIndex -> IO ()
 
 runMCMCWith :: Sampler -> Int -> ContextIndex -> IO ()
 runMCMCWith sampler end = runIterationRange sampler 0 end True

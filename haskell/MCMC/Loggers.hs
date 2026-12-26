@@ -15,14 +15,14 @@ type LoggerAction = (GetContextFields, LogSample)
 
 foreign import vcall @F "MCMC:" registerLogger :: LoggerAction -> IO Effect
 
-foreign import bpcall "MCMC:" logJSONRaw :: ContextIndex -> Int -> IO CJSON
+foreign import vcall @U "MCMC:" logJSONRaw :: ContextIndex -> Int -> IO CJSON
 logJSONLine context iter = cjsonToText <$> logJSONRaw context iter
-foreign import bpcall "MCMC:" jsonToTableLineRaw :: CJSON -> CPPString
+foreign import vcall @U "MCMC:" jsonToTableLineRaw :: CJSON -> CPPString
 logTableLine context iter = T.fromCppString . jsonToTableLineRaw <$> logJSONRaw context iter
 
-foreign import bpcall "MCMC:prior" priorRaw :: ContextIndex -> IO (Log Double)
-foreign import bpcall "MCMC:likelihood" likelihoodRaw :: ContextIndex -> IO (Log Double)
-foreign import bpcall "MCMC:posterior" posteriorRaw :: ContextIndex -> IO (Log Double)
+foreign import vcall @U "MCMC:prior" priorRaw :: ContextIndex -> IO (Log Double)
+foreign import vcall @U "MCMC:likelihood" likelihoodRaw :: ContextIndex -> IO (Log Double)
+foreign import vcall @U "MCMC:posterior" posteriorRaw :: ContextIndex -> IO (Log Double)
 
 prior :: ContextAction (Log Double)
 prior = ContextAction priorRaw

@@ -2,11 +2,11 @@ module MCMC.Moves.Context where
 
 import MCMC.Types
 
-foreign import bpcall "MCMC:" copyContext :: ContextIndex -> IO ContextIndex
+foreign import vcall @U "MCMC:" copyContext :: ContextIndex -> IO ContextIndex
 
-foreign import bpcall "MCMC:" releaseContext :: ContextIndex -> IO ()
+foreign import vcall @U "MCMC:" releaseContext :: ContextIndex -> IO ()
 
-foreign import bpcall "MCMC:" switchToContext :: ContextIndex -> ContextIndex -> IO ()
+foreign import vcall @U "MCMC:" switchToContext :: ContextIndex -> ContextIndex -> IO ()
 
 foreign import bpcall "MCMC:" getAtomicModifiableValueInContext :: Modifiable a -> ContextIndex -> IO a
 

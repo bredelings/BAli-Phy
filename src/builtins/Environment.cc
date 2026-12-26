@@ -12,9 +12,9 @@
 
 using namespace std;
 
-extern "C" closure builtin_function_getArgsRaw(OperationArgs& Args)
+extern "C" closure value_function_getArgsRaw(const ValueArgs& args)
 {
-    reg_heap& M = Args.memory();
+    reg_heap& M = args.memory();
 
     R::RVector V;
     for(const auto& arg: M.args)
@@ -43,9 +43,9 @@ extern "C" closure value_function_lookupEnvRaw(const ValueArgs& args)
         return R::RMaybe();
 }
 
-extern "C" closure builtin_function_getProgNameRaw(OperationArgs& Args)
+extern "C" closure value_function_getProgNameRaw(const ValueArgs& args)
 {
-    return Args.memory().prog_name;
+    return args.memory().prog_name;
 }
 
 extern "C" closure value_function_getVerbosity(const ValueArgs&)

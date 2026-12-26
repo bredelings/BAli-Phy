@@ -373,13 +373,13 @@ mcmc = runMCMCStrict 1.0
 
 makeMCMCState m = makeModel $ runMCMCStrict 1.0 m
 
-foreign import bpcall "MCMC:" createContext :: [(Key,J.Value)] -> CJSON -> IO ContextIndex
+foreign import vcall @R "MCMC:" createContext :: [(Key,J.Value)] -> CJSON -> IO ContextIndex
 
 makeModel m = createContext prog log where
     prog = (unsafePerformIO m)
     log = toCJSON $ logToJson $ prog
 
-foreign import bpcall "MCMC:" writeTraceGraph :: ContextIndex -> IO ()
+foreign import vcall @U "MCMC:" writeTraceGraph :: ContextIndex -> IO ()
 
 -- Loggers: we can only log things with the ToJSON property
 data LoggerValues = LoggerValues Object (ContextAction Object)
@@ -454,9 +454,9 @@ modifiableStructure = triggeredModifiableStructure applyModifier
 
 ------------------------- Interchangeables ---------------------------
                        
-foreign import bpcall "MCMC:" getInterchangeableId :: IO Int
+foreign import vcall @R "MCMC:" getInterchangeableId :: IO Int
 
-foreign import bpcall "MCMC:" interchangeEntriesRaw :: Int -> ContextIndex -> IO ()
+foreign import vcall RU "MCMC:" interchangeEntriesRaw :: Int -> ContextIndex -> IO ()
 interchangeEntries id = simpleTransitionKernel $ interchangeEntriesRaw id
 
 foreign import vcall UF "MCMC:" registerInterchangeable :: Int -> a -> Effect

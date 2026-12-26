@@ -12,7 +12,7 @@ import Data.Maybe
 import Data.Function
 import Data.Functor
     
-foreign import bpcall "Environment:" getArgsRaw :: IO (EVector CPPString)
+foreign import vcall @R "Environment:" getArgsRaw :: IO (EVector CPPString)
 
 getArgs :: IO [String]
 getArgs = fmap (map listFromString . vectorToList) $ getArgsRaw
@@ -31,7 +31,7 @@ foreign import vcall @U "Environment:" lookupEnvRaw :: RawImport LookupEnv
 lookupEnv :: LookupEnv
 lookupEnv = fromCImport lookupEnvRaw
 
-foreign import bpcall "Environment:" getProgNameRaw :: IO CPPString
+foreign import vcall @R "Environment:" getProgNameRaw :: IO CPPString
 
 getProgName :: IO String
 getProgName = fmap listFromString getProgNameRaw

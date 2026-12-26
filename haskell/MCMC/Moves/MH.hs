@@ -5,7 +5,7 @@ import Probability.Dist -- for several things in propose
 import MCMC.Types
 import MCMC.Moves.Context
 
-foreign import bpcall "MCMC:" acceptMH :: ContextIndex -> ContextIndex -> Log Double -> IO Bool
+foreign import vcall @U "MCMC:" acceptMH :: ContextIndex -> ContextIndex -> Log Double -> IO Bool
 
 -- Evaluate and accept or reject an MH proposal in a copied context.
 metropolisHastings :: Proposal -> TransitionKernel
