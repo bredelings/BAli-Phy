@@ -72,6 +72,14 @@ Core::Exp<> map_symbol_names(const Core::Exp<>& E, const std::map<string,string>
             arg = map_symbol_names(arg, simplify);
         return C2;
     }
+    else if (auto block = E.to_use_force_block())
+    {
+        auto result = *block;
+        for (auto& [_, input]: result.inputs)
+            input = map_symbol_names(input, simplify);
+        result.continuation = map_symbol_names(result.continuation, simplify);
+        return result;
+    }
     else if (auto B = E.to_builtinOp())
     {
         auto B2 = *B;
@@ -133,6 +141,13 @@ int n_free_occurrences(const Core::Exp<>& E, const Core::Var<>& x)
         for(const auto& arg: C->args)
             count += n_free_occurrences(arg, x);
 
+        return count;
+    }
+    else if (auto block = E.to_use_force_block())
+    {
+        int count = n_free_occurrences(block->continuation, x);
+        for (const auto& [_, input]: block->inputs)
+            count += n_free_occurrences(input, x);
         return count;
     }
     else if (auto B = E.to_builtinOp())
@@ -224,6 +239,14 @@ Core::Exp<> unlet(const Core::Exp<>& E)
         for(auto& arg: C2.args)
             arg = unlet(arg);
         return C2;
+    }
+    else if (auto block = E.to_use_force_block())
+    {
+        auto result = *block;
+        for (auto& [_, input]: result.inputs)
+            input = unlet(input);
+        result.continuation = unlet(result.continuation);
+        return result;
     }
     else if (auto B = E.to_builtinOp())
     {
@@ -354,7 +377,12 @@ void reg_heap::find_all_regs_in_context_no_check(int, vector<int>& scan, vector<
         auto visit_direct = [&](const Runtime::Exp& arg) {
             if (auto ref = arg.to<Runtime::RegRef>()) visit_reg(ref->target);
         };
-        if (is_eop_exp(code))
+        if (auto block = code.to<Runtime::UseForceBlock>())
+        {
+            for (const auto& [_, input]: block->inputs)
+                visit_direct(input);
+        }
+        else if (is_eop_exp(code))
             visit_eop_inputs(code, visit_direct);
         else if (auto c = code.to<Runtime::Case>(); c and is_eop_exp(c->object))
             visit_eop_inputs(c->object, visit_direct);
@@ -1066,6 +1094,10 @@ void write_dot_graph(const reg_heap& C, std::ostream& o)
         {
             for(int target: C[R].Env)
                 refs.emplace_back(target, std::nullopt);
+            if (auto block = C[R].get_code().to<Runtime::UseForceBlock>())
+                for (const auto& [_, input]: block->inputs)
+                    if (auto ref = input.to<Runtime::RegRef>())
+                        refs.emplace_back(ref->target, std::nullopt);
             if (auto c = C[R].get_code().to<Runtime::Case>(); c and is_eop_exp(c->object))
                 visit_eop_inputs(c->object, [&](const Runtime::Exp& arg) {
                     if (auto ref = arg.to<Runtime::RegRef>()) refs.emplace_back(ref->target, std::nullopt);

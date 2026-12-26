@@ -77,6 +77,14 @@ namespace Runtime
 
                 return Case(untranslate_vars(e.object, ids), std::move(alts));
             }
+            else if constexpr (std::is_same_v<T, UseForceBlock>)
+            {
+                auto block = e;
+                for (auto& [_, input]: block.inputs)
+                    input = untranslate_vars(input, ids);
+                block.continuation = untranslate_vars(e.continuation, ids);
+                return block;
+            }
             else if constexpr (std::is_same_v<T, FunctionApp>)
             {
                 auto head = untranslate_vars(e.head, ids);
@@ -209,6 +217,10 @@ static bool is_seq(const Core::Case<>& c)
 Core::Exp<> graph_normalize(FreshVarSource& source, const Core::Exp<>& E)
 {
     if (E.empty())
+        return E;
+    // Inverse translation can return a block. Its body is already normalized and its
+    // first operation already has its demands, so preparation leaves the whole block intact.
+    else if (E.to_use_force_block())
         return E;
     else if (E.to_var() or E.to_constant() or E.to_runtimeOnly())
         return E;

@@ -24,6 +24,8 @@
 #include <cereal/types/string.hpp>
 #include <cereal/types/tuple.hpp>
 #include <cereal/types/variant.hpp>
+#include "computation/use-force.hh"
+#include <cereal/types/utility.hpp>
 #include <cereal/types/vector.hpp>
 #define CEREAL_FUTURE_EXPERIMENTAL 1
 #include <cereal/archives/adapters.hpp>
@@ -48,6 +50,7 @@ namespace Core
     template <typename NoteV, typename NoteE> struct Case;
     template <typename NoteV, typename NoteE> struct ConApp;
     template <typename NoteV, typename NoteE> struct BuiltinOp;
+    template <typename NoteV, typename NoteE> struct UseForceBlock;
     struct Constant;
     struct RuntimeOnly;
 
@@ -65,7 +68,8 @@ namespace Core
 	    cow_ptr<ConApp<NoteV,NoteE>>,
 	    cow_ptr<BuiltinOp<NoteV,NoteE>>,
 	    cow_ptr<Constant>,
-	    cow_ptr<RuntimeOnly>
+	    cow_ptr<RuntimeOnly>,
+            cow_ptr<UseForceBlock<NoteV,NoteE>>
 	>
 	exp_ptr;
 
@@ -226,6 +230,13 @@ namespace Core
 		return nullptr;
 	}
 
+        const UseForceBlock<NoteV,NoteE>* to_use_force_block() const
+        {
+            if (auto block = std::get_if<cow_ptr<UseForceBlock<NoteV,NoteE>>>(&exp_ptr))
+                return block->get();
+            return nullptr;
+        }
+
 	const RuntimeOnly* to_runtimeOnly() const
 	{
             assert(not exp_ptr.valueless_by_exception());
@@ -269,6 +280,8 @@ namespace Core
 		return *constant == *E2.to_constant();
 	    else if (auto runtime_only = to_runtimeOnly())
 		return *runtime_only == *E2.to_runtimeOnly();
+            else if (auto block = to_use_force_block())
+                return *block == *E2.to_use_force_block();
 	    else
 		std::abort();
 	}
@@ -300,6 +313,8 @@ namespace Core
 		return *constant <=> *E2.to_constant();
 	    else if (auto runtime_only = to_runtimeOnly())
 		return *runtime_only <=> *E2.to_runtimeOnly();
+            else if (auto block = to_use_force_block())
+                return *block <=> *E2.to_use_force_block();
 	    else
 		std::abort();
 	}
@@ -348,6 +363,8 @@ namespace Core
 	Exp(const Constant& c, const NoteE& n):exp_ptr( make_cow_ptr<Constant>(c) ), note_(n) {}
 	Exp(const RuntimeOnly& r):exp_ptr( make_cow_ptr<RuntimeOnly>(r) ) {}
 	Exp(const RuntimeOnly& r, const NoteE& n):exp_ptr( make_cow_ptr<RuntimeOnly>(r) ), note_(n) {}
+
+        Exp(UseForceBlock<NoteV,NoteE> b):exp_ptr(make_cow_ptr<UseForceBlock<NoteV,NoteE>>(std::move(b))) {}
 
 	~Exp() = default;
     };
@@ -820,6 +837,29 @@ namespace Core
 	}
     };
 
+    // All inputs are in the outer scope. Only the continuation binds their values.
+    template <typename NoteV = std::monostate, typename NoteE = std::monostate>
+    struct UseForceBlock
+    {
+        std::vector<std::pair<use_force_mode, Exp<NoteV,NoteE>>> inputs;
+        Exp<NoteV,NoteE> continuation;
+
+        bool operator==(const UseForceBlock&) const;
+        std::strong_ordering operator<=>(const UseForceBlock&) const;
+
+        template <class Archive>
+        void serialize(Archive& ar) { ar(inputs, continuation); }
+    };
+
+    // Checking whether Exp converts to itself can instantiate UseForceBlock via Exp's
+    // converting constructor. Defer checking the comparisons since std::pair in inputs
+    // needs the result of that same conversion check.
+    template <typename NoteV, typename NoteE>
+    bool UseForceBlock<NoteV,NoteE>::operator==(const UseForceBlock&) const = default;
+
+    template <typename NoteV, typename NoteE>
+    std::strong_ordering UseForceBlock<NoteV,NoteE>::operator<=>(const UseForceBlock&) const = default;
+
     struct RuntimeOnly
     {
 	std::string text;
@@ -860,6 +900,13 @@ namespace Core
 	else if (auto con = to_conApp()) return con->print();
 	else if (auto b = to_builtinOp()) return b->print();
 	else if (auto constant = to_constant()) return constant->print();
+        else if (auto block = to_use_force_block())
+        {
+            std::string text;
+            for (const auto& [mode, input]: block->inputs)
+                text += (mode == use_force_mode::use ? "use " : "force ") + input.print() + " ";
+            return text + "(" + block->continuation.print() + ")";
+        }
 	else if (auto runtime_only = to_runtimeOnly()) return runtime_only->print();
 	else std::abort();
     }

@@ -140,6 +140,13 @@ namespace
                 }
                 return vars;
             }
+            else if constexpr (std::is_same_v<T, UseForceBlock>)
+            {
+                auto vars = get_free_index_vars(e.continuation);
+                for (const auto& [_, input]: e.inputs)
+                    vars = merge_vars(vars, get_free_index_vars(input));
+                return vars;
+            }
             else if constexpr (std::is_same_v<T, FunctionApp> or
                                std::is_same_v<T, ConstructorApp> or
                                std::is_same_v<T, OperationApp>)
@@ -245,6 +252,14 @@ namespace
                 }
                 return Let(std::move(binds), remap_free_indices(
                     e.body, mapping, bind_depth));
+            }
+            else if constexpr (std::is_same_v<T, UseForceBlock>)
+            {
+                auto block = e;
+                for (auto& [_, input]: block.inputs)
+                    input = remap_free_indices(input, mapping, depth);
+                block.continuation = remap_free_indices(e.continuation, mapping, depth);
+                return block;
             }
             else if constexpr (std::is_same_v<T, Case>)
             {

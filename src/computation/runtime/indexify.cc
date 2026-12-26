@@ -166,6 +166,15 @@ Runtime::Exp indexify(const Core::Exp<>& E, vector<Core::Var<>>& variables)
 
         return Runtime::ConstructorApp(C->head, C->args.size(), args);
     }
+    else if (auto block = E.to_use_force_block())
+    {
+        Runtime::UseForceBlock result;
+        result.inputs.reserve(block->inputs.size());
+        for (const auto& [mode, input]: block->inputs)
+            result.inputs.emplace_back(mode, indexify(input, variables));
+        result.continuation = indexify(block->continuation, variables);
+        return result;
+    }
     else if (auto B = E.to_builtinOp())
     {
         vector<Runtime::Exp> args;
@@ -396,6 +405,14 @@ Core::Exp<> deindexify(const Runtime::Exp& E, vector<Core::Var<>>& variables)
             args.push_back(deindexify(arg, variables));
 
         return Core::ConApp<>{e->head.name(), args};
+    }
+    else if (auto block = E.to<Runtime::UseForceBlock>())
+    {
+        Core::UseForceBlock<> result;
+        for (const auto& [mode, input]: block->inputs)
+            result.inputs.emplace_back(mode, deindexify(input, variables));
+        result.continuation = deindexify(block->continuation, variables);
+        return result;
     }
     else if (auto e = E.to<Runtime::OperationApp>())
     {

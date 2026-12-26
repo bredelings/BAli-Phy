@@ -72,6 +72,14 @@ Runtime::Exp reg_heap::translate_refs(const Runtime::Exp& E)
 
             return Runtime::Case(translate_refs(e.object), alts);
         }
+        else if constexpr (std::is_same_v<T, Runtime::UseForceBlock>)
+        {
+            auto block = e;
+            for (auto& [_, input]: block.inputs)
+                input = translate_refs(input);
+            block.continuation = translate_refs(e.continuation);
+            return block;
+        }
         else if constexpr (std::is_same_v<T, Runtime::FunctionApp>)
         {
             auto head = translate_refs(e.head);

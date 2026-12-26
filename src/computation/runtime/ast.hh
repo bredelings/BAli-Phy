@@ -18,6 +18,8 @@
 #include <cereal/types/memory.hpp>
 #include <cereal/types/string.hpp>
 #include <cereal/types/variant.hpp>
+#include "computation/use-force.hh"
+#include <cereal/types/utility.hpp>
 #include <cereal/types/vector.hpp>
 #define CEREAL_FUTURE_EXPERIMENTAL 1
 #include <cereal/archives/adapters.hpp>
@@ -53,6 +55,7 @@ namespace Runtime
     struct Case;
     struct FunctionApp;
     struct ConstructorApp;
+    struct UseForceBlock;
     struct OperationApp;
 
     template <typename T>
@@ -158,6 +161,7 @@ namespace Runtime
     template <> struct is_boxed_exp_node<Case>: std::true_type {};
     template <> struct is_boxed_exp_node<FunctionApp>: std::true_type {};
     template <> struct is_boxed_exp_node<ConstructorApp>: std::true_type {};
+    template <> struct is_boxed_exp_node<UseForceBlock>: std::true_type {};
     template <> struct is_boxed_exp_node<OperationApp>: std::true_type {};
 
     template <typename T, std::enable_if_t<is_boxed_exp_node<T>::value, int> = 0>
@@ -190,7 +194,8 @@ namespace Runtime
             ExpPtr<Case>,
             ExpPtr<FunctionApp>,
             ExpPtr<ConstructorApp>,
-            ExpPtr<OperationApp>
+            ExpPtr<OperationApp>,
+            ExpPtr<UseForceBlock>
         >;
 
         value_type value;
@@ -230,6 +235,7 @@ namespace Runtime
         Exp(Case);
         Exp(FunctionApp);
         Exp(ConstructorApp);
+        Exp(UseForceBlock);
         Exp(OperationApp);
 
     private:
@@ -458,6 +464,12 @@ namespace Runtime
             }
             case 15: {
                 ExpPtr<OperationApp> node;
+                ar(node);
+                value = std::move(node);
+                break;
+            }
+            case 16: {
+                ExpPtr<UseForceBlock> node;
                 ar(node);
                 value = std::move(node);
                 break;
@@ -760,6 +772,18 @@ namespace Runtime
         void serialize(Archive& ar) { ar(pattern, body); }
     };
 
+    // The first n lambdas bind the value registers of the n inputs in order.
+    struct UseForceBlock: intrusive_counted<UseForceBlock>
+    {
+        std::vector<std::pair<use_force_mode, Exp>> inputs;
+        Exp continuation;
+
+        bool operator==(const UseForceBlock&) const = default;
+
+        template <class Archive>
+        void serialize(Archive& ar) { ar(inputs, continuation); }
+    };
+
     struct Case: intrusive_counted<Case>
     {
         Exp object;
@@ -865,6 +889,7 @@ namespace Runtime
     inline Exp::Exp(Case node):value(ExpPtr<Case>(new Case(std::move(node)))) {}
     inline Exp::Exp(FunctionApp node):value(ExpPtr<FunctionApp>(new FunctionApp(std::move(node)))) {}
     inline Exp::Exp(ConstructorApp node):value(ExpPtr<ConstructorApp>(new ConstructorApp(std::move(node)))) {}
+    inline Exp::Exp(UseForceBlock node):value(ExpPtr<UseForceBlock>(new UseForceBlock(std::move(node)))) {}
     inline Exp::Exp(OperationApp node):value(ExpPtr<OperationApp>(new OperationApp(std::move(node)))) {}
 
     template <typename T, std::enable_if_t<is_boxed_exp_node<T>::value, int>>
@@ -961,6 +986,12 @@ namespace Runtime
                         for(const auto& rhs: std::get<Rec>(bind).rhss)
                             f(rhs.body);
                 f(e.body.body);
+            }
+            else if constexpr (std::is_same_v<T, UseForceBlock>)
+            {
+                for (const auto& [_, input]: e.inputs)
+                    f(input);
+                f(e.continuation);
             }
             else if constexpr (std::is_same_v<T, Case>)
             {

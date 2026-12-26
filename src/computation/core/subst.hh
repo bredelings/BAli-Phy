@@ -79,6 +79,14 @@ Exp<NoteV, NoteE> subst(const subst_t<NoteV>& S, const Exp<NoteV,NoteE>& E)
             arg = subst(S, arg);
         return b2;
     }
+    else if (auto block = E.to_use_force_block())
+    {
+        auto result = *block;
+        for (auto& [_, input]: result.inputs)
+            input = subst(S, input);
+        result.continuation = subst(S, result.continuation);
+        return result;
+    }
     else if (E.to_constant())
         return E;
     else if (E.to_runtimeOnly())
