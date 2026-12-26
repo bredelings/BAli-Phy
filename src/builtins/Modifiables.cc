@@ -1,7 +1,6 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
 #include "computation/machine/value-args.hh"
 #include "computation/machine/effects.hh"
-#include "computation/operations.hh"
 #include "util/myexception.hh"
 #include "computation/machine/graph_register.hh"
 #include "computation/runtime/modifiable.hh"
@@ -193,8 +192,8 @@ extern "C" closure value_function_interchangeable(const ValueArgs& args)
 }
 
 
-// See: builtins/Prelude.cc - builtin_function_seq( )
-// See: computation/operations.{H,cc} - struct Seq, seq_op(OperationArgs&)
+// Effect.withEffect declares FR. The interpreter has already forced the effect,
+// so return the original reference to the second argument.
 extern "C" closure value_function_withEffect(const ValueArgs& args)
 {
     int R = args.reg_for_slot(1);

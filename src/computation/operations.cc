@@ -100,15 +100,6 @@ closure apply_op(OperationArgs& args, const closure& function, const Runtime::Ex
     return {Runtime::apply(Runtime::IndexVar(remaining), std::move(arguments)), std::move(refs)};
 }
 
-// Evaluate the function first, then borrow the application from the current register.
-closure apply_op(OperationArgs& Args)
-{
-    auto head = Args.reg_for_code(Args.current_expression().function_head());
-    assert(head);
-    const auto& function = Args.evaluate_reg_to_closure(*head);
-    return apply_op(Args, function, Args.current_expression(), Args.current_environment());
-}
-
 static const Runtime::ConstructorTag* constructor_value(const Runtime::Exp& E)
 {
     if (auto app = E.to<Runtime::ConstructorApp>())
@@ -155,7 +146,7 @@ bool is_seq(const Runtime::Case& C)
 // allocates no machine registers and can borrow the evaluated scrutinee throughout.
 closure alts_op(const auto& env, const closure& object, const Runtime::Case& runtime_case)
 {
-    // A wildcard also accepts functions. A block has already performed the FORCE.
+    // A wildcard also accepts functions. The interpreter has already performed the FORCE.
     if (is_seq(runtime_case))
         return get_trimmed(runtime_case.alts[0].body, env);
 
@@ -188,45 +179,10 @@ closure alts_op(const auto& env, const closure& object, const Runtime::Case& run
 // The block interpreter borrows the original environment and the results on the root stack.
 // Ordinary CASE and APPLY instantiate the same functions here with closure::Env_t.
 template closure apply_op(OperationArgs&, const closure&, const Runtime::Exp&, const BlockEnvironment&);
+template closure apply_op(OperationArgs&, const closure&, const Runtime::Exp&, const closure::Env_t&);
 template closure alts_op(const BlockEnvironment&, const closure&, const Runtime::Case&);
 
-// Should we do this transformation before runtime?
-closure seq_op(OperationArgs& Args, const Runtime::ExpPtr<Runtime::Case>& runtime_case)
-{
-    assert(runtime_case);
-    assert(is_seq(*runtime_case));
-
-    // Force x
-    Args.evaluate_code_force(runtime_case->object);
-
-    // Get the current Env after forcing x, so GC cannot invalidate it.
-    return get_trimmed(runtime_case->alts[0].body, Args.current_environment());
-}
-
-closure case_op(OperationArgs& Args)
-{
-    extern long total_case_op;
-    total_case_op++;
-
-    auto runtime_case = Args.current_expression().ptr_to<Runtime::Case>();
-    assert(runtime_case);
-
-    // Handle case x of _ -> E = x `seq` E
-    {
-        if (is_seq(*runtime_case))
-            return seq_op(Args, runtime_case);
-    }
-
-    const auto& in_object = runtime_case->object;
-    if (auto r = Args.reg_for_code(in_object))
-    {
-        const auto& object = Args.evaluate_reg_to_closure(*r);
-        return alts_op(Args.current_environment(), object, *runtime_case);
-    }
-
-    const closure object = is_eop_exp(in_object) ? evaluate_e_op(Args, in_object) : in_object;
-    return alts_op(Args.current_environment(), object, *runtime_case);
-}
+template closure alts_op(const closure::Env_t&, const closure&, const Runtime::Case&);
 
 /*
  * Let's are not really 'changeable', but we'd like to stop replacing (contingent) let's with their call.

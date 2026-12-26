@@ -10,9 +10,7 @@ class OperationArgs;
 closure apply_op(OperationArgs&, const closure&, const Runtime::Exp&, const auto&);
 closure alts_op(const auto&, const closure&, const Runtime::Case&);
 
-closure apply_op(OperationArgs&);
-
-closure case_op(OperationArgs&);
+bool is_seq(const Runtime::Case&);
 
 closure let_op(OperationArgs&);
 

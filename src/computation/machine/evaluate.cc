@@ -410,12 +410,48 @@ namespace
         return result;
     }
 
+    // Nested e-ops share a reduction. Their variables demand registers through the
+    // same interpreter as a USE block, while literals require no evaluation.
+    R::Exp evaluate_e_op(OperationArgs& args, const R::Exp& code, const auto& read_input)
+    {
+        const auto& app = code.as<R::OperationApp>();
+        // Get a fresh environment after any preceding demand or nested e-op.
+        return invoke_e_op(app, [&](const R::Exp& arg) -> R::Exp {
+            if (auto r = reg_for_code(args.current_environment(), arg))
+                return args.memory()[read_input(use_force_mode::use, *r)].get_code();
+            if (is_eop_exp(arg)) return evaluate_e_op(args, arg, read_input);
+            return arg;
+        });
+    }
+
+    // CASE without a block can scrutinize a register, a literal or a nested e-op.
+    // Keep the case expression alive but reacquire its environment after the demand.
+    closure case_op(OperationArgs& args, const auto& read_input)
+    {
+        total_case_op++;
+        auto c = args.current_expression().ptr_to<R::Case>();
+        if (auto r = reg_for_code(args.current_environment(), c->object))
+        {
+            auto mode = is_seq(*c) ? use_force_mode::force : use_force_mode::use;
+            int value = read_input(mode, *r);
+            return alts_op(args.current_environment(), args.memory()[value], *c);
+        }
+        closure object = is_eop_exp(c->object) ? evaluate_e_op(args, c->object, read_input) : c->object;
+        return alts_op(args.current_environment(), object, *c);
+    }
+
     // A control operation must enter the action here, before evaluating any result.
     closure reduce_operation(OperationArgs& Args, const auto& read_input)
     {
         const auto& code = Args.current_expression();
         if (auto op = code.to<R::OperationApp>())
         {
+            if (op->head->e_op)
+            {
+                // Keep the expression alive if an operand moves the register pool.
+                auto expression = code;
+                return evaluate_e_op(Args, expression, read_input);
+            }
             if (op->head->op) return op->head->op(Args);
 
             // A vcall with only references (or no operands) has no demand block.
@@ -428,8 +464,13 @@ namespace
             std::abort();
         }
         if (code.is<R::Let>()) return let_op(Args);
-        if (code.is<R::Case>()) return case_op(Args);
-        if (code.is<R::FunctionApp>()) return apply_op(Args);
+        if (code.is<R::Case>()) return case_op(Args, read_input);
+        if (auto app = code.to<R::FunctionApp>())
+        {
+            int head = reg_for_ref(Args.current_environment(), app->head);
+            int function = read_input(use_force_mode::use, head);
+            return apply_op(Args, Args.memory()[function], Args.current_expression(), Args.current_environment());
+        }
         std::abort();
     }
 
@@ -480,31 +521,6 @@ namespace
         return r;
     }
 
-    R::Exp evaluate_e_op_arg(OperationArgs& Args, const R::Exp& arg_ref)
-    {
-        if (auto r = Args.reg_for_code(arg_ref))
-            return Args.evaluate_reg_to_closure(*r).get_code();
-        if (is_eop_exp(arg_ref))
-            return evaluate_e_op(Args, arg_ref);
-        return arg_ref;
-    }
-}
-
-R::Exp evaluate_e_op(OperationArgs& Args, const R::Exp& E)
-{
-    auto app = E.to<R::OperationApp>();
-    assert(app);
-    assert(app->head);
-    assert(app->head->e_op);
-
-    return invoke_e_op(*app, [&](const R::Exp& arg) { return evaluate_e_op_arg(Args, arg); });
-}
-
-closure evaluate_e_op_to_c(OperationArgs& Args)
-{
-    // Keep the expression alive across argument evaluation, which can move the register pool.
-    auto E = Args.current_expression();
-    return closure(evaluate_e_op(Args, E));
 }
 
 /// Evaluate a ref-with-force in evaluate1 without forcing its attached regs.

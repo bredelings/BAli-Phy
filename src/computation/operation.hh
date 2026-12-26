@@ -31,9 +31,6 @@ using value_operation_fn = closure (*)(const ValueArgs&);
 // if we knew not to evaluate the 2nd arg.
 typedef Runtime::Exp (*e_operation_fn)(std::vector<Runtime::Exp>&);
 
-closure evaluate_e_op_to_c(OperationArgs& Args);
-Runtime::Exp evaluate_e_op(OperationArgs& Args, const Runtime::Exp& E);
-
 struct Operation: public Object
 {
     std::string name_;
@@ -71,7 +68,7 @@ struct Operation: public Object
     Operation(Control c, const std::string& s):name_(s),control(c) { }
     Operation(o_operation_fn f, const std::string& s):name_(s),op(f) { }
     Operation(value_operation_fn f, const std::string& s):name_(s),v_op(f) { }
-    Operation(e_operation_fn f, const std::string& s):name_(s),op(evaluate_e_op_to_c),e_op(f) { }
+    Operation(e_operation_fn f, const std::string& s):name_(s),e_op(f) { }
 };
 
 std::string print_operator_expression(const std::vector<std::string>& arguments);
