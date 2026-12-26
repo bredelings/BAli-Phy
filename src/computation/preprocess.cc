@@ -344,6 +344,16 @@ static Core::Exp<> insert_builtin_block(FreshVarSource& source, const Core::Buil
         }
         body.argument_modes.clear();
     }
+    else if (op.call_conv == "bpcall" and op.lib_name == "IntMap" and op.func_name == "forceAll" and n == 1)
+    {
+        // USE observes the map. The wildcard match returns the traversal unevaluated,
+        // so a changeable map puts it in a child with a fixed set of entry registers.
+        // Running the primitive here would incorrectly record those FORCEs on the parent.
+        demand(0, use);
+        Core::Case<> match{body.args[0], {Core::Alt<>{{}, body}}};
+        block.continuation = Core::Lambda<>{binders.front(), match};
+        return block;
+    }
 
     if (binders.empty()) return body;
     block.continuation = lambda_quantify(binders, Core::Exp<>(body));
