@@ -4,7 +4,6 @@
 #include "probability/probability.hh"
 #include "util/dense-matrix.hh"
 #include "util/rng.hh"
-#include "computation/machine/args.hh"
 #include "computation/machine/value-args.hh"
 #include "computation/runtime/ast.hh"
 
@@ -21,16 +20,13 @@ struct Event
 
 // The time map has already observed its entries. Read the detached values
 // directly while checking the topology and constructing the event sequence.
-extern "C" closure builtin_function_rawCoalescentTreePr(OperationArgs& Args)
+extern "C" closure value_function_rawCoalescentTreePr(const ValueArgs& args)
 {
     using enum EventType;
 
-    auto pop_sizes_value = Args.evaluate_slot_to_value(0);
-    auto node_times_value = Args.evaluate_slot_to_value(1);
-    auto topology_value = Args.evaluate_slot_to_value(2);
-    const auto& pop_sizes = pop_sizes_value.as_<R::RVector>();
-    const auto& node_times = node_times_value.as_<R::RIntMap>();
-    const auto& topology = topology_value.as_<R::RVector>();
+    const auto& pop_sizes = args.value(0).as_<R::RVector>();
+    const auto& node_times = args.value(1).as_<R::RIntMap>();
+    const auto& topology = args.value(2).as_<R::RVector>();
 
     if (topology.size() != node_times.size())
         throw myexception()<<"Coalescent topology has "<<topology.size()

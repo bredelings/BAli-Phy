@@ -170,7 +170,7 @@ coalescentTreePrFactorsSort ((t0,popSize0):popSizes) tree = [balancedProduct $ g
 
 -------------------------------------------------------------
 
-foreign import bpcall "TreeDist:rawCoalescentTreePr" coalescentTreePrWithTimes
+foreign import vcall @U "TreeDist:rawCoalescentTreePr" coalescentTreePrWithTimes
     :: EVector (EPair Double Double)
     -> EIntMap Double
     -> EVector (EPair Int (EVector Int))
