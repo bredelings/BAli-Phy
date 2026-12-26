@@ -34,6 +34,8 @@ namespace
         return result;
     }
 
+    const R::Exp cons = R::ConstructorApp(":", 2, {R::IndexVar(1), R::IndexVar(0)});
+
     bool is_clist_nil(const R::Exp& xs)
     {
         // c_nil is represented by an integer sentinel, and the legacy walker
@@ -87,82 +89,21 @@ extern "C" closure value_function_boxedReplicate(const ValueArgs& args)
     return make_boxed_vector(closure::Env_t(length, value_reg));
 }
 
-// Traverse a complete Haskell list spine and retain each lazy head register in
-// a boxed Vector, without recursively indexing the original list.
-extern "C" closure builtin_function_boxedFromList(OperationArgs& Args)
+// The spine has already been traversed. Only the lazy element references survive.
+extern "C" closure value_function_boxedFromReversedList(const ValueArgs& args)
 {
-    auto xs = Args.evaluate_slot_use_with_contingency(0);
-    closure::Env_t elements;
-    stacked_register_roots roots(Args.memory());
-
-    // Retain each lazy head while the shared walker evaluates only the list spine.
-    for_each_haskell_list_element(Args, xs, "Data.Vector.fromList",
-        [&](int head_reg, EdgeContingency)
-        {
-            if (elements.size() == static_cast<std::size_t>(std::numeric_limits<int>::max()))
-                throw myexception()<<"Data.Vector.fromList: length exceeds the native indexing limit";
-            roots.add(head_reg);
-            elements.push_back(head_reg);
-        });
-
-    return make_boxed_vector(std::move(elements));
+    return make_boxed_vector(read_reversed_list(args, 0));
 }
 
-// Fill exactly the requested number of boxed Vector slots from a Haskell
-// list, retaining one shared default register for any unfilled suffix.
-extern "C" closure builtin_function_boxedFromListNDefault(OperationArgs& Args)
+// Pad a short prefix with a single shared, unevaluated default.
+extern "C" closure value_function_boxedFromReversedPrefix(const ValueArgs& args)
 {
-    auto length_arg = Args.evaluate_slot_to_value_with_contingency(0);
-    int length = length_arg.value.as_cpp_int();
+    int length = args.value(0).as_cpp_int();
     if (length < 0)
-        throw myexception()<<"Data.Vector.Internal.fromListNDefault: negative length "
-                           <<length;
+        throw myexception()<<"Data.Vector.Internal.fromListNDefault: negative length "<<length;
 
-    // A zero-length result must not inspect the list argument at all.
-    if (length == 0)
-        return make_boxed_vector(closure::Env_t{});
-
-    int default_reg = Args.reg_for_slot(1);
-    closure::Env_t elements(length, default_reg);
-    stacked_register_roots roots(Args.memory());
-    auto xs = Args.evaluate_reg_use_with_contingency(
-        Args.reg_for_slot(2), length_arg.edge_contingency);
-
-    for(int index = 0; index < length; index++)
-    {
-        const closure& xs_closure = Args.memory().closure_at(xs.value_reg);
-        auto list_cell = xs_closure.get_code().to<Runtime::ConstructorApp>();
-        if (not list_cell)
-            throw myexception()<<"Data.Vector.Internal.fromListNDefault: expected a list "
-                               <<"constructor, but got "
-                               <<xs_closure.get_code().print();
-
-        const auto& tag = list_cell->head;
-        if (tag.name() == "[]" and tag.n_args() == 0 and
-            list_cell->args.empty())
-            return make_boxed_vector(std::move(elements));
-        if (tag.name() != ":" or tag.n_args() != 2 or
-            list_cell->args.size() != 2)
-            throw myexception()<<"Data.Vector.Internal.fromListNDefault: expected ':' or "
-                               <<"'[]', but got "<<tag.print();
-
-        auto head_reg = xs_closure.reg_for_code(list_cell->args[0]);
-        auto tail_reg = xs_closure.reg_for_code(list_cell->args[1]);
-        if (not head_reg or not tail_reg)
-            throw myexception()<<"Data.Vector.Internal.fromListNDefault: malformed ':' "
-                               <<"constructor";
-
-        roots.add(*head_reg);
-        elements[index] = *head_reg;
-
-        // Do not inspect the tail after filling the final result slot.
-        if (index + 1 == length)
-            return make_boxed_vector(std::move(elements));
-
-        xs = Args.evaluate_reg_use_with_contingency(
-            *tail_reg, xs.edge_contingency);
-    }
-
+    auto elements = read_reversed_list(args, 2);
+    elements.resize(length, args.reg_for_slot(1));
     return make_boxed_vector(std::move(elements));
 }
 
@@ -593,8 +534,13 @@ extern "C" closure value_function_clist_to_vector(const ValueArgs& args)
 // directly, even if a head or tail was computed by a changeable reduction.
 extern "C" closure value_function_consValue(const ValueArgs& args)
 {
-    static const R::Exp cons = R::ConstructorApp(":", 2, {R::IndexVar(1), R::IndexVar(0)});
     return {cons, {args.retain_used_value(0), args.retain_used_value(1)}};
+}
+
+// Retain the original head for a lazy boxed vector, and only observe the tail.
+extern "C" closure value_function_consRef(const ValueArgs& args)
+{
+    return {cons, {args.reg_for_slot(0), args.retain_used_value(1)}};
 }
 
 // Recover source order from the strict left fold in Foreign.CList.

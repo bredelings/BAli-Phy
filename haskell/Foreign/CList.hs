@@ -5,6 +5,7 @@ module Foreign.CList
     , c_nil
     , listToCList
     , reverseValues
+    , reverseSpine
     , mapFrom
     , increment_int
     , equals_int
@@ -50,6 +51,15 @@ reverseValues xs = go [] xs
   where
     go acc [] = acc
     go acc (x:xs) = let acc' = consValue x acc in acc' `seq` go acc' xs
+
+-- Boxed containers need only the spine. Preserve the original lazy head register.
+foreign import vcall RU "Vector:consRef" consRef :: a -> [a] -> [a]
+
+reverseSpine :: [a] -> [a]
+reverseSpine xs = go [] xs
+  where
+    go acc [] = acc
+    go acc (x:xs) = let acc' = consRef x acc in acc' `seq` go acc' xs
 
 -- This is an attempt to avoid importing anything.
 -- If we import something, that something might already reference Foreign.String.unpack_cpp_string
