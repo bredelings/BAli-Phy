@@ -56,7 +56,7 @@ public:
         return r;
     }
 
-    // Some constructors already hold WHNF registers in their fields, e.g. consValue.
+    // Some constructors already hold WHNF registers in their fields, e.g. the tail of consRef.
     const closure& value_at(int r) const
     {
         const auto& c = reduction.memory()[r];

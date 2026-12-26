@@ -53,7 +53,7 @@ unpack_cpp_string = unpackUtf8String
 foreign import vcall @U "Vector:reversedCharsToString" reversedCharsToString :: [Char] -> CPPString
 
 list_to_string :: [Char] -> CPPString
-list_to_string xs = reversedCharsToString (reverseValues xs)
+list_to_string xs = reversedCharsToString (reverseSpine xs)
 
 pack_cpp_string = list_to_string
 

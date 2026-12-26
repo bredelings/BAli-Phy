@@ -4,7 +4,6 @@ module Foreign.CList
     , c_cons
     , c_nil
     , listToCList
-    , reverseValues
     , reverseSpine
     , mapFrom
     , increment_int
@@ -42,17 +41,9 @@ listToCList :: RuntimeValue a => [a] -> CList a
 listToCList (x:xs) = c_cons x (listToCList xs)
 listToCList _ = c_nil
 
--- Both fields of the new list cell point directly to WHNF. A strict left fold avoids
--- nesting calls to the evaluator, and the GC can reclaim the list iteratively.
-foreign import vcall @U "Vector:consValue" consValue :: a -> [a] -> [a]
-
-reverseValues :: [a] -> [a]
-reverseValues xs = go [] xs
-  where
-    go acc [] = acc
-    go acc (x:xs) = let acc' = consValue x acc in acc' `seq` go acc' xs
-
--- Boxed containers need only the spine. Preserve the original lazy head register.
+-- A strict left fold gives each cell a direct link to the preceding cell's WHNF.
+-- Its head stays lazy. Once the spine is known, a consumer can either keep the head
+-- registers or demand them together in source order.
 foreign import vcall RU "Vector:consRef" consRef :: a -> [a] -> [a]
 
 reverseSpine :: [a] -> [a]

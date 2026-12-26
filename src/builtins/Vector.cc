@@ -310,40 +310,30 @@ extern "C" closure value_function_clist_to_vector(const ValueArgs& args)
     return v;
 }
 
-// Store the values observed by the USE block so a consumer can read the list
-// directly, even if a head or tail was computed by a changeable reduction.
-extern "C" closure value_function_consValue(const ValueArgs& args)
-{
-    return {cons, {args.retain_used_value(0), args.retain_used_value(1)}};
-}
-
-// Retain the original head for a lazy boxed vector, and only observe the tail.
+// Preserve the head register and link the tail to its evaluated list cell.
 extern "C" closure value_function_consRef(const ValueArgs& args)
 {
     return {cons, {args.reg_for_slot(0), args.retain_used_value(1)}};
 }
 
-// Recover source order from the strict left fold in Foreign.CList.
 extern "C" closure value_function_reverseListToVector(const ValueArgs& args)
 {
-    object_ptr<R::RVector> v(new R::RVector);
-    auto xs = &args.value_closure(0);
-    while (xs->n_constructor_slots())
-    {
-        v->push_back(args.value_at(xs->reg_for_constructor_slot(0)).get_code());
-        xs = &args.value_at(xs->reg_for_constructor_slot(1));
-    }
-    std::reverse(v->begin(), v->end());
-    return v;
+    return use_regs_to_make_vector(read_reversed_list(args, 0));
 }
 
 // Encode in source order so multi-byte UTF-8 sequences remain intact.
-extern "C" closure value_function_reversedCharsToString(const ValueArgs& args)
+static closure pack_chars(const ValueArgs& args)
 {
     std::string s;
-    for (int r: read_reversed_list(args, 0))
-        s += utf8::encode(args.value_at(r).get_code().as_char());
+    for (int i = 0; i < args.n_args(); ++i)
+        s += utf8::encode(args.value(i).as_char());
     return s;
+}
+
+extern "C" closure value_function_reversedCharsToString(const ValueArgs& args)
+{
+    static const object_ptr<const Operation> pack = new Operation(pack_chars, "Vector:packChars");
+    return make_use_force_block(read_reversed_list(args, 0), use_force_mode::use, pack);
 }
 
 extern "C" closure value_function_emptyString(const ValueArgs&)

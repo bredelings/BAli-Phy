@@ -438,16 +438,6 @@ extern "C" closure value_function_restrictKeys(const ValueArgs& args)
 
 namespace
 {
-    // The interpreter has evaluated every selected entry in traversal order.
-    closure pack_values(const ValueArgs& args)
-    {
-        object_ptr<R::RVector> values(new R::RVector);
-        values->reserve(args.n_args());
-        for (int i = 0; i < args.n_args(); ++i)
-            values->push_back(args.value(i));
-        return values;
-    }
-
     // The payload's map determines the order of its values. The first input is the
     // already observed map, and the following inputs are exactly its entries.
     closure pack_map(const ValueArgs& args)
@@ -470,7 +460,6 @@ namespace
         return entries;
     }
 
-    const object_ptr<const Operation> pack_vector_entries = new Operation(pack_values, "IntMap:packValues");
     const object_ptr<const Operation> pack_map_entries = new Operation(pack_map, "IntMap:packMap");
 }
 
@@ -483,7 +472,7 @@ extern "C" closure value_function_restrictKeysToVector(const ValueArgs& args)
     entries.reserve(keys.size());
     for (auto key: keys)
         entries.push_back(map[key]);
-    return make_use_force_block(std::move(entries), use_force_mode::use, pack_vector_entries);
+    return use_regs_to_make_vector(std::move(entries));
 }
 
 extern "C" closure value_function_withoutKeys(const ValueArgs& args)
@@ -539,8 +528,7 @@ extern "C" closure value_function_exportIntMap(const ValueArgs& args)
 // A USE observes each value, whereas forceAll only demands it.
 extern "C" closure value_function_toVector(const ValueArgs& args)
 {
-    auto entries = entry_regs(args.value(0).as_<IntMap>());
-    return make_use_force_block(std::move(entries), use_force_mode::use, pack_vector_entries);
+    return use_regs_to_make_vector(entry_regs(args.value(0).as_<IntMap>()));
 }
 
 extern "C" closure value_function_forceAll(const ValueArgs& args)

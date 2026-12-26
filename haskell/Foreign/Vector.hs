@@ -43,7 +43,7 @@ vectorToList :: EVector a -> [a]
 vectorToList vec = sizedVectorToList vec (vector_size vec)
 
 listToVector :: RuntimeValue a => [a] -> EVector a
-listToVector xs = reverse_list_to_vector (reverseValues xs)
+listToVector xs = reverse_list_to_vector (reverseSpine xs)
 
 foreign import vcall @U "Vector:reverseListToVector"
     reverse_list_to_vector :: [a] -> EVector a
