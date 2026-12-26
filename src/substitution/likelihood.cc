@@ -156,7 +156,7 @@ namespace substitution {
         const int AL0 = A0.size();
         const int AL1 = A1.size();
         const int AL2 = A2.size();
-        int s0=0,s1=0,s2=0,s3=0;
+        int s0=0,s1=0,s2=0;
         assert(A0.length2() == A1.length2());
         assert(A0.length2() == A2.length2());
         for(int i0=0,i1=0,i2=0;;)
@@ -275,7 +275,6 @@ namespace substitution {
             total *= p_col;
             //      std::clog<<" i = "<<i<<"   p = "<<p_col<<"  total = "<<total<<"\n";
 
-            s3++;
             total_root_clv_length++;
         }
 
@@ -1468,8 +1467,6 @@ namespace substitution {
 
         // scratch matrix
         double* S = LCB_OUT->scratch(0);
-
-        prob_density_prod total;
 
 	vector<int> s(n_branches_in, 0);
 	int s_out = 0;
