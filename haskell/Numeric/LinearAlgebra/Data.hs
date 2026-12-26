@@ -28,7 +28,8 @@ module Numeric.LinearAlgebra.Data
 import Compiler.FFI.Runtime (RuntimeValue)
 import Compiler.FFI.Import (CInput(..), COutput(..))
 import Foreign.CList (mapFrom)
-import Foreign.NativeVector (NativeVector, sizedIntVectorFromListNative, sizedDoubleVectorFromListNative)
+import Foreign.NativeVector
+    (NativeVector, sizedIntVectorFromListNative, sizedDoubleVectorFromListNative)
 
 type R = Double
 type I = Int

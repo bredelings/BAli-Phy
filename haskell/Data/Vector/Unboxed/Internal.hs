@@ -18,7 +18,8 @@ import Compiler.FFI.Import (CInput(..), COutput(..))
 import qualified Data.OldList as List
 import Data.Ord (min)
 import Data.Tuple (fst, snd)
-import Foreign.NativeVector (NativeVector, sizedIntVectorFromListNative, sizedDoubleVectorFromListNative)
+import Foreign.NativeVector
+    (NativeVector, sizedIntVectorFromListNative, sizedDoubleVectorFromListNative)
 import Foreign.Pair (EPair, c_fst, c_snd)
 
 data family Vector a

@@ -11,6 +11,7 @@
 #include <limits>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 using std::vector;
@@ -40,45 +41,20 @@ closure constant_vector(T value, int count)
     return result;
 }
 
-// Read exactly the requested number of Haskell list cells, rejecting short
-// input and leaving any excess tail unevaluated.
+// Haskell has already limited the input to the requested prefix.
 template <typename T>
-closure sized_vector_from_list(OperationArgs& Args)
+closure sized_vector_from_list(const ValueArgs& args)
 {
-    auto size_arg = Args.evaluate_slot_to_value_with_contingency(0);
-    int expected_size = size_arg.value.as_cpp_int();
-    if (expected_size < 0)
-        throw myexception()<<"vector (|>): size must be nonnegative, but got "<<expected_size;
+    int count = args.value(0).as_cpp_int();
+    if (count < 0)
+        throw myexception()<<"vector (|>): size must be nonnegative, but got "<<count;
+    const auto& values = args.value(1).as_<R::RVector>();
+    if (not std::cmp_equal(values.size(), count))
+        throw myexception()<<"vector (|>): expected "<<count<<" elements, but got "<<values.size();
 
-    object_ptr<Box<DenseVector<T>>> result = new Box<DenseVector<T>>(expected_size);
-    if (expected_size == 0)
-        return result;
-
-    auto xs = Args.evaluate_reg_use_with_contingency(
-        Args.reg_for_slot(1), size_arg.edge_contingency);
-    for(int k=0; k<expected_size; k++)
-    {
-        const closure& xs_closure = Args.memory().closure_at(xs.value_reg);
-        auto list_cell = xs_closure.get_code().to<Runtime::ConstructorApp>();
-        if (not list_cell)
-            throw myexception()<<"vector (|>): expected a list constructor, but got "
-                               <<xs_closure.get_code().print();
-
-        const auto& tag = list_cell->head;
-        if (tag.name() == "[]" and tag.n_args() == 0)
-            throw myexception()<<"vector (|>): expected "<<expected_size<<" elements, but got "<<k;
-        if (tag.name() != ":" or tag.n_args() != 2)
-            throw myexception()<<"vector (|>): expected ':' or '[]', but got "<<tag.print();
-
-        int element = xs_closure.reg_for_constructor_slot(0);
-        int tail = -1;
-        if (k + 1 < expected_size)
-            tail = xs_closure.reg_for_constructor_slot(1);
-        auto value = Args.evaluate_reg_use(element, xs.edge_contingency);
-        (*result)(k) = native_scalar<T>(Args.memory().closure_at(value).get_code());
-        if (k + 1 < expected_size)
-            xs = Args.evaluate_reg_use_with_contingency(tail, xs.edge_contingency);
-    }
+    auto result = new Box<DenseVector<T>>(count);
+    for (int i = 0; i < count; ++i)
+        (*result)(i) = native_scalar<T>(values[i]);
     return result;
 }
 
@@ -163,15 +139,15 @@ closure concat_unboxed_numeric_vectors(OperationArgs& Args, std::string_view con
 }
 
 // Construct a fixed-length Int vector without evaluating an excess list tail.
-extern "C" closure builtin_function_sizedIntVectorFromList(OperationArgs& Args)
+extern "C" closure value_function_sizedIntVectorFromList(const ValueArgs& args)
 {
-    return sized_vector_from_list<haskell_int>(Args);
+    return sized_vector_from_list<haskell_int>(args);
 }
 
 // Construct a fixed-length Double vector without evaluating an excess list tail.
-extern "C" closure builtin_function_sizedDoubleVectorFromList(OperationArgs& Args)
+extern "C" closure value_function_sizedDoubleVectorFromList(const ValueArgs& args)
 {
-    return sized_vector_from_list<double>(Args);
+    return sized_vector_from_list<double>(args);
 }
 
 // Concatenate sliced Int views without materializing either elements or descriptors in Haskell.
