@@ -26,7 +26,7 @@ type Key = Int
 
 foreign import ecall "IntMap:" empty :: IntMap a
 
-foreign import bpcall "IntMap:" singleton :: Key -> a -> IntMap a
+foreign import vcall UR "IntMap:" singleton :: Key -> a -> IntMap a
 
 foreign import bpcall "IntMap:" fromSet :: (Key -> a) -> IntSet -> IntMap a
 
@@ -40,7 +40,7 @@ fromListWith f = F.foldl' (\m (k,v) -> insertWith f k v m) empty
 
 -- FromListWithKey :: (Key -> a -> a -> a) -> [(Key,a)] -> IntMap a
 
-foreign import bpcall "IntMap:" insert :: Key -> a -> IntMap a -> IntMap a
+foreign import vcall URU "IntMap:" insert :: Key -> a -> IntMap a -> IntMap a
 
 foreign import bpcall "IntMap:" insertWith :: (a -> a -> a) -> Key -> a -> IntMap a -> IntMap a
 
@@ -48,7 +48,7 @@ foreign import bpcall "IntMap:" insertWith :: (a -> a -> a) -> Key -> a -> IntMa
 
 -- insertLookupWithKey :: (Key -> a -> a -> a) -> Key -> a -> IntMap a -> (Maybe a, IntMap a)
 
-foreign import bpcall "IntMap:" delete :: Key -> IntMap a -> IntMap a
+foreign import vcall @U "IntMap:" delete :: Key -> IntMap a -> IntMap a
 
 -- adjust :: (a -> a) -> Key -> IntMap a -> IntMap a
 
@@ -64,7 +64,7 @@ foreign import bpcall "IntMap:" delete :: Key -> IntMap a -> IntMap a
 
 -- alterF :: Functor f => (Maybe a -> f (Maybe a)) -> Key -> IntMap a -> f (IntMap a)
 
-foreign import bpcall "IntMap:lookup" lookup :: Int -> IntMap a -> Maybe a
+foreign import vcall @U "IntMap:lookup" lookup :: Int -> IntMap a -> Maybe a
 
 infixl 9 !?
 m !? k = lookup k m
@@ -86,7 +86,7 @@ null m = size m == 0
 
 foreign import ecall "IntMap:" size :: IntMap a -> Int
 
-foreign import bpcall "IntMap:" union :: IntMap a -> IntMap a -> IntMap a
+foreign import vcall @U "IntMap:" union :: IntMap a -> IntMap a -> IntMap a
                                         
 foreign import bpcall "IntMap:" unionWith :: (a -> a -> a) -> IntMap a -> IntMap a -> IntMap a
 
@@ -95,7 +95,7 @@ foreign import bpcall "IntMap:" unionWith :: (a -> a -> a) -> IntMap a -> IntMap
 -- unions :: Foldable f => f (IntMap a) -> IntMap a
 -- unionsWith :: Foldable f => (a -> a -> a) -> f (IntMap a) -> IntMap a
 
-foreign import bpcall "IntMap:" difference :: IntMap a -> IntMap b -> IntMap a
+foreign import vcall @U "IntMap:" difference :: IntMap a -> IntMap b -> IntMap a
 
 (\\) = difference
 
@@ -103,13 +103,13 @@ foreign import bpcall "IntMap:" difference :: IntMap a -> IntMap b -> IntMap a
 
 -- differenceWithKey :: (Key -> a -> b -> Maybe a) -> IntMap a -> IntMap b -> IntMap a
 
-foreign import bpcall "IntMap:" intersection :: IntMap a -> IntMap b -> IntMap a
+foreign import vcall @U "IntMap:" intersection :: IntMap a -> IntMap b -> IntMap a
 
 foreign import bpcall "IntMap:" intersectionWith :: (a -> b -> c) -> IntMap a -> IntMap b -> IntMap c
 
 -- intersectionWithKey :: (Key -> a -> b -> c) -> IntMap a -> IntMap b -> IntMap c
 
-foreign import bpcall "IntMap:disjoint" _disjoint :: IntMap a -> IntMap a -> Int
+foreign import vcall @U "IntMap:disjoint" _disjoint :: IntMap a -> IntMap a -> Int
 disjoint m1 m2 = case _disjoint m1 m2 of
                    0 -> False
                    _ -> True
@@ -126,20 +126,20 @@ foreign import bpcall "IntMap:mapWithKey" mapWithKey :: (Key -> a -> b) -> IntMa
 -- keys, elems, assocs and toList follow the same unspecified key order for a given map.
 elems m = [ m!k | k <- keys m]
 
-foreign import bpcall "IntMap:keys" keysNative :: IntMap a -> NativeVector Int
+foreign import vcall @U "IntMap:keys" keysNative :: IntMap a -> NativeVector Int
 keysVector = intVectorFromNative . keysNative
 keys m = U.toList (keysVector m)
 
 assocs m = [ (k,m!k) | k <- keys m]
 
-foreign import bpcall "IntMap:" keysSet :: IntMap a -> IntSet
+foreign import vcall @U "IntMap:" keysSet :: IntMap a -> IntSet
 
 toList m = [ (k,m!k) | k <- keys m]
 
 -- filter :: (a -> bool) -> IntMap a -> IntMap a
 -- filterWithKey :: (Key -> a -> Bool) -> IntMap a -> IntMap a
-foreign import bpcall "IntMap:" restrictKeys :: IntMap a -> IntSet -> IntMap a
-foreign import bpcall "IntMap:" withoutKeys  :: IntMap a -> IntSet -> IntMap a
+foreign import vcall @U "IntMap:" restrictKeys :: IntMap a -> IntSet -> IntMap a
+foreign import vcall @U "IntMap:" withoutKeys  :: IntMap a -> IntSet -> IntMap a
 -- partition :: (a -> Bool) -> IntMap a -> (IntMap a, IntMap a)
 -- partitionWithKey :: (Key -> a -> Bool) -> IntMap a -> (IntMap a, IntMap a)
 -- mapMaybe :: (a -> Maybe b) -> IntMap a -> IntMap b

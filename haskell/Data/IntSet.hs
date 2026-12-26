@@ -26,9 +26,9 @@ foreign import ecall "IntSet:" singleton :: Key -> IntSet
 fromList []     = empty
 fromList (k:ks) = insert k $ fromList ks
 
-foreign import bpcall "IntSet:" insert :: Key -> IntSet -> IntSet
+foreign import vcall @U "IntSet:" insert :: Key -> IntSet -> IntSet
 
-foreign import bpcall "IntSet:" delete :: Key -> IntSet -> IntSet
+foreign import vcall @U "IntSet:" delete :: Key -> IntSet -> IntSet
 
 foreign import ecall "IntSet:" member :: Int -> IntSet -> Bool
 
@@ -43,25 +43,25 @@ null m = size m == 0
 
 foreign import ecall "IntSet:" size :: IntSet -> Int
 
-foreign import bpcall "IntSet:" union :: IntSet -> IntSet -> IntSet
+foreign import vcall @U "IntSet:" union :: IntSet -> IntSet -> IntSet
 
 unions :: Foldable f => f (IntSet) -> IntSet
 unions sets = foldr union empty sets
 
-foreign import bpcall "IntSet:" difference :: IntSet -> IntSet -> IntSet
+foreign import vcall @U "IntSet:" difference :: IntSet -> IntSet -> IntSet
 
 (\\) = difference
 
-foreign import bpcall "IntSet:" isSubsetOf :: IntSet -> IntSet -> Bool
+foreign import vcall @U "IntSet:" isSubsetOf :: IntSet -> IntSet -> Bool
 
 isProperSubsetOf :: IntSet -> IntSet -> Bool
 isProperSubsetOf s1 s2 = (s1 `isSubsetOf` s2) && (size s1 < size s2)
 
-foreign import bpcall "IntSet:" intersection :: IntSet -> IntSet -> IntSet
+foreign import vcall @U "IntSet:" intersection :: IntSet -> IntSet -> IntSet
 
-foreign import bpcall "IntSet:" disjoint :: IntSet -> IntSet -> Int
+foreign import vcall @U "IntSet:" disjoint :: IntSet -> IntSet -> Int
 
-foreign import bpcall "IntSet:keys" keysNative :: IntSet -> NativeVector Int
+foreign import vcall @U "IntSet:keys" keysNative :: IntSet -> NativeVector Int
 
 -- elems, toList and toVector follow the native set's unspecified traversal order.
 elems m = U.toList (toVector m)
@@ -101,6 +101,6 @@ map f set = fromList $ L.map f $ toList set
 instance Show (IntSet) where
     show m = show $ toList m
 
-foreign import bpcall "IntSet:" mapNegate :: IntSet -> IntSet
+foreign import vcall @U "IntSet:" mapNegate :: IntSet -> IntSet
 
 instance NFData IntSet

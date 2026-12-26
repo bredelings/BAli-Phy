@@ -8,9 +8,9 @@ import Foreign.Vector (EVector)
 
 data EIntMap a
 
-foreign import bpcall "IntMap:ekeysSet" keysSet :: EIntMap a -> IntSet
+foreign import vcall @U "IntMap:ekeysSet" keysSet :: EIntMap a -> IntSet
 
-foreign import bpcall "IntMap:esubscript" (!) :: EIntMap a -> Int -> a
+foreign import vcall @U "IntMap:esubscript" (!) :: EIntMap a -> Int -> a
 
 foreign import bpcall "IntMap:" exportIntMap :: IntMap a -> EIntMap a
 

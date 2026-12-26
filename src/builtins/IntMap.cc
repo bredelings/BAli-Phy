@@ -24,11 +24,11 @@ extern "C" R::Exp simple_function_empty(vector<R::Exp>& /*args*/)
     return m;
 }
 
-extern "C" closure builtin_function_singleton(OperationArgs& Args)
+extern "C" closure value_function_singleton(const ValueArgs& args)
 {
-    auto key = Args.evaluate_slot_to_value(0).as_int();
+    auto key = args.value(0).as_int();
 
-    int v_reg = Args.reg_for_slot(1);
+    int v_reg = args.reg_for_slot(1);
 
     IntMap m;
 
@@ -57,10 +57,10 @@ extern "C" R::Exp simple_function_member(vector<R::Exp>& args)
 }
 
 // Return a lazy Maybe: Just retains the existing value register without evaluating it.
-extern "C" closure builtin_function_lookup(OperationArgs& Args)
+extern "C" closure value_function_lookup(const ValueArgs& args)
 {
-    auto key = Args.evaluate_slot_to_value(0).as_int();
-    auto map_value = Args.evaluate_slot_to_value(1);
+    auto key = args.value(0).as_int();
+    const auto& map_value = args.value(1);
     auto result = map_value.as_<IntMap>().lookup(key);
     if (result)
         return {R::ConstructorApp("Data.Maybe.Just", 1, {R::IndexVar(0)}), {*result}};
@@ -127,11 +127,11 @@ extern "C" closure builtin_function_mapWithKey(OperationArgs& Args)
     return m2;
 }
 
-extern "C" closure builtin_function_delete(OperationArgs& Args)
+extern "C" closure value_function_delete(const ValueArgs& args)
 {
-    auto key = Args.evaluate_slot_to_value(0).as_int();
+    auto key = args.value(0).as_int();
 
-    auto m = Args.evaluate_slot_to_value(1).as_<IntMap>();
+    auto m = args.value(1).as_<IntMap>();
 
     m.erase(key);
 
@@ -139,13 +139,15 @@ extern "C" closure builtin_function_delete(OperationArgs& Args)
 }
 
 
-extern "C" closure builtin_function_insert(OperationArgs& Args)
+extern "C" closure value_function_insert(const ValueArgs& args)
 {
-    auto key = Args.evaluate_slot_to_value(0).as_int();
+    auto key = args.value(0).as_int();
 
-    auto m = Args.evaluate_slot_to_value(2).as_<IntMap>();
+    int v_reg = args.reg_for_slot(1);
 
-    m.insert(key, Args.reg_for_slot(1));
+    auto m = args.value(2).as_<IntMap>();
+
+    m.insert(key,v_reg);
 
     return m;
 }
@@ -171,9 +173,9 @@ extern "C" closure builtin_function_insertWith(OperationArgs& Args)
 
 // Export keys directly into contiguous native Int storage; Haskell obtains
 // the logical length from the completed native owner.
-extern "C" closure builtin_function_keys(OperationArgs& Args)
+extern "C" closure value_function_keys(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& m = arg0.as_<IntMap>();
 
     if (m.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
@@ -188,10 +190,10 @@ extern "C" closure builtin_function_keys(OperationArgs& Args)
     return keys;
 }
 
-extern "C" closure builtin_function_union(OperationArgs& Args)
+extern "C" closure value_function_union(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
 
     auto& m1 = arg0.as_<IntMap>();
     auto& m2 = arg1.as_<IntMap>();
@@ -248,10 +250,10 @@ extern "C" closure builtin_function_unionWith(OperationArgs& Args)
     return result;
 }
 
-extern "C" closure builtin_function_difference(OperationArgs& Args)
+extern "C" closure value_function_difference(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
     auto& m1 = arg0.as_<IntMap>();
     auto& m2 = arg1.as_<IntMap>();
 
@@ -276,10 +278,10 @@ extern "C" closure builtin_function_difference(OperationArgs& Args)
     }
 }
 
-extern "C" closure builtin_function_disjoint(OperationArgs& Args)
+extern "C" closure value_function_disjoint(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
     auto& m1 = arg0.as_<IntMap>();
     auto& m2 = arg1.as_<IntMap>();
 
@@ -300,10 +302,10 @@ extern "C" closure builtin_function_disjoint(OperationArgs& Args)
     return E;
 }
 
-extern "C" closure builtin_function_intersection(OperationArgs& Args)
+extern "C" closure value_function_intersection(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
     auto& m1 = arg0.as_<IntMap>();
     auto& m2 = arg1.as_<IntMap>();
 
@@ -412,9 +414,9 @@ extern "C" closure builtin_function_fromDistinctKeysAndValues(OperationArgs& Arg
     return result;
 }
 
-extern "C" closure builtin_function_keysSet(OperationArgs& Args)
+extern "C" closure value_function_keysSet(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& m = arg0.as_<IntMap>();
 
     IntSet keys;
@@ -426,12 +428,12 @@ extern "C" closure builtin_function_keysSet(OperationArgs& Args)
 }
 
 
-extern "C" closure builtin_function_restrictKeys(OperationArgs& Args)
+extern "C" closure value_function_restrictKeys(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& map0 = arg0.as_<IntMap>();
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     auto& keys = arg1.as_<IntSet>();
 
     object_ptr<IntMap> result = new IntMap;;
@@ -466,12 +468,12 @@ extern "C" closure builtin_function_restrictKeysToVector(OperationArgs& Args)
     return result;
 }
 
-extern "C" closure builtin_function_withoutKeys(OperationArgs& Args)
+extern "C" closure value_function_withoutKeys(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto result = arg0.as_<IntMap>();
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     auto& keys = arg1.as_<IntSet>();
 
     for(auto& k: keys)
@@ -480,19 +482,19 @@ extern "C" closure builtin_function_withoutKeys(OperationArgs& Args)
     return result;
 }
 
-extern "C" closure builtin_function_esubscript(OperationArgs& Args)
+extern "C" closure value_function_esubscript(const ValueArgs& args)
 {
-    auto key = Args.evaluate_slot_to_value(1).as_int();
+    auto key = args.value(1).as_int();
 
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& m = arg0.as_<R::RIntMap>();
 
     return m.at(key);
 }
 
-extern "C" closure builtin_function_ekeysSet(OperationArgs& Args)
+extern "C" closure value_function_ekeysSet(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& m = arg0.as_<R::RIntMap>();
 
     IntSet keys;
