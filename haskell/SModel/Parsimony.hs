@@ -34,8 +34,8 @@ foreign import vcall @U "Parsimony:pos2CostMatrix" pos2CostMatrixNative :: Alpha
 
 -- TEMPORARY EVECTOR ADAPTER: parsimony still consumes collections of boxed sequence rows.
 -- Remove these conversions when the raw interfaces accept unboxed rows.
-foreign import trcall "Parsimony:peelMuts" peelMutsRaw :: EVector (EVector Int) -> Alphabet -> AmbiguityDatabase -> EVector PairwiseAlignment -> EVector CondPars -> Matrix Int -> CondPars
-foreign import trcall "Parsimony:mutsRoot" mutsRootRaw :: EVector (EVector Int) -> Alphabet -> AmbiguityDatabase -> EVector PairwiseAlignment -> EVector CondPars -> Matrix Int -> Int
+foreign import trcall @U "Parsimony:peelMuts" peelMutsRaw :: EVector (EVector Int) -> Alphabet -> AmbiguityDatabase -> EVector PairwiseAlignment -> EVector CondPars -> Matrix Int -> CondPars
+foreign import trcall @U "Parsimony:mutsRoot" mutsRootRaw :: EVector (EVector Int) -> Alphabet -> AmbiguityDatabase -> EVector PairwiseAlignment -> EVector CondPars -> Matrix Int -> Int
 
 unitCostMatrix alphabet = costMatrix alphabet (unitCostMatrixNative alphabet)
 aminoAcidCostMatrix alphabet = costMatrix alphabet (aminoAcidCostMatrixNative alphabet)
@@ -90,7 +90,7 @@ type ColumnCounts = U.Vector Int
 
 -- TEMPORARY EVECTOR ADAPTER: fixed parsimony still embeds boxed rows in EPairs.
 -- Remove these conversions when the raw interfaces accept unboxed rows and masks separately.
-foreign import trcall "Parsimony:peelMutsFixedA" peelMutsFixedARaw :: EVector (EPair (EVector Int) CBitVector) -> Alphabet -> AmbiguityDatabase -> EVector CondPars -> Matrix Int -> CondPars
+foreign import trcall @U "Parsimony:peelMutsFixedA" peelMutsFixedARaw :: EVector (EPair (EVector Int) CBitVector) -> Alphabet -> AmbiguityDatabase -> EVector CondPars -> Matrix Int -> CondPars
 foreign import trcall "Parsimony:mutsRootFixedA" mutsRootFixedARaw :: EVector (EPair (EVector Int) CBitVector) -> Alphabet -> AmbiguityDatabase -> EVector CondPars -> Matrix Int -> U.Vector Int -> Int
 
 peelMutsFixedA sequences alphabet ambiguities partials costs =

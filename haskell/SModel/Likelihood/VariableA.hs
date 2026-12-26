@@ -19,16 +19,16 @@ import SModel.Likelihood.CLV
 
 -- peeling for connected-CLVs
 foreign import trcall "Likelihood:" simpleSequenceLikelihoods :: Alphabet -> AmbiguityDatabase -> U.Vector Int -> Int -> U.Vector Int -> CondLikes
-foreign import trcall "Likelihood:calcProbAtRoot" calcProbAtRoot :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> Matrix Double -> ProbDensity
-foreign import trcall "Likelihood:calcProb" calcProb :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> Matrix Double -> ProbDensity
-foreign import trcall "Likelihood:peelBranchTowardRoot" peelBranchTowardRoot :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> EVector (NativeMatrix Double) -> Matrix Double -> CondLikes
-foreign import trcall "Likelihood:peelBranchAwayFromRoot" peelBranchAwayFromRoot :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> EVector (NativeMatrix Double) -> Matrix Double -> CondLikes
+foreign import trcall @U "Likelihood:calcProbAtRoot" calcProbAtRoot :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> Matrix Double -> ProbDensity
+foreign import trcall @U "Likelihood:calcProb" calcProb :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> Matrix Double -> ProbDensity
+foreign import trcall @U "Likelihood:peelBranchTowardRoot" peelBranchTowardRoot :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> EVector (NativeMatrix Double) -> Matrix Double -> CondLikes
+foreign import trcall @U "Likelihood:peelBranchAwayFromRoot" peelBranchAwayFromRoot :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> EVector (NativeMatrix Double) -> Matrix Double -> CondLikes
 
-foreign import trcall "Likelihood:calcProbNonEq" calcProbNonEq :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> Matrix Double -> ProbDensity
+foreign import trcall @U "Likelihood:calcProbNonEq" calcProbNonEq :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> Matrix Double -> ProbDensity
 foreign import vcall @U "Likelihood:peelBranchTowardRootNonEq" peelBranchTowardRootNonEq :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> EVector (NativeMatrix Double) -> CondLikes
-foreign import trcall "Likelihood:peelBranchAwayFromRootNonEq" peelBranchAwayFromRootNonEq :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> EVector (NativeMatrix Double) -> Matrix Double -> CondLikes
+foreign import trcall @U "Likelihood:peelBranchAwayFromRootNonEq" peelBranchAwayFromRootNonEq :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> EVector (NativeMatrix Double) -> Matrix Double -> CondLikes
 
-foreign import trcall "Likelihood:propagateFrequencies" propagateFrequenciesNative :: Matrix Double -> EVector (NativeMatrix Double) -> Matrix Double
+foreign import trcall @U "Likelihood:propagateFrequencies" propagateFrequenciesNative :: Matrix Double -> EVector (NativeMatrix Double) -> Matrix Double
 
 propagateFrequencies frequencies probabilities = overrideMatrixDims (rows frequencies) (cols frequencies)
     (propagateFrequenciesNative frequencies probabilities)
@@ -40,7 +40,7 @@ peelBranchNonEq toward nodeCLs branchCLs asIn ps rootF | toward    = peelBranchT
                                                        | otherwise = peelBranchAwayFromRootNonEq nodeCLs branchCLs asIn ps rootF
 
 -- ancestral sequence sampling for connected-CLVs
-foreign import trcall "Likelihood:sampleRootSequence" sampleRootSequence :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> Matrix Double -> ComponentStateSequence
+foreign import trcall @U "Likelihood:sampleRootSequence" sampleRootSequence :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> Matrix Double -> ComponentStateSequence
 
 foreign import trcall "Likelihood:sampleBranchSequence" sampleBranchSequence :: ComponentStateSequence -> PairwiseAlignment -> EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> EVector (NativeMatrix Double) -> Matrix Double -> ComponentStateSequence
 foreign import trcall "Likelihood:sampleBranchSequenceTowardRoot" sampleBranchSequenceTowardRoot ::

@@ -11,7 +11,7 @@ import Numeric.LinearAlgebra.Data
 import qualified Data.IntMap as IntMap
 
 -- This is imported for both FixedA and VariableA, which is ugly.
-foreign import trcall "Likelihood:simulateRootSequence" simulateRootSequence :: Int -> Matrix Double -> IO ComponentStateSequence
+foreign import trcall @U "Likelihood:simulateRootSequence" simulateRootSequence :: Int -> Matrix Double -> IO ComponentStateSequence
 
 foreign import trcall "Likelihood:simulateFixedSequenceFrom" simulateFixedSequenceFrom :: ComponentStateSequence -> EVector (NativeMatrix Double) -> Matrix Double -> IO ComponentStateSequence
 

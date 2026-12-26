@@ -88,9 +88,9 @@ extern "C" closure builtin_function_stripGaps(OperationArgs& Args)
 }
 
 // Cache the alignment columns present in an observation mask, in alignment order.
-extern "C" closure builtin_function_observedColumns(OperationArgs& Args)
+extern "C" closure value_function_observedColumns(const ValueArgs& args)
 {
-    auto arg = Args.evaluate_slot_to_value(0);
+    const auto& arg = args.value(0);
     const auto& mask = arg.as_<Box<dynamic_bitset<>>>();
     object_ptr<Box<DenseVector<haskell_int>>> result(new Box<DenseVector<haskell_int>>(mask.count()));
     int i = 0;
@@ -142,13 +142,13 @@ extern "C" closure builtin_function_simpleSequenceLikelihoods(OperationArgs& Arg
 }
 
 
-extern "C" closure builtin_function_peelBranchTowardRoot(OperationArgs& Args)
+extern "C" closure value_function_peelBranchTowardRoot(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto arg2 = Args.evaluate_slot_to_value(2);
-    auto arg3 = Args.evaluate_slot_to_value(3);
-    auto arg4 = Args.evaluate_slot_to_value(4);
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
+    const auto& arg2 = args.value(2);
+    const auto& arg3 = args.value(3);
+    const auto& arg4 = args.value(4);
 
     return substitution::peel_branch_toward_root(arg0.as_<R::RVector>(),        // LCN
 						 arg1.as_<R::RVector>(),        // LCB
@@ -157,12 +157,12 @@ extern "C" closure builtin_function_peelBranchTowardRoot(OperationArgs& Args)
 						 arg4.as_<Box<DenseMatrix<double>>>()  ); // F
 }
 
-extern "C" closure builtin_function_calcProbAtRoot(OperationArgs& Args)
+extern "C" closure value_function_calcProbAtRoot(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto arg2 = Args.evaluate_slot_to_value(2);
-    auto arg3 = Args.evaluate_slot_to_value(3);
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
+    const auto& arg2 = args.value(2);
+    const auto& arg3 = args.value(3);
 
     ProbDensity Pr = substitution::calc_prob_at_root(arg0.as_<R::RVector>(),       // LCN
 						      arg1.as_<R::RVector>(),       // LCB
@@ -171,13 +171,13 @@ extern "C" closure builtin_function_calcProbAtRoot(OperationArgs& Args)
     return new Box<ProbDensity>(Pr);
 }
 
-extern "C" closure builtin_function_peelBranchAwayFromRoot(OperationArgs& Args)
+extern "C" closure value_function_peelBranchAwayFromRoot(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto arg2 = Args.evaluate_slot_to_value(2);
-    auto arg3 = Args.evaluate_slot_to_value(3);
-    auto arg4 = Args.evaluate_slot_to_value(4);
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
+    const auto& arg2 = args.value(2);
+    const auto& arg3 = args.value(3);
+    const auto& arg4 = args.value(4);
 
     return substitution::peel_branch_away_from_root(arg0.as_<R::RVector>(),        // LCN
 						    arg1.as_<R::RVector>(),        // LCB
@@ -186,12 +186,12 @@ extern "C" closure builtin_function_peelBranchAwayFromRoot(OperationArgs& Args)
 						    arg4.as_<Box<DenseMatrix<double>>>());   // F
 }
 
-extern "C" closure builtin_function_calcProb(OperationArgs& Args)
+extern "C" closure value_function_calcProb(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto arg2 = Args.evaluate_slot_to_value(2);
-    auto arg3 = Args.evaluate_slot_to_value(3);
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
+    const auto& arg2 = args.value(2);
+    const auto& arg3 = args.value(3);
 
     ProbDensity Pr = substitution::calc_prob(arg0.as_<R::RVector>(),       // LCN
 					      arg1.as_<R::RVector>(),       // LCB
@@ -213,13 +213,13 @@ extern "C" closure value_function_peelBranchTowardRootNonEq(const ValueArgs& arg
 							arg3);       // transition_P
 }
 
-extern "C" closure builtin_function_peelBranchAwayFromRootNonEq(OperationArgs& Args)
+extern "C" closure value_function_peelBranchAwayFromRootNonEq(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto arg2 = Args.evaluate_slot_to_value(2);
-    auto arg3 = Args.evaluate_slot_to_value(3);
-    auto arg4 = Args.evaluate_slot_to_value(4);
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
+    const auto& arg2 = args.value(2);
+    const auto& arg3 = args.value(3);
+    const auto& arg4 = args.value(4);
 
     return substitution::peel_branch_away_from_root_non_eq(arg0.as_<R::RVector>(),        // LCN
 							   arg1.as_<R::RVector>(),        // LCB
@@ -228,12 +228,12 @@ extern "C" closure builtin_function_peelBranchAwayFromRootNonEq(OperationArgs& A
 							   arg4.as_<Box<DenseMatrix<double>>>());   // F
 }
 
-extern "C" closure builtin_function_calcProbNonEq(OperationArgs& Args)
+extern "C" closure value_function_calcProbNonEq(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto arg2 = Args.evaluate_slot_to_value(2);
-    auto arg3 = Args.evaluate_slot_to_value(3);
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
+    const auto& arg2 = args.value(2);
+    const auto& arg3 = args.value(3);
 
     ProbDensity Pr = substitution::calc_prob_non_eq(arg0.as_<R::RVector>(),       // LCN
 						     arg1.as_<R::RVector>(),       // LCB
@@ -242,22 +242,22 @@ extern "C" closure builtin_function_calcProbNonEq(OperationArgs& Args)
     return new Box<ProbDensity>(Pr);
 }
 
-extern "C" closure builtin_function_propagateFrequencies(OperationArgs& Args)
+extern "C" closure value_function_propagateFrequencies(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
 
     object_ptr<Box<DenseMatrix<double>>> F2 = new Box<DenseMatrix<double>>(propagate_frequencies(arg0.as_<Box<DenseMatrix<double>>>(), // F
 								       arg1.as_<R::RVector>()));   // transition_P
     return F2;
 }
 
-extern "C" closure builtin_function_sampleRootSequence(OperationArgs& Args)
+extern "C" closure value_function_sampleRootSequence(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto arg2 = Args.evaluate_slot_to_value(2);
-    auto arg3 = Args.evaluate_slot_to_value(3);
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
+    const auto& arg2 = args.value(2);
+    const auto& arg3 = args.value(3);
 
     auto result = substitution::sample_root_sequence(arg0.as_<R::RVector>(),      // LCN
                                                      arg1.as_<R::RVector>(),      // LCB
@@ -357,10 +357,10 @@ extern "C" closure builtin_function_maskSequence(OperationArgs& Args)
     return result;
 }
 
-extern "C" closure builtin_function_simulateRootSequence(OperationArgs& Args)
+extern "C" closure value_function_simulateRootSequence(const ValueArgs& args)
 {
-    int L = Args.evaluate_slot_to_value(0).as_cpp_int();
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    int L = args.value(0).as_cpp_int();
+    const auto& arg1 = args.value(1);
     auto& F = arg1.as_<Box<DenseMatrix<double>>>();
 
     ComponentStateVectors sequence(L);

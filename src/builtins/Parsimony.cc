@@ -108,14 +108,14 @@ object_ptr<ParsimonyCacheBranch>
 peel_muts(const R::RVector& sequences, const alphabet& a, const ambiguity_database& ambiguities,
           const R::RVector& A, const R::RVector& n_muts, const DenseMatrix<std::int64_t>& cost);
 
-extern "C" closure builtin_function_peelMuts(OperationArgs& Args)
+extern "C" closure value_function_peelMuts(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0); // R::RVector Int
-    auto arg1 = Args.evaluate_slot_to_value(1); // Alphabet
-    auto arg2 = Args.evaluate_slot_to_value(2); // Ambiguities
-    auto arg3 = Args.evaluate_slot_to_value(3); // alignments
-    auto arg4 = Args.evaluate_slot_to_value(4); // partials
-    auto arg5 = Args.evaluate_slot_to_value(5); // costs
+    const auto& arg0 = args.value(0); // R::RVector Int
+    const auto& arg1 = args.value(1); // Alphabet
+    const auto& arg2 = args.value(2); // Ambiguities
+    const auto& arg3 = args.value(3); // alignments
+    const auto& arg4 = args.value(4); // partials
+    const auto& arg5 = args.value(5); // costs
 
     return peel_muts(arg0.as_<R::RVector>(),    // sequences
 		     *arg1.as_<Alphabet>(),  // alphabet
@@ -128,14 +128,14 @@ extern "C" closure builtin_function_peelMuts(OperationArgs& Args)
 int muts_root(const R::RVector& sequences, const alphabet& a, const ambiguity_database& ambiguities,
               const R::RVector& A, const R::RVector& n_muts, const DenseMatrix<std::int64_t>& cost);
 
-extern "C" closure builtin_function_mutsRoot(OperationArgs& Args)
+extern "C" closure value_function_mutsRoot(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0); // sequences
-    auto arg1 = Args.evaluate_slot_to_value(1); // alphabet
-    auto arg2 = Args.evaluate_slot_to_value(2); // ambiguities
-    auto arg3 = Args.evaluate_slot_to_value(3); // A
-    auto arg4 = Args.evaluate_slot_to_value(4); // n_muts
-    auto arg5 = Args.evaluate_slot_to_value(5); // cost
+    const auto& arg0 = args.value(0); // sequences
+    const auto& arg1 = args.value(1); // alphabet
+    const auto& arg2 = args.value(2); // ambiguities
+    const auto& arg3 = args.value(3); // A
+    const auto& arg4 = args.value(4); // n_muts
+    const auto& arg5 = args.value(5); // cost
 
     int muts = muts_root(arg0.as_<R::RVector>(),
 			 *arg1.as_<Alphabet>(),
@@ -151,13 +151,13 @@ object_ptr<const ParsimonyCacheBranch>
 peel_muts_fixed_A(const R::RVector& sequences, const alphabet& a, const ambiguity_database& ambiguities,
                   const R::RVector& n_muts_, const DenseMatrix<std::int64_t>& cost);
 
-extern "C" closure builtin_function_peelMutsFixedA(OperationArgs& Args)
+extern "C" closure value_function_peelMutsFixedA(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto arg2 = Args.evaluate_slot_to_value(2);
-    auto arg3 = Args.evaluate_slot_to_value(3);
-    auto arg4 = Args.evaluate_slot_to_value(4);
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
+    const auto& arg2 = args.value(2);
+    const auto& arg3 = args.value(3);
+    const auto& arg4 = args.value(4);
 
     return peel_muts_fixed_A(arg0.as_<R::RVector>(),            // sequences
 			     *arg1.as_<Alphabet>(),          // a

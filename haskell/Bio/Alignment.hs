@@ -299,7 +299,7 @@ instance IsTree t => AncestralAlignment (AlignmentOnTree t) where
 
 leafAlignment tree sequenceData = observationsOnTree tree $ fmap (fmap bitmaskFromSequence) $ getSequences sequenceData
 
-foreign import trcall "Likelihood:" observedColumns :: U.Vector Bit -> U.Vector Int
+foreign import trcall @U "Likelihood:" observedColumns :: U.Vector Bit -> U.Vector Int
 foreign import trcall "Likelihood:" selectComponentStates :: U.Vector Int -> ComponentStateSequence -> ComponentStateSequence
 
 -- These uncompressed column selections depend only on the fixed observations, not the tree

@@ -25,8 +25,8 @@ foreign import trcall "LikelihoodSEV:calcProbAtRoot" calcProbAtRoot :: EVector C
 foreign import trcall "LikelihoodSEV:calcProbAtRootVariable" calcProbAtRootVariable :: EVector CondLikes -> EVector CondLikes -> Matrix Double -> U.Vector Int -> ProbDensity
 foreign import trcall "LikelihoodSEV:calcProbVariable" calcProbVariable :: EVector CondLikes -> EVector CondLikes -> Matrix Double -> U.Vector Int -> ProbDensity
 foreign import trcall "LikelihoodSEV:calcProb" calcProb :: EVector CondLikes -> EVector CondLikes -> Matrix Double -> U.Vector Int -> ProbDensity
-foreign import trcall "LikelihoodSEV:peelBranchTowardRoot" peelBranchTowardRoot :: EVector CondLikes -> EVector CondLikes -> EVector (NativeMatrix Double) -> CondLikes
-foreign import trcall "LikelihoodSEV:peelBranchAwayFromRoot" peelBranchAwayFromRoot :: EVector CondLikes -> EVector CondLikes -> EVector (NativeMatrix Double) -> Matrix Double -> CondLikes
+foreign import trcall @U "LikelihoodSEV:peelBranchTowardRoot" peelBranchTowardRoot :: EVector CondLikes -> EVector CondLikes -> EVector (NativeMatrix Double) -> CondLikes
+foreign import trcall @U "LikelihoodSEV:peelBranchAwayFromRoot" peelBranchAwayFromRoot :: EVector CondLikes -> EVector CondLikes -> EVector (NativeMatrix Double) -> Matrix Double -> CondLikes
 
 peelBranch toward nodeCLs branchCLs ps f | toward    = peelBranchTowardRoot   nodeCLs branchCLs ps
                                          | otherwise = peelBranchAwayFromRoot nodeCLs branchCLs ps f
