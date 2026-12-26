@@ -11,7 +11,7 @@ import Text.Show
 data ExitCode = ExitSuccess | ExitFailure Int
     deriving (Eq, Ord, Read, Show)
 
-foreign import bpcall "Environment:" exitWithRaw :: Int -> IO a
+foreign import vcall @U "Environment:" exitWithRaw :: Int -> IO a
 
 exitWith :: ExitCode -> IO a
 exitWith code = exitWithRaw (status code)

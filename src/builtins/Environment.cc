@@ -54,7 +54,7 @@ extern "C" closure value_function_getVerbosity(const ValueArgs&)
 }
 
 // Unwind to the top-level runner so the machine can finish cleaning up on exit.
-extern "C" closure builtin_function_exitWithRaw(OperationArgs& Args)
+extern "C" closure value_function_exitWithRaw(const ValueArgs& args)
 {
-    throw requested_exit{Args.evaluate_slot_to_value(0).as_cpp_int()};
+    throw requested_exit{args.value(0).as_cpp_int()};
 }
