@@ -1,6 +1,7 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
 #include "builtins/native-vector-input.hh"
 #include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include "dp/1way.hh"
 #include "imodel/imodel.hh"
 #include "computation/haskell/ids.hh"
@@ -43,33 +44,33 @@ object_ptr<const R::RVector> runtime_vector_from_value(const R::Exp& value)
 }
 
 
-extern "C" closure builtin_function_flip_alignment(OperationArgs& Args)
+extern "C" closure value_function_flip_alignment(const ValueArgs& args)
 {
-    return Box<pairwise_alignment_t>(Args.evaluate_slot_to_value(0).as_<Box<pairwise_alignment_t>>().flipped());
+    return Box<pairwise_alignment_t>(args.value(0).as_<Box<pairwise_alignment_t>>().flipped());
 }
 
-extern "C" closure builtin_function_unaligned_pairwise_alignment(OperationArgs& Args)
+extern "C" closure value_function_unaligned_pairwise_alignment(const ValueArgs& args)
 {
-    int l1 = Args.evaluate_slot_to_value(0).as_cpp_int();
-    int l2 = Args.evaluate_slot_to_value(1).as_cpp_int();
+    int l1 = args.value(0).as_cpp_int();
+    int l2 = args.value(1).as_cpp_int();
 
     return Box<pairwise_alignment_t>(make_unaligned_pairwise_alignment(l1,l2));
 }
 
-extern "C" closure builtin_function_left_aligned_pairwise_alignment(OperationArgs& Args)
+extern "C" closure value_function_left_aligned_pairwise_alignment(const ValueArgs& args)
 {
-    int l1 = Args.evaluate_slot_to_value(0).as_cpp_int();
-    int l2 = Args.evaluate_slot_to_value(1).as_cpp_int();
+    int l1 = args.value(0).as_cpp_int();
+    int l2 = args.value(1).as_cpp_int();
 
     return Box<pairwise_alignment_t>(make_left_aligned_pairwise_alignment(l1,l2));
 }
 
 // Move excess gap weight to match within the same row. Switching gap types also prolongs a
 // stretch without a match, so limit their combined weight after bounding the switch itself.
-extern "C" closure builtin_function_capBranchHMM(OperationArgs& Args)
+extern "C" closure value_function_capBranchHMM(const ValueArgs& args)
 {
     using namespace A1::states;
-    auto q = Args.evaluate_slot_to_value(0).as_<indel::PairHMM>();
+    auto q = args.value(0).as_<indel::PairHMM>();
     // Transfer the excess before replacing its source entry.
     auto cap = [&](int from, int to, double limit)
     {
@@ -89,11 +90,11 @@ extern "C" closure builtin_function_capBranchHMM(OperationArgs& Args)
     return q;
 }
 
-extern "C" closure builtin_function_pairwise_alignment_probability_from_counts(OperationArgs& Args)
+extern "C" closure value_function_pairwise_alignment_probability_from_counts(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     const DenseMatrix<haskell_int>& counts = arg0.as_<Box<DenseMatrix<haskell_int>>>();
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     const indel::PairHMM& Q = arg1.as_<indel::PairHMM>();
 
     using namespace A1;
@@ -123,29 +124,29 @@ extern "C" closure builtin_function_pairwise_alignment_probability_from_counts(O
     return {P};
 }
 
-extern "C" closure builtin_function_numInsert(OperationArgs& Args)
+extern "C" closure value_function_numInsert(const ValueArgs& args)
 {
-    return {Args.evaluate_slot_to_value(0).as_<Box<pairwise_alignment_t>>().count_insert()};
+    return {args.value(0).as_<Box<pairwise_alignment_t>>().count_insert()};
 }
 
-extern "C" closure builtin_function_numMatch(OperationArgs& Args)
+extern "C" closure value_function_numMatch(const ValueArgs& args)
 {
-    return {Args.evaluate_slot_to_value(0).as_<Box<pairwise_alignment_t>>().count_match()};
+    return {args.value(0).as_<Box<pairwise_alignment_t>>().count_match()};
 }
 
-extern "C" closure builtin_function_numDelete(OperationArgs& Args)
+extern "C" closure value_function_numDelete(const ValueArgs& args)
 {
-    return {Args.evaluate_slot_to_value(0).as_<Box<pairwise_alignment_t>>().count_delete()};
+    return {args.value(0).as_<Box<pairwise_alignment_t>>().count_delete()};
 }
 
-extern "C" closure builtin_function_numIndels(OperationArgs& Args)
+extern "C" closure value_function_numIndels(const ValueArgs& args)
 {
-    return {Args.evaluate_slot_to_value(0).as_<Box<pairwise_alignment_t>>().count_indels()};
+    return {args.value(0).as_<Box<pairwise_alignment_t>>().count_indels()};
 }
 
-extern "C" closure builtin_function_lengthIndels(OperationArgs& Args)
+extern "C" closure value_function_lengthIndels(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& a = arg0.as_<Box<pairwise_alignment_t>>();
     return {a.count_delete() + a.count_insert()};
 }
@@ -167,9 +168,9 @@ extern "C" R::Exp simple_function_alignment_length(vector<R::Exp>& args)
     return get_arg(args).as_<Box<alignment>>().length();
 }
 
-extern "C" closure builtin_function_transition_counts(OperationArgs& Args)
+extern "C" closure value_function_transition_counts(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     const auto& A = arg0.as_<Box<pairwise_alignment_t>>().value();
 
     Box<DenseMatrix<haskell_int>> counts(5,5);
@@ -188,13 +189,13 @@ extern "C" closure builtin_function_transition_counts(OperationArgs& Args)
     return counts;
 }
 
-extern "C" closure builtin_function_rs07_lengthp(OperationArgs& Args)
+extern "C" closure value_function_rs07_lengthp(const ValueArgs& args)
 {
-    double e = Args.evaluate_slot_to_value(0).as_double();
+    double e = args.value(0).as_double();
     if (e < 0.0)
 	throw myexception()<<"Error: mean indel length cannot be < 1, but was set to "<<1.0/(1.0-e)<<"!";
 
-    int l = Args.evaluate_slot_to_value(1).as_cpp_int();
+    int l = args.value(1).as_cpp_int();
 
     if (l < 0)
 	return {0.0};
@@ -292,36 +293,36 @@ static indel::PairHMM rs07_branch_HMM(double e, double D, double heat, bool in_t
 }
 
 // The relaxed-rate models use this branch HMM with the original long-branch limit.
-extern "C" closure builtin_function_rs07_branch_HMM(OperationArgs& Args)
+extern "C" closure value_function_rs07_branch_HMM(const ValueArgs& args)
 {
-    double e = Args.evaluate_slot_to_value(0).as_double();
-    double D = Args.evaluate_slot_to_value(1).as_double();
-    double heat = Args.evaluate_slot_to_value(2).as_double();
-    bool in_training = is_runtime_bool_true(Args.evaluate_slot_to_value(3));
+    double e = args.value(0).as_double();
+    double D = args.value(1).as_double();
+    double heat = args.value(2).as_double();
+    bool in_training = is_runtime_bool_true(args.value(3));
     return rs07_branch_HMM(e, D, heat, in_training, std::nullopt);
 }
 
 // Ordinary RS07 supplies the invariant fraction even when it is fixed at zero.
-extern "C" closure builtin_function_rs07_branch_HMM_with_invariant(OperationArgs& Args)
+extern "C" closure value_function_rs07_branch_HMM_with_invariant(const ValueArgs& args)
 {
-    double e = Args.evaluate_slot_to_value(0).as_double();
-    double D = Args.evaluate_slot_to_value(1).as_double();
-    double invariant = Args.evaluate_slot_to_value(2).as_double();
+    double e = args.value(0).as_double();
+    double D = args.value(1).as_double();
+    double invariant = args.value(2).as_double();
     return rs07_branch_HMM(e, D, 1, false, invariant);
 }
 
-extern "C" closure builtin_function_multi_rs07_branch_HMM(OperationArgs& Args)
+extern "C" closure value_function_multi_rs07_branch_HMM(const ValueArgs& args)
 {
-    double e = Args.evaluate_slot_to_value(0).as_double();
+    double e = args.value(0).as_double();
     if (e < 0.0)
 	throw myexception()<<"Error: mean indel length cannot be < 1, but was set to "<<1.0/(1.0-e)<<"!";
 
-    double fraction1 = Args.evaluate_slot_to_value(1).as_double();
-    double rate1 = Args.evaluate_slot_to_value(2).as_double();
-    double rate2 = Args.evaluate_slot_to_value(3).as_double();
-    double distance = Args.evaluate_slot_to_value(4).as_double();
-    double heat = Args.evaluate_slot_to_value(5).as_double();
-    bool in_training = is_runtime_bool_true(Args.evaluate_slot_to_value(6));
+    double fraction1 = args.value(1).as_double();
+    double rate1 = args.value(2).as_double();
+    double rate2 = args.value(3).as_double();
+    double distance = args.value(4).as_double();
+    double heat = args.value(5).as_double();
+    bool in_training = is_runtime_bool_true(args.value(6));
 
     using namespace A1::states;
 
@@ -389,13 +390,13 @@ extern "C" closure builtin_function_multi_rs07_branch_HMM(OperationArgs& Args)
     return Q;
 }
 
-extern "C" closure builtin_function_rs05_branch_HMM(OperationArgs& Args)
+extern "C" closure value_function_rs05_branch_HMM(const ValueArgs& args)
 {
-    double e = Args.evaluate_slot_to_value(0).as_double();
-    double delta = Args.evaluate_slot_to_value(1).as_double();
-    double t = Args.evaluate_slot_to_value(2).as_double();
-    double heat = Args.evaluate_slot_to_value(3).as_double();
-    bool in_training = is_runtime_bool_true(Args.evaluate_slot_to_value(4));
+    double e = args.value(0).as_double();
+    double delta = args.value(1).as_double();
+    double t = args.value(2).as_double();
+    double heat = args.value(3).as_double();
+    bool in_training = is_runtime_bool_true(args.value(4));
 
     if (in_training) delta = std::min(delta,0.005);
 
@@ -452,10 +453,10 @@ extern "C" closure builtin_function_rs05_branch_HMM(OperationArgs& Args)
 
 // f_M(s) = [ ME  + s(MGxGE - MExGG) ] / [ 1 - s(GG + MM) + s^2(MMxGG - MGxGM) ]
 
-extern "C" closure builtin_function_rs05_lengthp(OperationArgs& Args)
+extern "C" closure value_function_rs05_lengthp(const ValueArgs& args)
 {
-    indel::PairHMM QE = Args.evaluate_slot_to_value(0).as_<indel::PairHMM>();
-    int l = Args.evaluate_slot_to_value(1).as_cpp_int();
+    indel::PairHMM QE = args.value(0).as_<indel::PairHMM>();
+    int l = args.value(1).as_cpp_int();
 
     using namespace A1::states;
 
@@ -675,9 +676,9 @@ object_ptr<Box<DenseVector<haskell_int>>> copy_to_native_int_vector(const vector
 }
 
 
-extern "C" closure builtin_function_compress_alignment(OperationArgs& Args)
+extern "C" closure value_function_compress_alignment(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& A1 = arg0.as_checked<R::RVector>();
 
     auto [A,counts,mapping] = compress_alignment(A1);
@@ -686,12 +687,12 @@ extern "C" closure builtin_function_compress_alignment(OperationArgs& Args)
                                 copy_to_native_int_vector(mapping)));
 }
 
-extern "C" closure builtin_function_compress_alignment_var_nonvar(OperationArgs& Args)
+extern "C" closure value_function_compress_alignment_var_nonvar(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& A0 = arg0.as_checked<R::RVector>();
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     auto& a = *arg1.as_checked<Alphabet>();
 
     auto [A,counts] = compress_alignment_var_nonvar(A0, a);
@@ -699,14 +700,14 @@ extern "C" closure builtin_function_compress_alignment_var_nonvar(OperationArgs&
     return R::RPair(A, copy_to_native_int_vector(counts));
 }
 
-extern "C" closure builtin_function_leaf_sequence_counts(OperationArgs& Args)
+extern "C" closure value_function_leaf_sequence_counts(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& A = arg0.as_checked<Box<alignment>>();
 
-    int n = Args.evaluate_slot_to_value(1).as_cpp_int();
+    int n = args.value(1).as_cpp_int();
 
-    auto arg2 = Args.evaluate_slot_to_value(2);
+    const auto& arg2 = args.value(2);
     auto counts = (vector<int>)arg2.as_checked<R::RVector>();
 
     R::RVector all_counts;
@@ -716,12 +717,12 @@ extern "C" closure builtin_function_leaf_sequence_counts(OperationArgs& Args)
     return all_counts;
 }
 
-extern "C" closure builtin_function_load_alignment(OperationArgs& Args)
+extern "C" closure value_function_load_alignment(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& a = *arg0.as_checked<Alphabet>();
 
-    string filename = Args.evaluate_slot_to_value(1).as_string();
+    string filename = args.value(1).as_string();
 
     object_ptr<Box<alignment>> A(new Box<alignment>(a,filename));
 
@@ -770,12 +771,12 @@ extern "C" closure builtin_function_selectRangeRaw(OperationArgs& Args)
     return sequence2;
 }
 
-extern "C" closure builtin_function_alignment_from_sequences(OperationArgs& Args)
+extern "C" closure value_function_alignment_from_sequences(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& a = *arg0.as_checked<Alphabet>();
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     auto& sequences_ = arg1.as_<R::RVector>();
 
     vector<sequence> sequences;
@@ -796,20 +797,20 @@ extern "C" closure builtin_function_alignment_from_sequences(OperationArgs& Args
 }
 
 // Construct the empty database used by model-generated exact character data.
-extern "C" closure builtin_function_emptyAmbiguityDatabase(OperationArgs& Args)
+extern "C" closure value_function_emptyAmbiguityDatabase(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& a = *arg0.as_checked<Alphabet>();
     return Ambiguities(a.n_letters());
 }
 
 // Encode the entire collection against one database so its negative codes are
 // globally meaningful without merging separately evaluated Haskell sequences.
-extern "C" closure builtin_function_encodeCharacterData(OperationArgs& Args)
+extern "C" closure value_function_encodeCharacterData(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& a = *arg0.as_checked<Alphabet>();
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     auto& sequences = arg1.as_<R::RVector>();
 
     object_ptr<Ambiguities> ambiguities(new Ambiguities(a.n_letters()));
@@ -872,9 +873,9 @@ extern "C" closure builtin_function_statesToLetters(OperationArgs& Args)
     return result;
 }
 
-extern "C" closure builtin_function_sequences_from_alignment(OperationArgs& Args)
+extern "C" closure value_function_sequences_from_alignment(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& A = arg0.as_<Box<alignment>>().value();
 
     R::RVector sequences;
@@ -890,9 +891,9 @@ extern "C" closure builtin_function_sequences_from_alignment(OperationArgs& Args
     return sequences;
 }
 
-extern "C" closure builtin_function_sequence_names(OperationArgs& Args)
+extern "C" closure value_function_sequence_names(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& A = arg0.as_<Box<alignment>>().value();
 
     R::RVector sequence_names;
@@ -902,12 +903,12 @@ extern "C" closure builtin_function_sequence_names(OperationArgs& Args)
     return sequence_names;
 }
 
-extern "C" closure builtin_function_reorder_alignment(OperationArgs& Args)
+extern "C" closure value_function_reorder_alignment(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& names = arg0.as_<R::RVector>();
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     auto& A1 = arg1.as_<Box<alignment>>().value();
 
     vector<string> sequence_names;
@@ -945,15 +946,15 @@ extern "C" closure builtin_function_select_alignment_columns(OperationArgs& Args
     return A1;
 }
 
-extern "C" closure builtin_function_select_alignment_pairs(OperationArgs& Args)
+extern "C" closure value_function_select_alignment_pairs(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& A0 = arg0.as_<Box<alignment>>().value();
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     auto& sites = arg1.as_<R::RVector>();
 
-    auto arg2 = Args.evaluate_slot_to_value(2);
+    const auto& arg2 = args.value(2);
     auto d = arg2.poly_cast<alphabet,Doublets>();
     if (not d)
         throw myexception()<<"select_alignment_pairs: not a doublet alphabet!";
@@ -1022,11 +1023,11 @@ extern "C" closure builtin_function_select_alignment_pairs(OperationArgs& Args)
     return A1;
 }
 
-extern "C" closure builtin_function_mkNodeAlignment(OperationArgs& Args)
+extern "C" closure value_function_mkNodeAlignment(const ValueArgs& args)
 {
-    int source_node = Args.evaluate_slot_to_value(0).as_cpp_int();
-    int root_length = Args.evaluate_slot_to_value(1).as_cpp_int();
-    auto branch_alignments = runtime_vector_from_value(Args.evaluate_slot_to_value(2));
+    int source_node = args.value(0).as_cpp_int();
+    int root_length = args.value(1).as_cpp_int();
+    auto branch_alignments = runtime_vector_from_value(args.value(2));
 
     object_ptr<Box<pairwise_alignment_t>> pairwise_alignment(new Box<pairwise_alignment_t>(vector<int>(root_length,A1::states::G1)));
 
@@ -1035,20 +1036,20 @@ extern "C" closure builtin_function_mkNodeAlignment(OperationArgs& Args)
                                              R::ObjectValue(branch_alignments)})});
 }
 
-extern "C" closure builtin_function_mkBranchAlignment(OperationArgs& Args)
+extern "C" closure value_function_mkBranchAlignment(const ValueArgs& args)
 {
-    int target_node = Args.evaluate_slot_to_value(0).as_cpp_int();
-    auto pairwise_alignment = Args.evaluate_slot_to_value(1);
-    auto branch_alignments = runtime_vector_from_value(Args.evaluate_slot_to_value(2));
+    int target_node = args.value(0).as_cpp_int();
+    const auto& pairwise_alignment = args.value(1);
+    auto branch_alignments = runtime_vector_from_value(args.value(2));
 
     return closure(R::Exp{R::ConstructorApp("BranchAlignment", 3,
                                             {R::Int(target_node), std::move(pairwise_alignment),
                                              R::ObjectValue(branch_alignments)})});
 }
 
-extern "C" closure builtin_function_constructPositionSequencesRaw(OperationArgs& Args)
+extern "C" closure value_function_constructPositionSequencesRaw(const ValueArgs& args)
 {
-    auto nodeAlignment = Args.evaluate_slot_to_value(0);
+    const auto& nodeAlignment = args.value(0);
 
     return construct2(nodeAlignment);
 }
@@ -1239,13 +1240,13 @@ pairwise_alignment_t pairwise_alignment_from_characters(const vector<int>& seque
  *
  */
 
-extern "C" closure builtin_function_simulateLongIndelsGeometric(OperationArgs& Args)
+extern "C" closure value_function_simulateLongIndelsGeometric(const ValueArgs& args)
 {
-    double del_rate = Args.evaluate_slot_to_value(0).as_double();
-    double ins_rate = Args.evaluate_slot_to_value(1).as_double();
-    double mean_length = Args.evaluate_slot_to_value(2).as_double();
-    double total_time = Args.evaluate_slot_to_value(3).as_double();
-    int L0 = Args.evaluate_slot_to_value(4).as_cpp_int();
+    double del_rate = args.value(0).as_double();
+    double ins_rate = args.value(1).as_double();
+    double mean_length = args.value(2).as_double();
+    double total_time = args.value(3).as_double();
+    int L0 = args.value(4).as_cpp_int();
 
     if (mean_length < 1)
         throw myexception()<<"simulateLongIndelsGeometric: mean_length = "<<mean_length<<", but should be at least 1";
@@ -1305,9 +1306,9 @@ extern "C" closure builtin_function_simulateLongIndelsGeometric(OperationArgs& A
     return result;
 }
 
-extern "C" closure builtin_function_showPairwiseAlignmentRaw(OperationArgs& Args)
+extern "C" closure value_function_showPairwiseAlignmentRaw(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& A = arg0.as_<Box<pairwise_alignment_t>>();
 
     std::string s;
@@ -1333,18 +1334,18 @@ extern "C" closure builtin_function_showPairwiseAlignmentRaw(OperationArgs& Args
 }
 
 // taxonAgesRaw :: R::RVector CPPString -> CPPString -> Int (0/1) -> NativeVector Double
-extern "C" closure builtin_function_getTaxonAgesRaw(OperationArgs& Args)
+extern "C" closure value_function_getTaxonAgesRaw(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     const auto& labels = arg0.as_<R::RVector>();
     int n = labels.size();
 
-    string pattern = Args.evaluate_slot_to_value(1).as_string();
+    string pattern = args.value(1).as_string();
     std::regex rpattern(pattern);
 
     // 0 = forward
     // 1 = backward
-    int direction = Args.evaluate_slot_to_value(2).as_cpp_int();
+    int direction = args.value(2).as_cpp_int();
 
     object_ptr<Box<DenseVector<double>>> result(new Box<DenseVector<double>>(n));
     auto& times = *result;

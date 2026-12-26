@@ -52,7 +52,7 @@ newtype ComponentStateSequence = ComponentStateSequence (U.Vector (Int,Int))
 componentStates :: ComponentStateSequence -> U.Vector Int
 componentStates (ComponentStateSequence values) = snd (U.unzip values)
 
-foreign import bpcall "Alignment:leaf_sequence_counts" builtin_leaf_sequence_counts :: AlignmentMatrix -> Int -> EVector Int -> EVector (EVector Int)
+foreign import vcall @U "Alignment:leaf_sequence_counts" builtin_leaf_sequence_counts :: AlignmentMatrix -> Int -> EVector Int -> EVector (EVector Int)
 
 branch_hmms (model,_) tree scale = getUEdgesSet tree & IntMap.fromSet (model $ fmap (scale *) $ branchLengthsSet tree)
 
@@ -90,7 +90,7 @@ fromEAlignment ea = map convert $ vectorToList ea
 
 -- Current a' is an alignment, while counts and mapping use contiguous native
 -- Int storage wrapped with their Haskell dimensions below.
-foreign import bpcall "Alignment:compress_alignment" builtin_compress_alignment :: EAlignment ->
+foreign import vcall @U "Alignment:compress_alignment" builtin_compress_alignment :: EAlignment ->
                                                                                    EPair EAlignment (EPair (NativeVector Int) (NativeVector Int))
 -- Wrap both native integer results while retaining the compressed alignment's
 -- existing runtime representation.
@@ -103,7 +103,7 @@ compressAlignment a = (compressed, counts, mapping)
           compressed = fromEAlignment compressed'
 
 -- Return compressed sequences with their unboxed column multiplicities.
-foreign import bpcall "Alignment:compress_alignment_var_nonvar" builtin_compress_alignment_var_nonvar :: EAlignment -> Alphabet ->
+foreign import vcall @U "Alignment:compress_alignment_var_nonvar" builtin_compress_alignment_var_nonvar :: EAlignment -> Alphabet ->
                                                                                                          EPair EAlignment (NativeVector Int)
 -- Wrap the native multiplicities paired with the expanded compressed rows.
 compressAlignmentVarNonvar a alphabet = (compressed, counts)
@@ -144,7 +144,7 @@ select_alignment_columns alignment sites =
   where
     (offset, count, native) = intVectorNativeView (U.fromList sites)
 
-foreign import bpcall "Alignment:select_alignment_pairs" builtin_select_alignment_pairs :: AlignmentMatrix -> EVector (EPair Int Int) -> Alphabet -> AlignmentMatrix
+foreign import vcall @U "Alignment:select_alignment_pairs" builtin_select_alignment_pairs :: AlignmentMatrix -> EVector (EPair Int Int) -> Alphabet -> AlignmentMatrix
 select_alignment_pairs alignment sites doublets = builtin_select_alignment_pairs alignment sites' doublets
     where sites' = toVector $ map (\(x,y) -> c_pair x y) sites
 
@@ -217,11 +217,11 @@ instance Show ComponentStateSequence where
 
 -- This constructs an all-insert alignment.
 data NodeAlignment -- NodeAlignment SourceNode Int (EVector BranchAlignment)
-foreign import bpcall "Alignment:" mkNodeAlignment :: Int -> Int -> EVector BranchAlignment -> NodeAlignment
+foreign import vcall @U "Alignment:" mkNodeAlignment :: Int -> Int -> EVector BranchAlignment -> NodeAlignment
 
 data BranchAlignment -- BranchAlignment TargetNode PairwiseAlignment (EVector BranchAlignment)
 instance RuntimeValue BranchAlignment
-foreign import bpcall "Alignment:" mkBranchAlignment :: Int -> PairwiseAlignment -> EVector BranchAlignment -> BranchAlignment
+foreign import vcall @U "Alignment:" mkBranchAlignment :: Int -> PairwiseAlignment -> EVector BranchAlignment -> BranchAlignment
 
 -- Export the recursive branch structure while consuming graph edge views
 -- directly from their unboxed representation.
@@ -232,7 +232,7 @@ exportAlignmentOnTree a@(AlignmentOnTree tree _ _ as) = mkNodeAlignment root (se
 
 foreign import trcall "Alignment:" substituteLetters :: U.Vector Int -> EVector Int -> U.Vector Int
 
-foreign import bpcall "Alignment:" constructPositionSequencesRaw :: NodeAlignment -> EIntMap (EVector Int)
+foreign import vcall @U "Alignment:" constructPositionSequencesRaw :: NodeAlignment -> EIntMap (EVector Int)
 constructPositionSequences a = FIM.importIntMap $ constructPositionSequencesRaw $ exportAlignmentOnTree a
 
 alignedSequences alignment@(AlignmentOnTree tree _ _ _) sequences = getNodesSet tree & IntMap.fromSet stateSequenceForNode
@@ -269,7 +269,7 @@ instance Alignment AlignedCharacterData where
 -- Would we ever want to specify the present as being older that the oldest taxon?
 data TimeDirection = Forward | Backward
 
-foreign import bpcall "Alignment:" getTaxonAgesRaw :: EVector CPPString -> CPPString -> Int -> NativeVector Double
+foreign import vcall @U "Alignment:" getTaxonAgesRaw :: EVector CPPString -> CPPString -> Int -> NativeVector Double
 
 getTaxonAges labels regex direction = zip labels (U.toList ages)
     where cppLabels = toVector (map Text.toCppString labels)

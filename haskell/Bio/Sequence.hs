@@ -134,14 +134,14 @@ instance HasAmbiguities UnalignedCharacterData where
 getTaxa d = map fst $ getSequences d
 
 
-foreign import bpcall "Alignment:emptyAmbiguityDatabase" emptyAmbiguityDatabase :: Alphabet -> AmbiguityDatabase
+foreign import vcall @U "Alignment:emptyAmbiguityDatabase" emptyAmbiguityDatabase :: Alphabet -> AmbiguityDatabase
 
 -- Construct character data whose codes are exact states or global special codes.
 -- Database-local ambiguity codes must instead retain the database that encoded them.
 mkExactCharacterData :: Alphabet -> [(Text, U.Vector Int)] -> CharacterData
 mkExactCharacterData alphabet sequences = CharacterData alphabet (emptyAmbiguityDatabase alphabet) sequences
 
-foreign import bpcall "Alignment:encodeCharacterData"
+foreign import vcall @U "Alignment:encodeCharacterData"
     encodeCharacterDataRaw :: Alphabet -> EVector (EPair CPPString CPPString) ->
                               EPair AmbiguityDatabase (EVector (EPair CPPString (EVector Int)))
 

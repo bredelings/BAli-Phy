@@ -20,14 +20,14 @@ data GeneticCode
 
 -- This should only take a Triplets or Codons!
 -- But it actually accepts codons, triplets, doublets, and RNA-edit alphabets.
-foreign import bpcall "Alphabet:" getNucleotides :: Alphabet -> Alphabet
+foreign import vcall @U "Alphabet:" getNucleotides :: Alphabet -> Alphabet
 
 -- Requires a codon alphabet.
-foreign import bpcall "Alphabet:" getAminoAcids :: Alphabet -> Alphabet
+foreign import vcall @U "Alphabet:" getAminoAcids :: Alphabet -> Alphabet
 
 foreign import ecall "Alphabet:" alphabetSize :: Alphabet -> Int
 
-foreign import bpcall "Alphabet:alphabet_letters" builtin_letters :: Alphabet -> EVector CPPString
+foreign import vcall @U "Alphabet:alphabet_letters" builtin_letters :: Alphabet -> EVector CPPString
 getLetters a = map listFromString (vectorToList (builtin_letters a) )
 
 getLettersVector :: Alphabet -> V.Vector String
@@ -44,29 +44,29 @@ foreign import ecall "Alphabet:" translate :: Alphabet -> Int -> Int
 
 foreign import ecall "Alphabet:" translateObservation :: Alphabet -> AmbiguityDatabase -> Int -> Int
 
-foreign import bpcall "Alphabet:" mkDoublets :: Alphabet -> Alphabet
+foreign import vcall @U "Alphabet:" mkDoublets :: Alphabet -> Alphabet
 
-foreign import bpcall "Alphabet:" mkRNAEdits :: Alphabet -> Alphabet
+foreign import vcall @U "Alphabet:" mkRNAEdits :: Alphabet -> Alphabet
 
-foreign import bpcall "Alphabet:" mkTriplets :: Alphabet -> Alphabet
+foreign import vcall @U "Alphabet:" mkTriplets :: Alphabet -> Alphabet
 
-foreign import bpcall "Alphabet:" mkCodons :: Alphabet -> GeneticCode -> Alphabet
+foreign import vcall @U "Alphabet:" mkCodons :: Alphabet -> GeneticCode -> Alphabet
 
-foreign import bpcall "Alphabet:" dna :: Alphabet
+foreign import vcall @R "Alphabet:" dna :: Alphabet
 
-foreign import bpcall "Alphabet:" rna :: Alphabet
+foreign import vcall @R "Alphabet:" rna :: Alphabet
 
-foreign import bpcall "Alphabet:" aa :: Alphabet
+foreign import vcall @R "Alphabet:" aa :: Alphabet
 amino_acids = aa
 
-foreign import bpcall "Alphabet:aaWithStop" aaWithStop :: Alphabet
+foreign import vcall @R "Alphabet:aaWithStop" aaWithStop :: Alphabet
 amino_acids_with_stop = aaWithStop
 
-foreign import bpcall "Alphabet:" mkNumeric :: Int -> Alphabet
+foreign import vcall @U "Alphabet:" mkNumeric :: Int -> Alphabet
 
 -- https://www.ncbi.nlm.nih.gov/Taxonomy/Utils/wprintgc.cgi
-foreign import bpcall "Alphabet:" geneticCodeByNumber :: Int -> GeneticCode
-foreign import bpcall "Alphabet:" geneticCodeRaw :: CPPString -> GeneticCode
+foreign import vcall @U "Alphabet:" geneticCodeByNumber :: Int -> GeneticCode
+foreign import vcall @U "Alphabet:" geneticCodeRaw :: CPPString -> GeneticCode
 geneticCode name = geneticCodeRaw (pack_cpp_string name)
 
 standard_code = geneticCodeByNumber 1

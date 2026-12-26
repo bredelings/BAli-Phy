@@ -1,6 +1,7 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
 #include "builtins/native-vector-input.hh"
 #include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include "sequence/alphabet.hh"
 #include "sequence/ambiguity.hh"
 #include "sequence/doublets.hh"
@@ -23,9 +24,9 @@ extern "C" R::Exp simple_function_alphabetSize(vector<R::Exp>& args)
     return a.n_letters();
 }
 
-extern "C" closure builtin_function_alphabet_letters(OperationArgs& Args)
+extern "C" closure value_function_alphabet_letters(const ValueArgs& args)
 {
-    auto arg = Args.evaluate_slot_to_value(0);
+    const auto& arg = args.value(0);
     if (not arg.is_a<Alphabet>())
 	throw myexception()<<"alphabetSize: object "<<arg.print()<<" is not an alphabet.";
 
@@ -55,9 +56,9 @@ extern "C" R::Exp simple_function_find_letter(vector<R::Exp>& args)
     return *state;
 }
 
-extern "C" closure builtin_function_getNucleotides(OperationArgs& Args)
+extern "C" closure value_function_getNucleotides(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     const alphabet& a = *arg0.as_<Alphabet>();
     if (auto t = arg0.poly_cast<alphabet,Triplets>())
 	return Alphabet(t->getNucleotides().clone());
@@ -69,9 +70,9 @@ extern "C" closure builtin_function_getNucleotides(OperationArgs& Args)
 	throw myexception()<<"getNucleotides: object "<<a.print()<<" is not a Codons, Triplets, Doublets, or RNAEdits alphabet.";
 }
 
-extern "C" closure builtin_function_getAminoAcids(OperationArgs& Args)
+extern "C" closure value_function_getAminoAcids(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     const alphabet& a = *arg0.as_<Alphabet>();
     if (auto c = arg0.poly_cast<alphabet,Codons>())
 	return Alphabet(c->getAminoAcids().clone());
@@ -79,9 +80,9 @@ extern "C" closure builtin_function_getAminoAcids(OperationArgs& Args)
 	throw myexception()<<"getAminoAcids: object "<<a.print()<<" is not a Codons alphabet.";
 }
 
-extern "C" closure builtin_function_mkDoublets(OperationArgs& Args)
+extern "C" closure value_function_mkDoublets(const ValueArgs& args)
 {
-    auto arg0  = Args.evaluate_slot_to_value(0);
+    const auto& arg0  = args.value(0);
     const alphabet& a = *arg0.as_<Alphabet>();
     if (auto n = arg0.poly_cast<alphabet,Nucleotides>())
 	return Alphabet(new Doublets(*n));
@@ -89,9 +90,9 @@ extern "C" closure builtin_function_mkDoublets(OperationArgs& Args)
 	throw myexception()<<"mkDoublets: object "<<a.print()<<" is not a Nucleotides alphabet.";
 }
 
-extern "C" closure builtin_function_mkRNAEdits(OperationArgs& Args)
+extern "C" closure value_function_mkRNAEdits(const ValueArgs& args)
 {
-    auto arg0  = Args.evaluate_slot_to_value(0);
+    const auto& arg0  = args.value(0);
     const alphabet& a = *arg0.as_<Alphabet>();
     if (auto n = arg0.poly_cast<alphabet,Nucleotides>())
 	return Alphabet(new RNAEdits(*n));
@@ -99,9 +100,9 @@ extern "C" closure builtin_function_mkRNAEdits(OperationArgs& Args)
 	throw myexception()<<"mkRNAEdits: object "<<a.print()<<" is not a Nucleotides alphabet.";
 }
 
-extern "C" closure builtin_function_mkTriplets(OperationArgs& Args)
+extern "C" closure value_function_mkTriplets(const ValueArgs& args)
 {
-    auto arg0  = Args.evaluate_slot_to_value(0);
+    const auto& arg0  = args.value(0);
     const alphabet& a = *arg0.as_<Alphabet>();
 
     if (auto n = arg0.poly_cast<alphabet,Nucleotides>())
@@ -110,15 +111,15 @@ extern "C" closure builtin_function_mkTriplets(OperationArgs& Args)
 	throw myexception()<<"mkTriplets: object "<<a.print()<<" is not a Nucleotides alphabet.";
 }
 
-extern "C" closure builtin_function_mkCodons(OperationArgs& Args)
+extern "C" closure value_function_mkCodons(const ValueArgs& args)
 {
-    auto arg0  = Args.evaluate_slot_to_value(0);
+    const auto& arg0  = args.value(0);
     const alphabet& a = *arg0.as_<Alphabet>();
     auto nuc = dynamic_cast<const Nucleotides*>(&a);
     if (not nuc)
 	throw myexception()<<"mkCodons: object "<<a.print()<<"is not a Nucleotides alphabet.";
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     if (not arg1.is_a<Box<Genetic_Code>>())
 	throw myexception()<<"mkCodons: object "<<arg1.print()<<"is not a Genetic_Code object.";
     const auto& code = arg1.as_<Box<Genetic_Code>>();
@@ -126,41 +127,41 @@ extern "C" closure builtin_function_mkCodons(OperationArgs& Args)
     return Alphabet(new Codons(*nuc, AminoAcids(), code));
 }
 
-extern "C" closure builtin_function_geneticCodeByNumber(OperationArgs& Args)
+extern "C" closure value_function_geneticCodeByNumber(const ValueArgs& args)
 {
-    int number = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int number = args.value(0).as_cpp_int();
     return Box<Genetic_Code>(get_genetic_code(number));
 }
 
-extern "C" closure builtin_function_geneticCodeRaw(OperationArgs& Args)
+extern "C" closure value_function_geneticCodeRaw(const ValueArgs& args)
 {
-    auto name = Args.evaluate_slot_to_value(0).as_string();
+    auto name = args.value(0).as_string();
     return Box<Genetic_Code>(get_genetic_code(name));
 }
 
-extern "C" closure builtin_function_dna(OperationArgs&)
+extern "C" closure value_function_dna(const ValueArgs&)
 {
     return Alphabet(new DNA());
 }
 
-extern "C" closure builtin_function_rna(OperationArgs&)
+extern "C" closure value_function_rna(const ValueArgs&)
 {
     return Alphabet(new RNA());
 }
 
-extern "C" closure builtin_function_aa(OperationArgs&)
+extern "C" closure value_function_aa(const ValueArgs&)
 {
     return Alphabet(new AminoAcids());
 }
 
-extern "C" closure builtin_function_aaWithStop(OperationArgs&)
+extern "C" closure value_function_aaWithStop(const ValueArgs&)
 {
     return Alphabet(new AminoAcidsWithStop());
 }
 
-extern "C" closure builtin_function_mkNumeric(OperationArgs& Args)
+extern "C" closure value_function_mkNumeric(const ValueArgs& args)
 {
-    int n = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int n = args.value(0).as_cpp_int();
 
     return Alphabet(new Numeric(n));
 }

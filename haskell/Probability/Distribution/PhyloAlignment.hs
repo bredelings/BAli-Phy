@@ -136,7 +136,7 @@ instance Dist (PhyloAlignment t) where
     type Result (PhyloAlignment t) = AlignmentOnTree t
     distName _ = "PhyloAlignment"
 
-foreign import bpcall "Alignment:" capBranchHMM :: PairHMM -> PairHMM
+foreign import vcall @U "Alignment:" capBranchHMM :: PairHMM -> PairHMM
 
 instance Sampleable (PhyloAlignment t) where
     -- Use one branch model for the registered factors and DP draws. The flush-left initializer

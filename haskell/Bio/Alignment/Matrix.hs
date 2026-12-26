@@ -24,24 +24,24 @@ instance CInput AlignmentMatrix
 
 foreign import ecall "Alignment:" alignment_length :: AlignmentMatrix -> Int
 
-foreign import bpcall "Alignment:load_alignment" builtin_load_alignment :: Alphabet -> CPPString -> IO AlignmentMatrix
+foreign import vcall @U "Alignment:load_alignment" builtin_load_alignment :: Alphabet -> CPPString -> IO AlignmentMatrix
 
 load_alignment :: Alphabet -> String -> IO AlignmentMatrix
 load_alignment alphabet filename = builtin_load_alignment alphabet (list_to_string filename)
 
-foreign import bpcall "Alignment:alignment_from_sequences" builtin_alignment_from_sequences :: Alphabet -> EVector (EPair CPPString CPPString) -> AlignmentMatrix
+foreign import vcall @U "Alignment:alignment_from_sequences" builtin_alignment_from_sequences :: Alphabet -> EVector (EPair CPPString CPPString) -> AlignmentMatrix
 
 alignment_from_sequences :: Alphabet -> [Sequence] -> AlignmentMatrix
 alignment_from_sequences a seqs = builtin_alignment_from_sequences a (toVector $ fmap (\(n, s) -> c_pair (Text.toCppString n) (Text.toCppString s)) seqs)
 
 
-foreign import bpcall "Alignment:sequence_names" builtin_sequence_names :: AlignmentMatrix -> EVector CPPString
+foreign import vcall @U "Alignment:sequence_names" builtin_sequence_names :: AlignmentMatrix -> EVector CPPString
 sequence_names :: AlignmentMatrix -> [Text]
 sequence_names a = map Text.fromCppString $ vectorToList $ builtin_sequence_names a
 
 -- TEMPORARY EVECTOR ADAPTER: alignment extraction still returns nested boxed rows.
 -- Remove the conversion when the builtin returns unboxed sequence owners.
-foreign import bpcall "Alignment:sequences_from_alignment" builtin_indices_from_alignment :: AlignmentMatrix -> EVector (EVector Int)
+foreign import vcall @U "Alignment:sequences_from_alignment" builtin_indices_from_alignment :: AlignmentMatrix -> EVector (EVector Int)
 indices_from_alignment :: AlignmentMatrix -> [U.Vector Int]
 indices_from_alignment a = map fromLegacySequenceVector $ vectorToList $ builtin_indices_from_alignment a
 
@@ -49,7 +49,7 @@ indices_from_alignment a = map fromLegacySequenceVector $ vectorToList $ builtin
 isequences_from_alignment a = zip (sequence_names a) (indices_from_alignment a)
 
 
-foreign import bpcall "Alignment:reorder_alignment" builtin_reorder_alignment :: EVector CPPString -> AlignmentMatrix -> AlignmentMatrix
+foreign import vcall @U "Alignment:reorder_alignment" builtin_reorder_alignment :: EVector CPPString -> AlignmentMatrix -> AlignmentMatrix
 reorder_alignment :: [String] -> AlignmentMatrix -> AlignmentMatrix
 reorder_alignment names a = builtin_reorder_alignment names' a where names' = toVector $ map pack_cpp_string names
 

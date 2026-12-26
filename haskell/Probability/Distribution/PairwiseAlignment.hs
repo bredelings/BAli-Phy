@@ -10,7 +10,7 @@ import Tree
 import qualified Data.IntMap as IM
 
 -- Deletion, insertion ,mean indel length, time starting sequence length
-foreign import bpcall "Alignment:" simulateLongIndelsGeometric :: Double -> Double -> Double -> Double -> Int -> IO PairwiseAlignment
+foreign import vcall @U "Alignment:" simulateLongIndelsGeometric :: Double -> Double -> Double -> Double -> Int -> IO PairwiseAlignment
 
 data LongIndels = LongIndels { deletionRate, insertionRate, meanLength, time :: Double, startLength :: Int}
 

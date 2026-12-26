@@ -10,9 +10,9 @@ import Numeric.Log
 
 data PairHMM
 
-foreign import bpcall "Alignment:transition_counts" transitionCountsNative :: PairwiseAlignment -> NativeMatrix Int
+foreign import vcall @U "Alignment:transition_counts" transitionCountsNative :: PairwiseAlignment -> NativeMatrix Int
 
-foreign import bpcall "Alignment:pairwise_alignment_probability_from_counts" pairwiseProbabilityNative :: NativeMatrix Int -> PairHMM -> Log Double
+foreign import vcall @U "Alignment:pairwise_alignment_probability_from_counts" pairwiseProbabilityNative :: NativeMatrix Int -> PairHMM -> Log Double
 
 transition_counts alignment = matrixFromNative 5 5 (transitionCountsNative alignment)
 
@@ -25,15 +25,15 @@ data PairwiseAlignment = PairwiseAlignment
 instance CInput PairwiseAlignment
 instance COutput PairwiseAlignment
 
-foreign import bpcall "Alignment:" numInsert :: PairwiseAlignment -> Int
+foreign import vcall @U "Alignment:" numInsert :: PairwiseAlignment -> Int
 
-foreign import bpcall "Alignment:" numMatch :: PairwiseAlignment -> Int
+foreign import vcall @U "Alignment:" numMatch :: PairwiseAlignment -> Int
 
-foreign import bpcall "Alignment:" numDelete :: PairwiseAlignment -> Int
+foreign import vcall @U "Alignment:" numDelete :: PairwiseAlignment -> Int
 
-foreign import bpcall "Alignment:" numIndels :: PairwiseAlignment -> Int
+foreign import vcall @U "Alignment:" numIndels :: PairwiseAlignment -> Int
 
-foreign import bpcall "Alignment:" lengthIndels :: PairwiseAlignment -> Int
+foreign import vcall @U "Alignment:" lengthIndels :: PairwiseAlignment -> Int
 
 foreign import ecall "Alignment:" pairwise_alignment_length1 :: PairwiseAlignment -> Int
 
@@ -41,17 +41,17 @@ foreign import ecall "Alignment:" pairwise_alignment_length2 :: PairwiseAlignmen
 
 foreign import trcall "Bits:pairwise_alignment_from_bits" pairwise_alignment_from_bits :: U.Vector Bit -> U.Vector Bit -> PairwiseAlignment
 
-foreign import bpcall "Alignment:unaligned_pairwise_alignment" unaligned_pairwise_alignment :: Int -> Int -> PairwiseAlignment
+foreign import vcall @U "Alignment:unaligned_pairwise_alignment" unaligned_pairwise_alignment :: Int -> Int -> PairwiseAlignment
 
-foreign import bpcall "Alignment:left_aligned_pairwise_alignment" left_aligned_pairwise_alignment :: Int -> Int -> PairwiseAlignment
+foreign import vcall @U "Alignment:left_aligned_pairwise_alignment" left_aligned_pairwise_alignment :: Int -> Int -> PairwiseAlignment
 
-foreign import bpcall "Alignment:flip_alignment" flip_alignment :: PairwiseAlignment -> PairwiseAlignment
+foreign import vcall @U "Alignment:flip_alignment" flip_alignment :: PairwiseAlignment -> PairwiseAlignment
 
 instance NFData PairHMM
 
 instance NFData PairwiseAlignment
 
-foreign import bpcall "Alignment:" showPairwiseAlignmentRaw :: PairwiseAlignment -> CPPString
+foreign import vcall @U "Alignment:" showPairwiseAlignmentRaw :: PairwiseAlignment -> CPPString
 
 instance Show PairwiseAlignment where
     show = unpack_cpp_string . showPairwiseAlignmentRaw

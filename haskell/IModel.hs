@@ -6,12 +6,12 @@ import Bio.Alignment.Pairwise -- for PairHMM
 import qualified Data.IntMap as IntMap
 import qualified Data.IntSet as IntSet
 
-foreign import bpcall "Alignment:" rs05_branch_HMM :: Double -> Double -> Double -> Double -> Bool -> PairHMM
-foreign import bpcall "Alignment:rs05_lengthp" builtin_rs05_lengthp :: PairHMM -> Int -> Double
-foreign import bpcall "Alignment:" rs07_branch_HMM :: Double -> Double -> Double -> Bool -> PairHMM
-foreign import bpcall "Alignment:" rs07_branch_HMM_with_invariant :: Double -> Double -> Double -> PairHMM
-foreign import bpcall "Alignment:" multi_rs07_branch_HMM :: Double -> Double -> Double -> Double -> Double -> Double -> Bool -> PairHMM
-foreign import bpcall "Alignment:rs07_lengthp" builtin_rs07_lengthp :: Double -> Int -> Double
+foreign import vcall @U "Alignment:" rs05_branch_HMM :: Double -> Double -> Double -> Double -> Bool -> PairHMM
+foreign import vcall @U "Alignment:rs05_lengthp" builtin_rs05_lengthp :: PairHMM -> Int -> Double
+foreign import vcall @U "Alignment:" rs07_branch_HMM :: Double -> Double -> Double -> Bool -> PairHMM
+foreign import vcall @U "Alignment:" rs07_branch_HMM_with_invariant :: Double -> Double -> Double -> PairHMM
+foreign import vcall @U "Alignment:" multi_rs07_branch_HMM :: Double -> Double -> Double -> Double -> Double -> Double -> Bool -> PairHMM
+foreign import vcall @U "Alignment:rs07_lengthp" builtin_rs07_lengthp :: Double -> Int -> Double
 
 rs05_lengthp :: PairHMM -> Int -> Log Double
 rs05_lengthp m l = toFloating (builtin_rs05_lengthp m l)
