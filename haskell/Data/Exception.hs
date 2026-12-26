@@ -31,7 +31,7 @@ data ArrayExeption
 
 
 --throw :: forall a e. Exception e => e -> a
-foreign import bpcall "Prelude:" throw :: IOException -> b
+foreign import vcall @R "Prelude:" throw :: IOException -> b
 
 {-
 throwIO :: Exception e => e -> IO a

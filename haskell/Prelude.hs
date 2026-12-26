@@ -84,7 +84,7 @@ import Compiler.FFI.Import () -- ensure the FFI translation interface is checked
     
 undefined = error "Prelude.undefined"
 
-foreign import bpcall "Vector:showObject" showVector :: EVector a -> CPPString
+foreign import vcall @U "Vector:showObject" showVector :: EVector a -> CPPString
 instance Show (EVector a) where
     show = unpack_cpp_string . showVector
 

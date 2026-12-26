@@ -30,7 +30,7 @@ foreign import ecall "Vector:" get_vector_index :: EVector a -> Int -> a
 
 foreign import ecall "Vector:" vector_size :: EVector a -> Int
 
-foreign import bpcall "Vector:clist_to_vector"
+foreign import vcall @U "Vector:clist_to_vector"
     clist_to_vector_raw :: CList a -> EVector a
 foreign import bpcall "Vector:list_to_vector"
     list_to_vector_raw :: [a] -> EVector a

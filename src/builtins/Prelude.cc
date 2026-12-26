@@ -1,5 +1,6 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
 #include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include "computation/operations.hh"
 #include "util/string/convert.hh"
 #include "util/string/format-double.hh"
@@ -510,9 +511,9 @@ struct HaskellException
     int r;
 };
 
-extern "C" closure builtin_function_throw(OperationArgs& Args)
+extern "C" closure value_function_throw(const ValueArgs& args)
 {
-    int r = Args.reg_for_slot(0);
+    int r = args.reg_for_slot(0);
 
     throw HaskellException{r};
 

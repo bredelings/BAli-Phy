@@ -461,7 +461,7 @@ interchangeEntries id = simpleTransitionKernel $ interchangeEntriesRaw id
 
 foreign import bpcall "MCMC:" registerInterchangeable :: Int -> a -> Effect
 
-foreign import bpcall "Modifiables:interchangeable" interchangeableRaw :: (a->b) -> a -> c -> b
+foreign import vcall @R "Modifiables:interchangeable" interchangeableRaw :: (a->b) -> a -> c -> b
 
 interchangeableIO id x s = let e = interchangeableRaw unsafePerformIO x s
                            in registerInterchangeable id e `seq` e

@@ -7,7 +7,7 @@ import Numeric.ProbDensity (ProbDensity)
 
 -- An Effect may be a node in a graph??
 
-foreign import bpcall "Modifiables:" modifiable :: a -> a
+foreign import vcall @R "Modifiables:" modifiable :: a -> a
 
 foreign import bpcall "Modifiables:" registerPrior :: Effect -> ProbDensity -> IO Effect
 
@@ -31,5 +31,5 @@ registerDistObserve name = builtinRegisterDist (list_to_string name) 1
 foreign import bpcall "Modifiables:changeable_apply" ($?) :: (a -> b) -> a -> b
 
 -- Make into an IO operation to prevent  floating.
-foreign import bpcall "Modifiables:" modifiable_apply :: (a -> b) -> a -> IO b
+foreign import vcall @R "Modifiables:" modifiable_apply :: (a -> b) -> a -> IO b
 modifiableIO action = modifiable_apply unsafePerformIO action

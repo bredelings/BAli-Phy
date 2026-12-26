@@ -1,5 +1,6 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
 #include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include "computation/machine/effects.hh"
 #include "computation/operations.hh"
 #include "util/myexception.hh"
@@ -162,9 +163,9 @@ extern "C" closure builtin_function_getProperties(OperationArgs& Args)
     return {R::IndexVar(0), {r_properties}};
 }
 
-extern "C" closure builtin_function_modifiable(OperationArgs& Args)
+extern "C" closure value_function_modifiable(const ValueArgs& args)
 {
-    int r_value = Args.reg_for_slot(0);
+    int r_value = args.reg_for_slot(0);
 
     // Allocate a reg, and fill it with a modifiable of the correct index
     return {R::OperationApp(new modifiable, {R::IndexVar(0)}), {r_value}};
@@ -182,10 +183,10 @@ extern "C" closure builtin_function_changeable_apply(OperationArgs& Args)
 }
 
 
-extern "C" closure builtin_function_modifiable_apply(OperationArgs& Args)
+extern "C" closure value_function_modifiable_apply(const ValueArgs& args)
 {
-    int f_reg = Args.reg_for_slot(0);
-    int x_reg = Args.reg_for_slot(1);
+    int f_reg = args.reg_for_slot(0);
+    int x_reg = args.reg_for_slot(1);
 
     // Allocate a reg, and fill it with a modifiable of the correct index
     return {R::OperationApp(new modifiable, {R::IndexVar(1), R::IndexVar(0)}), {f_reg, x_reg}};
@@ -193,10 +194,10 @@ extern "C" closure builtin_function_modifiable_apply(OperationArgs& Args)
 }
 
 
-extern "C" closure builtin_function_interchangeable(OperationArgs& Args)
+extern "C" closure value_function_interchangeable(const ValueArgs& args)
 {
-    int f_reg = Args.reg_for_slot(0);
-    int x_reg = Args.reg_for_slot(1);
+    int f_reg = args.reg_for_slot(0);
+    int x_reg = args.reg_for_slot(1);
 
     // Allocate a reg, and fill it with a modifiable of the correct index
     return {R::OperationApp(new interchangeable, {R::IndexVar(1), R::IndexVar(0)}), {f_reg, x_reg}};
@@ -205,11 +206,9 @@ extern "C" closure builtin_function_interchangeable(OperationArgs& Args)
 
 // See: builtins/Prelude.cc - builtin_function_seq( )
 // See: computation/operations.{H,cc} - struct Seq, seq_op(OperationArgs&)
-extern "C" closure builtin_function_withEffect(OperationArgs& Args)
+extern "C" closure value_function_withEffect(const ValueArgs& args)
 {
-    Args.evaluate_slot_force(0);
-
-    int R = Args.reg_for_slot(1);
+    int R = args.reg_for_slot(1);
 
     return {Runtime::IndexVar(0),{R}};
 }

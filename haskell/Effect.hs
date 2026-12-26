@@ -92,7 +92,7 @@ Why doesn't this happen with `withEffect`?
 
 -}
 
-foreign import bpcall "Modifiables:" withEffect :: a -> b -> b
+foreign import vcall FR "Modifiables:" withEffect :: a -> b -> b
 
 --- An effect monad that doesn't require sequencing of its operations.
 

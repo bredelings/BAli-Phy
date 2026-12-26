@@ -9,6 +9,7 @@
 #include "util/utf8.hh"
 #include "computation/machine/graph_register.hh"
 #include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 
 using std::vector;
 
@@ -73,15 +74,15 @@ extern "C" closure builtin_function_boxedGenerate(OperationArgs& Args)
 
 // Replicate one lazy element register directly, avoiding per-index function
 // applications while retaining sharing between every result position.
-extern "C" closure builtin_function_boxedReplicate(OperationArgs& Args)
+extern "C" closure value_function_boxedReplicate(const ValueArgs& args)
 {
-    int length = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int length = args.value(0).as_cpp_int();
     if (length < 0)
         throw myexception()<<"Data.Vector.replicate: negative length "<<length;
     if (length == 0)
         return make_boxed_vector(closure::Env_t{});
 
-    int value_reg = Args.reg_for_slot(1);
+    int value_reg = args.reg_for_slot(1);
     return make_boxed_vector(closure::Env_t(length, value_reg));
 }
 
@@ -590,9 +591,9 @@ extern "C" R::Exp simple_function_get_vector_index(vector<R::Exp>& args)
     return vector_value_at(arg0, i);
 }
 
-extern "C" closure builtin_function_clist_to_vector(OperationArgs& Args)
+extern "C" closure value_function_clist_to_vector(const ValueArgs& args)
 {
-    R::Exp xs = Args.evaluate_slot_to_value(0);
+    R::Exp xs = args.value(0);
 
     object_ptr<R::RVector> v (new R::RVector);
 
@@ -679,8 +680,8 @@ extern "C" closure builtin_function_emptyString(OperationArgs& /*Args*/)
     return s;
 }
 
-extern "C" closure builtin_function_showObject(OperationArgs& Args)
+extern "C" closure value_function_showObject(const ValueArgs& args)
 {
-    auto arg = Args.evaluate_slot_to_value(0);
+    const auto& arg = args.value(0);
     return arg.print();
 }
