@@ -24,6 +24,7 @@
 #include <limits>
 #include <span>
 #include <type_traits>
+#include <utility>
 
 using std::vector;
 using std::pair;
@@ -738,15 +739,12 @@ closure vector_as_matrix(const Box<DenseVector<T>>& values, bool as_row)
     return result;
 }
 
-// Build a native matrix while carrying dimension and spine contingency through
-// each required element, validating the exact element count before returning.
+// The bounded prefix is in row-major order, independent of Eigen's storage layout.
 template <typename T>
-closure matrix_from_list(OperationArgs& Args)
+closure matrix_from_list(const ValueArgs& args)
 {
-    auto rows_arg = Args.evaluate_slot_to_value_with_contingency(0);
-    int rows = rows_arg.value.as_cpp_int();
-    auto columns_arg = Args.evaluate_slot_to_value_with_contingency(1);
-    int columns = columns_arg.value.as_cpp_int();
+    int rows = args.value(0).as_cpp_int();
+    int columns = args.value(1).as_cpp_int();
 
     if (rows < 0 or columns < 0)
         throw myexception()<<"matrix (><): dimensions must be nonnegative, but got ("
@@ -757,35 +755,13 @@ closure matrix_from_list(OperationArgs& Args)
                            <<") exceed the supported element count";
 
     int expected_size = rows * columns;
-    object_ptr<Box<DenseMatrix<T>>> native_matrix = new Box<DenseMatrix<T>>(rows, columns);
-    auto xs = Args.evaluate_slot_use_with_contingency(2);
-    xs.edge_contingency = xs.edge_contingency |
-        rows_arg.edge_contingency | columns_arg.edge_contingency;
+    const auto& values = args.value(2).as_<R::RVector>();
+    if (not std::cmp_equal(values.size(), expected_size))
+        throw myexception()<<"matrix (><): expected "<<expected_size<<" elements, but got "<<values.size();
 
-    for(int k=0; k<expected_size; k++)
-    {
-        const closure& xs_closure = Args.memory().closure_at(xs.value_reg);
-        auto list_cell = xs_closure.get_code().to<Runtime::ConstructorApp>();
-        if (not list_cell)
-            throw myexception()<<"matrix (><): expected a list constructor, but got "
-                               <<xs_closure.get_code().print();
-
-        const auto& tag = list_cell->head;
-        if (tag.name() == "[]" and tag.n_args() == 0)
-            throw myexception()<<"matrix (><): expected "<<expected_size
-                               <<" elements, but got "<<k;
-        if (tag.name() != ":" or tag.n_args() != 2)
-            throw myexception()<<"matrix (><): expected ':' or '[]', but got "<<tag.print();
-
-        int element = xs_closure.reg_for_constructor_slot(0);
-        int tail = xs_closure.reg_for_constructor_slot(1);
-        int value = Args.evaluate_reg_use(element, xs.edge_contingency);
-        (*native_matrix)(k / columns, k % columns) =
-            matrix_scalar<T>(Args.memory().closure_at(value).get_code());
-        xs = Args.evaluate_reg_use_with_contingency(
-            tail, xs.edge_contingency);
-    }
-
+    auto native_matrix = new Box<DenseMatrix<T>>(rows, columns);
+    for (int k = 0; k < expected_size; ++k)
+        (*native_matrix)(k / columns, k % columns) = matrix_scalar<T>(values[k]);
     return native_matrix;
 }
 
@@ -812,15 +788,15 @@ extern "C" R::Exp simple_function_matrixColsNative(vector<R::Exp>& args)
 }
 
 // Construct a matrix using the native Int representation.
-extern "C" closure builtin_function_intMatrixFromList(OperationArgs& Args)
+extern "C" closure value_function_intMatrixFromList(const ValueArgs& args)
 {
-    return matrix_from_list<haskell_int>(Args);
+    return matrix_from_list<haskell_int>(args);
 }
 
 // Construct a matrix using the native Double representation.
-extern "C" closure builtin_function_doubleMatrixFromList(OperationArgs& Args)
+extern "C" closure value_function_doubleMatrixFromList(const ValueArgs& args)
 {
-    return matrix_from_list<double>(Args);
+    return matrix_from_list<double>(args);
 }
 
 // Construct a constant matrix without allocating a Haskell element list.

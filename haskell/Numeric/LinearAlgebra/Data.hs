@@ -114,24 +114,26 @@ class (Num a, Ord a) => Element a where
     (|>) :: Int -> [a] -> Vector a
     (><) :: Int -> Int -> [a] -> Matrix a
 
-foreign import bpcall "Matrix:intMatrixFromList" intMatrixFromListNative :: Int -> Int -> [Int] -> NativeMatrix Int
-foreign import bpcall "Matrix:doubleMatrixFromList" doubleMatrixFromListNative :: Int -> Int -> [Double] -> NativeMatrix Double
+foreign import vcall @U "Matrix:intMatrixFromList"
+    intMatrixFromListNative :: Int -> Int -> EVector Int -> NativeMatrix Int
+foreign import vcall @U "Matrix:doubleMatrixFromList"
+    doubleMatrixFromListNative :: Int -> Int -> EVector Double -> NativeMatrix Double
 
 instance Element Int where
     fromList values = Vector count (sizedIntVectorFromListNative count values)
       where
         count = length values
     count |> values = Vector count (sizedIntVectorFromListNative count values)
-    rowCount >< columnCount = Matrix rowCount columnCount .
-        intMatrixFromListNative rowCount columnCount
+    (rowCount >< columnCount) xs = Matrix rowCount columnCount
+        (intMatrixFromListNative rowCount columnCount (listToVector (take (rowCount * columnCount) xs)))
 
 instance Element Double where
     fromList values = Vector count (sizedDoubleVectorFromListNative count values)
       where
         count = length values
     count |> values = Vector count (sizedDoubleVectorFromListNative count values)
-    rowCount >< columnCount = Matrix rowCount columnCount .
-        doubleMatrixFromListNative rowCount columnCount
+    (rowCount >< columnCount) xs = Matrix rowCount columnCount
+        (doubleMatrixFromListNative rowCount columnCount (listToVector (take (rowCount * columnCount) xs)))
 
 vector :: [Double] -> Vector Double
 vector = fromList
