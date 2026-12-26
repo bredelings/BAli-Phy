@@ -180,6 +180,13 @@ SequenceTree::SequenceTree(const std::string& s)
     set_label(0, s);
 }
 
+// GCC 16 falsely reports that n_nodes() reads an uninitialized nodes_ vector.
+// The most-derived constructor initializes the virtual Tree base before this body runs.
+#if defined(__GNUC__) && __GNUC__ == 16
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wuninitialized"
+#endif
+
 SequenceTree::SequenceTree(const Tree& T,const vector<string>& names)
     :Tree(T)
 {
@@ -191,6 +198,10 @@ SequenceTree::SequenceTree(const Tree& T,const vector<string>& names)
     for(int i=names.size();i<n_nodes();i++)
 	set_label(i, "");
 }
+
+#if defined(__GNUC__) && __GNUC__ == 16
+#pragma GCC diagnostic pop
+#endif
 
 //-------------------------- SequenceTree methods ----------------------------//
 vector<int> RootedSequenceTree::prune_leaves(const vector<int>& remove) 

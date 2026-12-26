@@ -2711,6 +2711,13 @@ RootedTree::RootedTree(const BranchNode* BN)
     reanalyze(root_);
 }
 
+// GCC 16 falsely reports that nodes_ is uninitialized. The most-derived constructor
+// initializes the virtual Tree base before these constructors initialize root_.
+#if defined(__GNUC__) && __GNUC__ == 16
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wuninitialized"
+#endif
+
 RootedTree::RootedTree(const Tree& T,int r)
     :Tree(T),root_(nodes_[r])
 { }
@@ -2724,6 +2731,10 @@ RootedTree::RootedTree(const RootedTree& t1, const RootedTree& t2)
 {
     merge_tree(root(), t2, t2.root());
 }
+
+#if defined(__GNUC__) && __GNUC__ == 16
+#pragma GCC diagnostic pop
+#endif
 
 RootedTree add_root(Tree T,int b) {
     T.create_node_on_branch(b);
