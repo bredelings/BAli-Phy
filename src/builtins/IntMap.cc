@@ -498,18 +498,6 @@ extern "C" closure value_function_ekeysSet(const ValueArgs& args)
     return keys;
 }
 
-extern "C" closure builtin_function_forceAll(OperationArgs& Args)
-{
-    auto map_arg = Args.evaluate_slot_to_value_with_contingency(0);
-    auto& map = map_arg.value.as_<IntMap>();
-
-    // Entry FORCEs are siblings controlled only by the map representation.
-    for(auto& [_,r]: map)
-	Args.evaluate_reg_force(r, map_arg.edge_contingency);
-
-    return closure(R::ConstructorApp("()", 0, {}));
-}
-
 extern "C" closure builtin_function_exportIntMap(OperationArgs& Args)
 {
     auto [map_arg, map_is_cont] = Args.evaluate_slot_to_value_with_contingency(0);

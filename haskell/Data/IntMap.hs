@@ -180,7 +180,13 @@ instance J.ToJSON a => J.ToJSON (IntMap a) where
     toJSON im = J.toJSON [ (key, im!key) | key <- keys im]
 
 foreign import bpcall "IntMap:" restrictKeysToVector :: IntMap a -> IntSet -> EVector a
-foreign import bpcall "IntMap:" forceAll :: IntMap a -> ()
+
+-- Demand every entry without retaining its value. The map determines which entries exist.
+forceAll :: IntMap a -> ()
+forceAll m = go (elems m)
+  where
+    go [] = ()
+    go (x:xs) = x `seq` go xs
 
 -- This will be very slow!
 -- Maybe faster would be something like (forceAll $ fmap rnf m)
