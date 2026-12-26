@@ -1,5 +1,11 @@
 {-# LANGUAGE NoImplicitPrelude #-}
-module Foreign.String where
+module Foreign.String
+    ( CPPString, getStringElement, sizeOfString, decodeUtf8CharAt
+    , listFromString, unpack_cpp_substring, cppSubString
+    , unpackUtf8Substring, unpackUtf8String, unpack_cpp_string
+    , list_to_string, pack_cpp_string, empty_cpp_string
+    , show_int, show_integer, show_double
+    ) where
 
 import Compiler.FFI.Runtime (RuntimeValue)
 import Data.Bool
@@ -44,7 +50,10 @@ unpackUtf8String string = unpackUtf8Substring string 0# (sizeOfString string)
 unpack_cpp_string :: CPPString -> [Char]
 unpack_cpp_string = unpackUtf8String
 
-foreign import bpcall "Vector:" list_to_string :: [Char] -> CPPString
+foreign import vcall @U "Vector:reversedCharsToString" reversedCharsToString :: [Char] -> CPPString
+
+list_to_string :: [Char] -> CPPString
+list_to_string xs = reversedCharsToString (reverseValues xs)
 
 pack_cpp_string = list_to_string
 

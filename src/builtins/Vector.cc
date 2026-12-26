@@ -611,39 +611,13 @@ extern "C" closure value_function_reverseListToVector(const ValueArgs& args)
     return v;
 }
 
-// Convert a Haskell [Char] directly to a CPPString while keeping character and
-// tail USEs as siblings controlled by the current spine observation.
-extern "C" closure builtin_function_list_to_string(OperationArgs& Args)
+// Encode in source order so multi-byte UTF-8 sequences remain intact.
+extern "C" closure value_function_reversedCharsToString(const ValueArgs& args)
 {
     std::string s;
-
-    auto xs = Args.evaluate_slot_use_with_contingency(0);
-
-    while(true)
-    {
-        const closure& xs_closure = Args.memory().closure_at(xs.value_reg);
-        auto list_cell = xs_closure.get_code().to<Runtime::ConstructorApp>();
-        if (not list_cell)
-            throw myexception()<<"list_to_string: expected a list constructor, but got "
-                               <<xs_closure.get_code().print();
-
-        const auto& tag = list_cell->head;
-        if (tag.name() == "[]" and tag.n_args() == 0)
-            return s;
-
-        if (tag.name() != ":" or tag.n_args() != 2)
-            throw myexception()<<"list_to_string: expected ':' or '[]', but got "
-                               <<tag.print();
-
-        int c = xs_closure.reg_for_constructor_slot(0);
-        int xs_tail = xs_closure.reg_for_constructor_slot(1);
-
-        int value_reg = Args.evaluate_reg_use(c, xs.edge_contingency);
-        s += utf8::encode(Args.memory().closure_at(value_reg).get_code().as_char());
-
-        xs = Args.evaluate_reg_use_with_contingency(
-            xs_tail, xs.edge_contingency);
-    }
+    for (int r: read_reversed_list(args, 0))
+        s += utf8::encode(args.value_at(r).get_code().as_char());
+    return s;
 }
 
 extern "C" closure builtin_function_emptyString(OperationArgs& /*Args*/)
