@@ -563,7 +563,7 @@ double gamma_quantile(double p, double a, double b)
             throw myexception()<<"bad value";
         }
 
-        if (a == 0.0 && std::isinf(b) or (std::isinf(a) && b == 0.0))
+        if ((a == 0.0 && std::isinf(b)) or (std::isinf(a) && b == 0.0))
         {
             throw myexception()<<"bad value";
             return 1;
