@@ -14,8 +14,8 @@ foreign import ecall "Prelude:div_int"
 type family EffectfulABI a where
     EffectfulABI Int = CPPString -> IO CPPString
 
-foreign import bpcall "Environment:getEnvRaw"
+foreign import vcall @U "Environment:getEnvRaw"
     familyGetEnv :: EffectfulABI Int
 
-foreign import trcall "Environment:getEnvRaw"
+foreign import trcall @U "Environment:getEnvRaw"
     translatedGetEnv :: String -> IO String

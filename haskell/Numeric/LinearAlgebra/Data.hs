@@ -176,8 +176,8 @@ foreign import ecall "Matrix:vectorMinElement" vectorMinElementNative :: NativeV
 foreign import ecall "Matrix:vectorMaxElement" vectorMaxElementNative :: NativeVector a -> a
 foreign import ecall "Matrix:vectorMinIndex" vectorMinIndexNative :: NativeVector a -> Int
 foreign import ecall "Matrix:vectorMaxIndex" vectorMaxIndexNative :: NativeVector a -> Int
-foreign import bpcall "NativeVector:vectorKonstNative" vectorKonstNative :: a -> Int -> NativeVector a
-foreign import bpcall "Matrix:matrixKonstNative" matrixKonstNative :: a -> Int -> Int -> NativeMatrix a
+foreign import vcall @U "NativeVector:vectorKonstNative" vectorKonstNative :: a -> Int -> NativeVector a
+foreign import vcall @U "Matrix:matrixKonstNative" matrixKonstNative :: a -> Int -> Int -> NativeMatrix a
 
 vectorEqual :: Vector a -> Vector a -> Bool
 vectorEqual left right = vectorEqualNative (nativeVector left) (nativeVector right)

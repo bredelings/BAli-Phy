@@ -47,16 +47,16 @@ foreign import ecall "Prelude:div_int"
 -- trcall's closed RawImport family is itself family-headed.  The effectful
 -- binding also verifies that its translated raw type contributes exactly one
 -- world argument.
-foreign import trcall "Vector:cppSubString"
+foreign import trcall @U "Vector:cppSubString"
     translatedSubstring :: String -> Int -> Int -> String
 
-foreign import trcall "Environment:getEnvRaw"
+foreign import trcall @U "Environment:getEnvRaw"
     translatedGetEnv :: String -> IO String
 
 type family EffectfulABI a where
     EffectfulABI Int = CPPString -> IO CPPString
 
-foreign import bpcall "Environment:getEnvRaw"
+foreign import vcall @U "Environment:getEnvRaw"
     familyGetEnv :: EffectfulABI Int
 
 -- An unknown representation within an already exposed argument slot does not

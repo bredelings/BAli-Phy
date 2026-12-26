@@ -384,9 +384,9 @@ extern "C" R::Exp simple_function_show(vector<R::Exp>& args)
 
 #include "computation/machine/error_exception.hh"
 
-extern "C" closure builtin_function_error(OperationArgs& Args)
+extern "C" closure value_function_error(const ValueArgs& args)
 {
-    string message = Args.evaluate_slot_to_value(0).as_string();
+    string message = args.value(0).as_string();
   
     throw error_exception(message);
 }

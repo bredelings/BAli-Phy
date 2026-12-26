@@ -30,7 +30,7 @@ listFromString s = unpackUtf8String s
 -- remains for byte-indexed builtin plumbing that has not been split out yet.
 unpack_cpp_substring string offset length = mapFrom offset length (\i -> getStringElement string i)
 
-foreign import bpcall "Vector:" cppSubString :: CPPString -> Int -> Int -> CPPString
+foreign import vcall @U "Vector:" cppSubString :: CPPString -> Int -> Int -> CPPString
 
 -- Decode a CPPString by byte offset without allocating all Chars up front.
 -- decodeUtf8CharAt returns the next byte offset after each decoded scalar.

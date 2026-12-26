@@ -142,10 +142,10 @@ extern "C" closure value_function_eVectorIntToNativeVector(const ValueArgs& args
 }
 
 // Construct a constant vector without allocating a Haskell element list.
-extern "C" closure builtin_function_vectorKonstNative(OperationArgs& Args)
+extern "C" closure value_function_vectorKonstNative(const ValueArgs& args)
 {
-    auto value = Args.evaluate_slot_to_value(0);
-    int count = Args.evaluate_slot_to_value(1).as_cpp_int();
+    const auto& value = args.value(0);
+    int count = args.value(1).as_cpp_int();
     if (value.is_int())
         return constant_vector(value.as_int(), count);
     if (value.is_double())

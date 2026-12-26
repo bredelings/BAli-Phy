@@ -687,11 +687,11 @@ extern "C" closure value_function_doubleMatrixFromList(const ValueArgs& args)
 }
 
 // Construct a constant matrix without allocating a Haskell element list.
-extern "C" closure builtin_function_matrixKonstNative(OperationArgs& Args)
+extern "C" closure value_function_matrixKonstNative(const ValueArgs& args)
 {
-    auto value = Args.evaluate_slot_to_value(0);
-    int rows = Args.evaluate_slot_to_value(1).as_cpp_int();
-    int columns = Args.evaluate_slot_to_value(2).as_cpp_int();
+    const auto& value = args.value(0);
+    int rows = args.value(1).as_cpp_int();
+    int columns = args.value(2).as_cpp_int();
     if (value.is_int())
         return constant_matrix(value.as_int(), rows, columns);
     if (value.is_double())

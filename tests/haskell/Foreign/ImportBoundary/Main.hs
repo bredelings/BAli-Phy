@@ -27,7 +27,7 @@ makePair = fromCImport makePairRaw
 
 type ReplicateInts = Int -> Int -> U.Vector Int
 
-foreign import bpcall "NativeVector:vectorKonstNative"
+foreign import vcall @U "NativeVector:vectorKonstNative"
     replicateIntsRaw :: RawImport ReplicateInts
 
 replicateInts :: ReplicateInts

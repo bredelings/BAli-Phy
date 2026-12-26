@@ -30,7 +30,7 @@ foreign import vcall UR "IntMap:" singleton :: Key -> a -> IntMap a
 
 foreign import vcall RU "IntMap:" fromSet :: (Key -> a) -> IntSet -> IntMap a
 
-foreign import trcall "IntMap:" fromDistinctKeysAndValues :: U.Vector Int -> V.Vector a -> IntMap a
+foreign import trcall @U "IntMap:" fromDistinctKeysAndValues :: U.Vector Int -> V.Vector a -> IntMap a
 
 fromList []     = empty
 fromList ((k,v):kvs) = insert k v $ fromList kvs

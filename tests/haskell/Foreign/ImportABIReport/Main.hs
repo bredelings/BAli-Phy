@@ -11,8 +11,8 @@ foreign import ecall "Pair:c_pair"
 
 type VectorIO = U.Vector Int -> IO (U.Vector Double)
 
-foreign import bpcall "NativeVector:vectorKonstNative"
+foreign import vcall @U "NativeVector:vectorKonstNative"
     vectorIORaw :: RawImport VectorIO
 
-foreign import trcall "NativeVector:vectorKonstNative"
+foreign import trcall @U "NativeVector:vectorKonstNative"
     vectorIOSugar :: VectorIO

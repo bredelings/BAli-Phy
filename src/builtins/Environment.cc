@@ -1,5 +1,4 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
-#include "computation/machine/args.hh"
 #include "computation/machine/value-args.hh"
 #include "computation/machine/error_exception.hh"
 #include "computation/machine/requested_exit.hh"
@@ -23,9 +22,9 @@ extern "C" closure value_function_getArgsRaw(const ValueArgs& args)
     return V;
 }
 
-extern "C" closure builtin_function_getEnvRaw(OperationArgs& Args)
+extern "C" closure value_function_getEnvRaw(const ValueArgs& args)
 {
-    auto x = Args.evaluate_slot_to_value(0).as_string();
+    auto x = args.value(0).as_string();
     const char* value = getenv(x.c_str());
     if (not value)
         throw error_exception("Environment variable '" + x + "' is not defined");

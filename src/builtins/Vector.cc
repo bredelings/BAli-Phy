@@ -138,9 +138,9 @@ extern "C" closure value_function_boxedReplaceFromMap(const ValueArgs& args)
 }
 
 // Return the number of lazy element registers stored by a boxed Vector.
-extern "C" closure builtin_function_boxedLength(OperationArgs& Args)
+extern "C" closure value_function_boxedLength(const ValueArgs& args)
 {
-    const closure& value = Args.evaluate_reg_to_closure(Args.reg_for_slot(0));
+    const closure& value = args.value_closure(0);
     return {static_cast<int>(boxed_vector_element_regs(value).size())};
 }
 
@@ -247,11 +247,11 @@ extern "C" R::Exp simple_function_decodeUtf8CharAt(vector<R::Exp>& args)
 
 // Return a byte-indexed CPPString slice, preserving the original register for
 // full-string slices and rejecting invalid Haskell Int offsets explicitly.
-extern "C" closure builtin_function_cppSubString(OperationArgs& Args)
+extern "C" closure value_function_cppSubString(const ValueArgs& args)
 {
-    int offset = Args.evaluate_slot_to_value(1).as_cpp_int();
-    int length = Args.evaluate_slot_to_value(2).as_cpp_int();
-    std::string s = Args.evaluate_slot_to_value(0).as_string();
+    int offset = args.value(1).as_cpp_int();
+    int length = args.value(2).as_cpp_int();
+    const auto& s = args.value(0).as_string();
 
     if (offset < 0)
         throw myexception()<<"cppSubString: negative offset "<<offset<<".";
@@ -269,7 +269,7 @@ extern "C" closure builtin_function_cppSubString(OperationArgs& Args)
         throw myexception()<<"cppSubString: length "<<length<<" exceeds string size "<<s.size()<<" at offset "<<offset<<".";
 
     if (start == 0 and n == s.size())
-	return {R::IndexVar(0),{Args.reg_for_slot(0)}};
+	return {R::IndexVar(0),{args.source_reg(0)}};
     else
 	return {s.substr(start,n)};
 }

@@ -38,7 +38,7 @@ infixr 5 ++
 foreign import vcall UR "Vector:boxedGenerate" generate :: Int -> (Int -> a) -> Vector a
 foreign import vcall UR "Vector:boxedReplicate" replicate :: Int -> a -> Vector a
 foreign import vcall @U "Vector:boxedFromReversedList" vectorFromReversedList :: [a] -> Vector a
-foreign import bpcall "Vector:boxedLength" vectorLength :: Vector a -> Int
+foreign import vcall @U "Vector:boxedLength" vectorLength :: Vector a -> Int
 foreign import vcall @U "Vector:boxedIndex" (!) :: Vector a -> Int -> a
 foreign import vcall @U "Vector:boxedSlice" slice :: Int -> Int -> Vector a -> Vector a
 foreign import vcall @U "Vector:boxedAppend" (++) :: Vector a -> Vector a -> Vector a

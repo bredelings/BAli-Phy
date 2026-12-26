@@ -24,16 +24,16 @@ foreign import ecall "Pair:c_pair"
 
 type VectorImport = U.Vector Int -> U.Vector Double
 
-foreign import bpcall "NativeVector:vectorKonstNative"
+foreign import vcall @U "NativeVector:vectorKonstNative"
     vectorRaw :: RawImport VectorImport
 
-foreign import bpcall "NativeVector:vectorKonstNative"
+foreign import vcall @U "NativeVector:vectorKonstNative"
     ioRaw :: RawImport (Int -> IO Double)
 
 type MixedImport =
     U.Vector Int -> (Double, Int) -> IO (U.Vector Double)
 
-foreign import bpcall "NativeVector:vectorKonstNative"
+foreign import vcall @U "NativeVector:vectorKonstNative"
     mixedRaw :: RawImport MixedImport
 
 foreign import ecall "Prelude:div_int"

@@ -19,7 +19,7 @@ getArgs = fmap (map listFromString . vectorToList) $ getArgsRaw
 
 type GetEnv = String -> IO String
 
-foreign import bpcall "Environment:" getEnvRaw :: RawImport GetEnv
+foreign import vcall @U "Environment:" getEnvRaw :: RawImport GetEnv
 
 getEnv :: String -> IO String
 getEnv = fromCImport getEnvRaw

@@ -44,8 +44,8 @@ class Unbox a where
     basicReplicate :: Int -> a -> Vector a
     basicConcatN :: Int -> [Vector a] -> Vector a
 
-foreign import bpcall "NativeVector:vectorKonstNative" intVectorReplicateNative :: Int -> Int -> NativeVector Int
-foreign import bpcall "NativeVector:vectorKonstNative" doubleVectorReplicateNative :: Double -> Int -> NativeVector Double
+foreign import vcall @U "NativeVector:vectorKonstNative" intVectorReplicateNative :: Int -> Int -> NativeVector Int
+foreign import vcall @U "NativeVector:vectorKonstNative" doubleVectorReplicateNative :: Double -> Int -> NativeVector Double
 foreign import vcall @U "NativeVector:concatIntVectors" concatIntVectorsNative
     :: Int -> EVector (EPair (EPair Int Int) (NativeVector Int)) -> NativeVector Int
 foreign import vcall @U "NativeVector:concatDoubleVectors" concatDoubleVectorsNative

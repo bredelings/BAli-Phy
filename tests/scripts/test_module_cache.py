@@ -142,7 +142,7 @@ def main():
             raise AssertionError("--dump-ffi unexpectedly recompiled Main")
         for expected in [
                 "cachedSubstring$raw",
-                "Vector:builtin_function_cppSubString",
+                "Vector:value_function_cppSubString",
                 "String -> Int -> Int -> String",
                 "CPPString -> Int -> Int -> CPPString",
                 "slot 0: CPPString",

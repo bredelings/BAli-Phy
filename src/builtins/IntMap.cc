@@ -383,15 +383,14 @@ extern "C" closure value_function_fromSet(const ValueArgs& args)
 
 // Pair an unboxed key view with lazy boxed-vector element registers without
 // evaluating the values or allocating intermediate Haskell associations.
-extern "C" closure builtin_function_fromDistinctKeysAndValues(OperationArgs& Args)
+extern "C" closure value_function_fromDistinctKeysAndValues(const ValueArgs& args)
 {
-    int key_offset = Args.evaluate_slot_to_value(0).as_cpp_int();
-    int key_count = Args.evaluate_slot_to_value(1).as_cpp_int();
-    auto keys_value = Args.evaluate_slot_to_value(2);
+    int key_offset = args.value(0).as_cpp_int();
+    int key_count = args.value(1).as_cpp_int();
+    const auto& keys_value = args.value(2);
     const auto& keys = keys_value.as_<Box<DenseVector<haskell_int>>>();
 
-    int values_reg = Args.evaluate_slot_use(3);
-    const auto& value_regs = boxed_vector_element_regs(Args.memory().closure_at(values_reg));
+    const auto& value_regs = boxed_vector_element_regs(args.value_closure(3));
     if (static_cast<std::size_t>(key_count) != value_regs.size())
         throw myexception()<<"IntMap.fromDistinctKeysAndValues: key length "<<key_count
                            <<" differs from value length "<<value_regs.size();

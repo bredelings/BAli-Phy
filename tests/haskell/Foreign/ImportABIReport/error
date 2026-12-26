@@ -10,7 +10,7 @@
   vectorIORaw
   vectorIOSugar
   vectorIOSugar$raw
-  NativeVector:builtin_function_vectorKonstNative
+  NativeVector:value_function_vectorKonstNative
   RawImport VectorIO
   Int -> Int -> NativeVector Int -> Int -> NativeVector Double
   0: Vector Int

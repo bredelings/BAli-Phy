@@ -15,9 +15,9 @@ import SModel.Parsimony (unitCostMatrix)
 import System.IO (putStrLn)
 import Text.Show (show)
 
-foreign import trcall "NativeVector:vectorKonstNative"
+foreign import trcall @U "NativeVector:vectorKonstNative"
     translatedVectorKonstNative :: Double -> Int -> Vector Double
-foreign import trcall "Matrix:matrixKonstNative"
+foreign import trcall @U "Matrix:matrixKonstNative"
     translatedMatrixKonstNative :: Double -> Int -> Int -> Matrix Double
 
 -- Exercise construction, conversion, empty shapes, and the full basic
