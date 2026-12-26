@@ -486,7 +486,10 @@ struct ForeignTypeInfo
     std::optional<::Type> public_type;
     std::optional<ForeignABILayout> layout;
 
-    // Ordinary bpcall/ecall imports returning IO need the existing makeIO
+    // One U, F or R per vcall argument after expanding the uniform @ form.
+    std::string argument_modes;
+
+    // Ordinary bpcall/ecall/vcall imports returning IO need the existing makeIO
     // wrapper.  For trcall, the translated raw type already contains its
     // world argument and this remains false.
     bool needs_io_wrapper = false;
@@ -499,6 +502,7 @@ struct CompiledForeignInfo
     std::string plugin_name;
     std::string symbol_name;
     std::string call_conv;
+    std::string argument_modes;
 
     ::Type haskell_type;
     ::Type foreign_type;
@@ -509,7 +513,7 @@ struct CompiledForeignInfo
     template <class Archive>
     void serialize(Archive& ar)
     {
-        ar(public_name, raw_name, plugin_name, symbol_name, call_conv);
+        ar(public_name, raw_name, plugin_name, symbol_name, call_conv, argument_modes);
         ar(haskell_type, foreign_type, abi_type, layout);
     }
 };
@@ -517,6 +521,7 @@ struct CompiledForeignInfo
 struct ForeignDecl
 {
     Located<std::string> call_conv;
+    std::string argument_modes;
 
     std::string plugin_name;
     std::string symbol_name;

@@ -734,6 +734,8 @@ namespace Core
 	std::string lib_name;
 	std::string func_name;
         std::string call_conv;
+        // vcall modes belong to this import until preparation makes its demands explicit.
+        std::string argument_modes;
 	std::vector<Exp<NoteV,NoteE>> args;
 	void* op = nullptr;
 
@@ -741,7 +743,8 @@ namespace Core
 
 	bool operator==(const BuiltinOp<NoteV,NoteE>& v2) const
 	{
-	    return lib_name == v2.lib_name and func_name == v2.func_name and call_conv == v2.call_conv and args == v2.args;
+	    return lib_name == v2.lib_name and func_name == v2.func_name and call_conv == v2.call_conv
+                and argument_modes == v2.argument_modes and args == v2.args;
 	}
 
 	std::strong_ordering operator<=>(const BuiltinOp<NoteV,NoteE>& v2) const
@@ -758,13 +761,15 @@ namespace Core
 
 	    if (cmp3 != std::strong_ordering::equivalent) return cmp3;
 
+            if (auto cmp = argument_modes <=> v2.argument_modes; cmp != 0) return cmp;
+
             return args <=> v2.args;
 	}
 
 	template <class Archive>
 	void load(Archive& ar)
 	{
-	    ar(lib_name, func_name, call_conv, args);
+	    ar(lib_name, func_name, call_conv, argument_modes, args);
             // Deferred unfolding bodies retain the loader but do not retain their original Program.
             if (dynamic_cast<cereal::UserDataAdapter<const module_loader, Archive>*>(&ar))
                 op = cereal::get_user_data<const module_loader>(ar).load_builtin_ptr(lib_name, func_name, call_conv);
@@ -782,14 +787,15 @@ namespace Core
 	{
             assert(not call_conv.empty());
             assert(op);
-	    ar(lib_name, func_name, call_conv, args);
+	    ar(lib_name, func_name, call_conv, argument_modes, args);
 	}
 
 
         // Compiler passes change the arguments and their annotations, preserving the operation.
         template<typename V, typename E>
         BuiltinOp(const BuiltinOp<V,E>& b, std::vector<Exp<NoteV,NoteE>> as)
-            :lib_name(b.lib_name), func_name(b.func_name), call_conv(b.call_conv), args(std::move(as)), op(b.op) {}
+            :lib_name(b.lib_name), func_name(b.func_name), call_conv(b.call_conv),
+             argument_modes(b.argument_modes), args(std::move(as)), op(b.op) {}
 
         BuiltinOp(const std::string& lib, const std::string& func, const std::string& conv, const std::vector<Exp<NoteV,NoteE>>& a, void* o)
             :lib_name(lib), func_name(func), call_conv(conv), args(a), op(o)
@@ -1056,6 +1062,7 @@ namespace Core
     {
 	std::vector<std::string> words;
 	words.push_back(lib_name + ":" + func_name);
+        if (not argument_modes.empty()) words.push_back("[" + argument_modes + "]");
 	for(auto& arg: args)
         {
             std::string s_arg = arg.print();

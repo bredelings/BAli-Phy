@@ -1647,7 +1647,7 @@ void TypeChecker::annotate_foreign_declarations(vector<Hs::ForeignDecl>& declara
                 }
             }
 
-            auto [_, abi_result] = gen_arg_result_types(info.abi_type);
+            auto [abi_args, abi_result] = gen_arg_result_types(info.abi_type);
             if (is_type_fam_app(abi_result))
             {
                 record_error(Note()<<"Cannot determine the ABI arity of foreign import '"
@@ -1659,6 +1659,29 @@ void TypeChecker::annotate_foreign_declarations(vector<Hs::ForeignDecl>& declara
             if (info.public_type)
                 info.layout = make_foreign_abi_layout(*info.public_type,
                                                       info.abi_type);
+
+            // vcall modes describe the arguments before the IO wrapper supplies RealWorld.
+            // A direct RawImport can already have a world slot in its translated signature.
+            if (unloc(declaration.call_conv) == "vcall")
+            {
+                bool world = info.needs_io_wrapper or (info.layout and info.layout->world_token);
+                auto n = abi_args.size() - world;
+                const auto& modes = declaration.argument_modes;
+                bool uniform = modes.starts_with('@');
+                if ((uniform and modes.size() != 2) or modes.find_first_not_of("UFR", uniform) != string::npos)
+                {
+                    record_error(Note()<<"Invalid vcall modes '"<<modes<<"' for "<<get_unqualified_name(public_name)
+                                       <<". Expected U, F or R per argument, or @U, @F or @R");
+                    continue;
+                }
+                if (not uniform and modes.size() != n)
+                {
+                    record_error(Note()<<"Expected "<<n<<" vcall argument modes for "<<get_unqualified_name(public_name)
+                                       <<", got '"<<modes<<"'");
+                    continue;
+                }
+                info.argument_modes = uniform ? string(n, modes[1]) : modes;
+            }
 
             declaration.foreign_info = std::move(info);
         }

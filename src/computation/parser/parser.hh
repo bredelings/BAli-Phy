@@ -690,6 +690,7 @@ namespace yy {
       // "LABELVARID"
       // "STRING"
       // "PRIMSTRING"
+      // vcall_modes
       // tyop
       // qcon
       // gen_qcon
@@ -1207,192 +1208,193 @@ namespace yy {
         S_topdecls = 179,                        // topdecls
         S_topdecls_semi = 180,                   // topdecls_semi
         S_topdecl = 181,                         // topdecl
-        S_call_conv = 182,                       // call_conv
-        S_cl_decl = 183,                         // cl_decl
-        S_ty_decl = 184,                         // ty_decl
-        S_standalone_kind_sig = 185,             // standalone_kind_sig
-        S_sks_vars = 186,                        // sks_vars
-        S_inst_decl = 187,                       // inst_decl
-        S_overlap_pragma = 188,                  // overlap_pragma
-        S_deriv_strategy_no_via = 189,           // deriv_strategy_no_via
-        S_deriv_strategy_via = 190,              // deriv_strategy_via
-        S_stand_alone_deriving = 191,            // stand_alone_deriving
-        S_opt_injective_info = 192,              // opt_injective_info
-        S_injectivity_cond = 193,                // injectivity_cond
-        S_inj_varids = 194,                      // inj_varids
-        S_where_type_family = 195,               // where_type_family
-        S_ty_fam_inst_eqn_list = 196,            // ty_fam_inst_eqn_list
-        S_ty_fam_inst_eqns = 197,                // ty_fam_inst_eqns
-        S_ty_fam_inst_eqn = 198,                 // ty_fam_inst_eqn
-        S_at_decl_cls = 199,                     // at_decl_cls
-        S_opt_family = 200,                      // opt_family
-        S_opt_instance = 201,                    // opt_instance
-        S_at_decl_inst = 202,                    // at_decl_inst
-        S_data_or_newtype = 203,                 // data_or_newtype
-        S_opt_class = 204,                       // opt_class
-        S_opt_kind_sig = 205,                    // opt_kind_sig
-        S_opt_datafam_kind_sig = 206,            // opt_datafam_kind_sig
-        S_opt_tyfam_kind_sig = 207,              // opt_tyfam_kind_sig
-        S_opt_at_kind_inj_sig = 208,             // opt_at_kind_inj_sig
-        S_tycl_hdr = 209,                        // tycl_hdr
-        S_datafam_inst_hdr = 210,                // datafam_inst_hdr
-        S_capi_ctype = 211,                      // capi_ctype
-        S_maybe_roles = 212,                     // maybe_roles
-        S_roles = 213,                           // roles
-        S_role = 214,                            // role
-        S_decl_cls = 215,                        // decl_cls
-        S_decls_cls = 216,                       // decls_cls
-        S_decllist_cls = 217,                    // decllist_cls
-        S_where_cls = 218,                       // where_cls
-        S_decl_inst = 219,                       // decl_inst
-        S_decls_inst = 220,                      // decls_inst
-        S_decllist_inst = 221,                   // decllist_inst
-        S_where_inst = 222,                      // where_inst
-        S_decls = 223,                           // decls
-        S_decllist = 224,                        // decllist
-        S_binds = 225,                           // binds
-        S_wherebinds = 226,                      // wherebinds
-        S_strings = 227,                         // strings
-        S_stringlist = 228,                      // stringlist
-        S_opt_tyconsig = 229,                    // opt_tyconsig
-        S_sigtype = 230,                         // sigtype
-        S_sigtypedoc = 231,                      // sigtypedoc
-        S_sig_vars = 232,                        // sig_vars
-        S_sigtypes1 = 233,                       // sigtypes1
-        S_ktype = 234,                           // ktype
-        S_ctype = 235,                           // ctype
-        S_ctypedoc = 236,                        // ctypedoc
-        S_context = 237,                         // context
-        S_context_no_ops = 238,                  // context_no_ops
-        S_type = 239,                            // type
-        S_typedoc = 240,                         // typedoc
-        S_btype = 241,                           // btype
-        S_infixtype = 242,                       // infixtype
-        S_btype_no_ops = 243,                    // btype_no_ops
-        S_ftype = 244,                           // ftype
-        S_tyarg = 245,                           // tyarg
-        S_tyop = 246,                            // tyop
-        S_atype_docs = 247,                      // atype_docs
-        S_atype = 248,                           // atype
-        S_inst_type = 249,                       // inst_type
-        S_deriv_types = 250,                     // deriv_types
-        S_comma_types0 = 251,                    // comma_types0
-        S_comma_types1 = 252,                    // comma_types1
-        S_tv_bndrs = 253,                        // tv_bndrs
-        S_tv_bndr = 254,                         // tv_bndr
-        S_tv_bndr_no_braces = 255,               // tv_bndr_no_braces
-        S_fds = 256,                             // fds
-        S_fds1 = 257,                            // fds1
-        S_fd = 258,                              // fd
-        S_varids0 = 259,                         // varids0
-        S_kind = 260,                            // kind
-        S_gadt_constrlist = 261,                 // gadt_constrlist
-        S_gadt_constrs0 = 262,                   // gadt_constrs0
-        S_gadt_constrs = 263,                    // gadt_constrs
-        S_gadt_constr = 264,                     // gadt_constr
-        S_constrs = 265,                         // constrs
-        S_constrs1 = 266,                        // constrs1
-        S_constr = 267,                          // constr
-        S_forall = 268,                          // forall
-        S_constr_stuff = 269,                    // constr_stuff
-        S_fielddecls = 270,                      // fielddecls
-        S_fielddecls1 = 271,                     // fielddecls1
-        S_fielddecl = 272,                       // fielddecl
-        S_maybe_derivings = 273,                 // maybe_derivings
-        S_derivings = 274,                       // derivings
-        S_deriving = 275,                        // deriving
-        S_deriv_clause_types = 276,              // deriv_clause_types
-        S_decl_no_th = 277,                      // decl_no_th
-        S_decl = 278,                            // decl
-        S_rhs = 279,                             // rhs
-        S_gdrhs = 280,                           // gdrhs
-        S_gdrh = 281,                            // gdrh
-        S_sigdecl = 282,                         // sigdecl
-        S_activation = 283,                      // activation
-        S_explicit_activation = 284,             // explicit_activation
-        S_exp = 285,                             // exp
-        S_infixexp = 286,                        // infixexp
-        S_exp10 = 287,                           // exp10
-        S_optSemi = 288,                         // optSemi
-        S_fexp = 289,                            // fexp
-        S_aexp = 290,                            // aexp
-        S_aexp1 = 291,                           // aexp1
-        S_aexp2 = 292,                           // aexp2
-        S_projection = 293,                      // projection
-        S_texp = 294,                            // texp
-        S_tup_exprs = 295,                       // tup_exprs
-        S_list = 296,                            // list
-        S_lexps = 297,                           // lexps
-        S_squals = 298,                          // squals
-        S_guardquals = 299,                      // guardquals
-        S_guardquals1 = 300,                     // guardquals1
-        S_altslist = 301,                        // altslist
-        S_alts = 302,                            // alts
-        S_alts1 = 303,                           // alts1
-        S_alt = 304,                             // alt
-        S_alt_rhs = 305,                         // alt_rhs
-        S_gdpats = 306,                          // gdpats
-        S_ifgdpats = 307,                        // ifgdpats
-        S_gdpat = 308,                           // gdpat
-        S_pat = 309,                             // pat
-        S_bindpat = 310,                         // bindpat
-        S_apat = 311,                            // apat
-        S_apats1 = 312,                          // apats1
-        S_stmtlist = 313,                        // stmtlist
-        S_stmts = 314,                           // stmts
-        S_stmt = 315,                            // stmt
-        S_qual = 316,                            // qual
-        S_fbinds = 317,                          // fbinds
-        S_fbinds1 = 318,                         // fbinds1
-        S_fbind = 319,                           // fbind
-        S_fieldToUpdate = 320,                   // fieldToUpdate
-        S_qcon = 321,                            // qcon
-        S_gen_qcon = 322,                        // gen_qcon
-        S_con = 323,                             // con
-        S_con_list = 324,                        // con_list
-        S_sysdcon_no_list = 325,                 // sysdcon_no_list
-        S_sysdcon = 326,                         // sysdcon
-        S_conop = 327,                           // conop
-        S_qconop = 328,                          // qconop
-        S_gtycon = 329,                          // gtycon
-        S_ntgtycon = 330,                        // ntgtycon
-        S_oqtycon = 331,                         // oqtycon
-        S_oqtycon_no_varcon = 332,               // oqtycon_no_varcon
-        S_qtyconop = 333,                        // qtyconop
-        S_qtycondoc = 334,                       // qtycondoc
-        S_qtycon = 335,                          // qtycon
-        S_tycon = 336,                           // tycon
-        S_qtyconsym = 337,                       // qtyconsym
-        S_tyconsym = 338,                        // tyconsym
-        S_op = 339,                              // op
-        S_varop = 340,                           // varop
-        S_qop = 341,                             // qop
-        S_qopm = 342,                            // qopm
-        S_qvarop = 343,                          // qvarop
-        S_qvaropm = 344,                         // qvaropm
-        S_tyvar = 345,                           // tyvar
-        S_tyvarop = 346,                         // tyvarop
-        S_tyvarid = 347,                         // tyvarid
-        S_var = 348,                             // var
-        S_qvar = 349,                            // qvar
-        S_field = 350,                           // field
-        S_qvarid = 351,                          // qvarid
-        S_varid = 352,                           // varid
-        S_qvarsym = 353,                         // qvarsym
-        S_qvarsym_no_minus = 354,                // qvarsym_no_minus
-        S_qvarsym1 = 355,                        // qvarsym1
-        S_varsym = 356,                          // varsym
-        S_varsym_no_minus = 357,                 // varsym_no_minus
-        S_special_id = 358,                      // special_id
-        S_special_sym = 359,                     // special_sym
-        S_qconid = 360,                          // qconid
-        S_conid = 361,                           // conid
-        S_qconsym = 362,                         // qconsym
-        S_consym = 363,                          // consym
-        S_literal = 364,                         // literal
-        S_close = 365,                           // close
-        S_modid = 366,                           // modid
-        S_commas = 367                           // commas
+        S_vcall_modes = 182,                     // vcall_modes
+        S_call_conv = 183,                       // call_conv
+        S_cl_decl = 184,                         // cl_decl
+        S_ty_decl = 185,                         // ty_decl
+        S_standalone_kind_sig = 186,             // standalone_kind_sig
+        S_sks_vars = 187,                        // sks_vars
+        S_inst_decl = 188,                       // inst_decl
+        S_overlap_pragma = 189,                  // overlap_pragma
+        S_deriv_strategy_no_via = 190,           // deriv_strategy_no_via
+        S_deriv_strategy_via = 191,              // deriv_strategy_via
+        S_stand_alone_deriving = 192,            // stand_alone_deriving
+        S_opt_injective_info = 193,              // opt_injective_info
+        S_injectivity_cond = 194,                // injectivity_cond
+        S_inj_varids = 195,                      // inj_varids
+        S_where_type_family = 196,               // where_type_family
+        S_ty_fam_inst_eqn_list = 197,            // ty_fam_inst_eqn_list
+        S_ty_fam_inst_eqns = 198,                // ty_fam_inst_eqns
+        S_ty_fam_inst_eqn = 199,                 // ty_fam_inst_eqn
+        S_at_decl_cls = 200,                     // at_decl_cls
+        S_opt_family = 201,                      // opt_family
+        S_opt_instance = 202,                    // opt_instance
+        S_at_decl_inst = 203,                    // at_decl_inst
+        S_data_or_newtype = 204,                 // data_or_newtype
+        S_opt_class = 205,                       // opt_class
+        S_opt_kind_sig = 206,                    // opt_kind_sig
+        S_opt_datafam_kind_sig = 207,            // opt_datafam_kind_sig
+        S_opt_tyfam_kind_sig = 208,              // opt_tyfam_kind_sig
+        S_opt_at_kind_inj_sig = 209,             // opt_at_kind_inj_sig
+        S_tycl_hdr = 210,                        // tycl_hdr
+        S_datafam_inst_hdr = 211,                // datafam_inst_hdr
+        S_capi_ctype = 212,                      // capi_ctype
+        S_maybe_roles = 213,                     // maybe_roles
+        S_roles = 214,                           // roles
+        S_role = 215,                            // role
+        S_decl_cls = 216,                        // decl_cls
+        S_decls_cls = 217,                       // decls_cls
+        S_decllist_cls = 218,                    // decllist_cls
+        S_where_cls = 219,                       // where_cls
+        S_decl_inst = 220,                       // decl_inst
+        S_decls_inst = 221,                      // decls_inst
+        S_decllist_inst = 222,                   // decllist_inst
+        S_where_inst = 223,                      // where_inst
+        S_decls = 224,                           // decls
+        S_decllist = 225,                        // decllist
+        S_binds = 226,                           // binds
+        S_wherebinds = 227,                      // wherebinds
+        S_strings = 228,                         // strings
+        S_stringlist = 229,                      // stringlist
+        S_opt_tyconsig = 230,                    // opt_tyconsig
+        S_sigtype = 231,                         // sigtype
+        S_sigtypedoc = 232,                      // sigtypedoc
+        S_sig_vars = 233,                        // sig_vars
+        S_sigtypes1 = 234,                       // sigtypes1
+        S_ktype = 235,                           // ktype
+        S_ctype = 236,                           // ctype
+        S_ctypedoc = 237,                        // ctypedoc
+        S_context = 238,                         // context
+        S_context_no_ops = 239,                  // context_no_ops
+        S_type = 240,                            // type
+        S_typedoc = 241,                         // typedoc
+        S_btype = 242,                           // btype
+        S_infixtype = 243,                       // infixtype
+        S_btype_no_ops = 244,                    // btype_no_ops
+        S_ftype = 245,                           // ftype
+        S_tyarg = 246,                           // tyarg
+        S_tyop = 247,                            // tyop
+        S_atype_docs = 248,                      // atype_docs
+        S_atype = 249,                           // atype
+        S_inst_type = 250,                       // inst_type
+        S_deriv_types = 251,                     // deriv_types
+        S_comma_types0 = 252,                    // comma_types0
+        S_comma_types1 = 253,                    // comma_types1
+        S_tv_bndrs = 254,                        // tv_bndrs
+        S_tv_bndr = 255,                         // tv_bndr
+        S_tv_bndr_no_braces = 256,               // tv_bndr_no_braces
+        S_fds = 257,                             // fds
+        S_fds1 = 258,                            // fds1
+        S_fd = 259,                              // fd
+        S_varids0 = 260,                         // varids0
+        S_kind = 261,                            // kind
+        S_gadt_constrlist = 262,                 // gadt_constrlist
+        S_gadt_constrs0 = 263,                   // gadt_constrs0
+        S_gadt_constrs = 264,                    // gadt_constrs
+        S_gadt_constr = 265,                     // gadt_constr
+        S_constrs = 266,                         // constrs
+        S_constrs1 = 267,                        // constrs1
+        S_constr = 268,                          // constr
+        S_forall = 269,                          // forall
+        S_constr_stuff = 270,                    // constr_stuff
+        S_fielddecls = 271,                      // fielddecls
+        S_fielddecls1 = 272,                     // fielddecls1
+        S_fielddecl = 273,                       // fielddecl
+        S_maybe_derivings = 274,                 // maybe_derivings
+        S_derivings = 275,                       // derivings
+        S_deriving = 276,                        // deriving
+        S_deriv_clause_types = 277,              // deriv_clause_types
+        S_decl_no_th = 278,                      // decl_no_th
+        S_decl = 279,                            // decl
+        S_rhs = 280,                             // rhs
+        S_gdrhs = 281,                           // gdrhs
+        S_gdrh = 282,                            // gdrh
+        S_sigdecl = 283,                         // sigdecl
+        S_activation = 284,                      // activation
+        S_explicit_activation = 285,             // explicit_activation
+        S_exp = 286,                             // exp
+        S_infixexp = 287,                        // infixexp
+        S_exp10 = 288,                           // exp10
+        S_optSemi = 289,                         // optSemi
+        S_fexp = 290,                            // fexp
+        S_aexp = 291,                            // aexp
+        S_aexp1 = 292,                           // aexp1
+        S_aexp2 = 293,                           // aexp2
+        S_projection = 294,                      // projection
+        S_texp = 295,                            // texp
+        S_tup_exprs = 296,                       // tup_exprs
+        S_list = 297,                            // list
+        S_lexps = 298,                           // lexps
+        S_squals = 299,                          // squals
+        S_guardquals = 300,                      // guardquals
+        S_guardquals1 = 301,                     // guardquals1
+        S_altslist = 302,                        // altslist
+        S_alts = 303,                            // alts
+        S_alts1 = 304,                           // alts1
+        S_alt = 305,                             // alt
+        S_alt_rhs = 306,                         // alt_rhs
+        S_gdpats = 307,                          // gdpats
+        S_ifgdpats = 308,                        // ifgdpats
+        S_gdpat = 309,                           // gdpat
+        S_pat = 310,                             // pat
+        S_bindpat = 311,                         // bindpat
+        S_apat = 312,                            // apat
+        S_apats1 = 313,                          // apats1
+        S_stmtlist = 314,                        // stmtlist
+        S_stmts = 315,                           // stmts
+        S_stmt = 316,                            // stmt
+        S_qual = 317,                            // qual
+        S_fbinds = 318,                          // fbinds
+        S_fbinds1 = 319,                         // fbinds1
+        S_fbind = 320,                           // fbind
+        S_fieldToUpdate = 321,                   // fieldToUpdate
+        S_qcon = 322,                            // qcon
+        S_gen_qcon = 323,                        // gen_qcon
+        S_con = 324,                             // con
+        S_con_list = 325,                        // con_list
+        S_sysdcon_no_list = 326,                 // sysdcon_no_list
+        S_sysdcon = 327,                         // sysdcon
+        S_conop = 328,                           // conop
+        S_qconop = 329,                          // qconop
+        S_gtycon = 330,                          // gtycon
+        S_ntgtycon = 331,                        // ntgtycon
+        S_oqtycon = 332,                         // oqtycon
+        S_oqtycon_no_varcon = 333,               // oqtycon_no_varcon
+        S_qtyconop = 334,                        // qtyconop
+        S_qtycondoc = 335,                       // qtycondoc
+        S_qtycon = 336,                          // qtycon
+        S_tycon = 337,                           // tycon
+        S_qtyconsym = 338,                       // qtyconsym
+        S_tyconsym = 339,                        // tyconsym
+        S_op = 340,                              // op
+        S_varop = 341,                           // varop
+        S_qop = 342,                             // qop
+        S_qopm = 343,                            // qopm
+        S_qvarop = 344,                          // qvarop
+        S_qvaropm = 345,                         // qvaropm
+        S_tyvar = 346,                           // tyvar
+        S_tyvarop = 347,                         // tyvarop
+        S_tyvarid = 348,                         // tyvarid
+        S_var = 349,                             // var
+        S_qvar = 350,                            // qvar
+        S_field = 351,                           // field
+        S_qvarid = 352,                          // qvarid
+        S_varid = 353,                           // varid
+        S_qvarsym = 354,                         // qvarsym
+        S_qvarsym_no_minus = 355,                // qvarsym_no_minus
+        S_qvarsym1 = 356,                        // qvarsym1
+        S_varsym = 357,                          // varsym
+        S_varsym_no_minus = 358,                 // varsym_no_minus
+        S_special_id = 359,                      // special_id
+        S_special_sym = 360,                     // special_sym
+        S_qconid = 361,                          // qconid
+        S_conid = 362,                           // conid
+        S_qconsym = 363,                         // qconsym
+        S_consym = 364,                          // consym
+        S_literal = 365,                         // literal
+        S_close = 366,                           // close
+        S_modid = 367,                           // modid
+        S_commas = 368                           // commas
       };
     };
 
@@ -1733,6 +1735,7 @@ namespace yy {
       case symbol_kind::S_LABELVARID: // "LABELVARID"
       case symbol_kind::S_STRING: // "STRING"
       case symbol_kind::S_PRIMSTRING: // "PRIMSTRING"
+      case symbol_kind::S_vcall_modes: // vcall_modes
       case symbol_kind::S_tyop: // tyop
       case symbol_kind::S_qcon: // qcon
       case symbol_kind::S_gen_qcon: // gen_qcon
@@ -3278,6 +3281,7 @@ switch (yykind)
       case symbol_kind::S_LABELVARID: // "LABELVARID"
       case symbol_kind::S_STRING: // "STRING"
       case symbol_kind::S_PRIMSTRING: // "PRIMSTRING"
+      case symbol_kind::S_vcall_modes: // vcall_modes
       case symbol_kind::S_tyop: // tyop
       case symbol_kind::S_qcon: // qcon
       case symbol_kind::S_gen_qcon: // gen_qcon
@@ -6151,8 +6155,8 @@ switch (yykind)
     /// Constants.
     enum
     {
-      yylast_ = 5722,     ///< Last index in yytable_.
-      yynnts_ = 221,  ///< Number of nonterminal symbols.
+      yylast_ = 5790,     ///< Last index in yytable_.
+      yynnts_ = 222,  ///< Number of nonterminal symbols.
       yyfinal_ = 12 ///< Termination state number.
     };
 
@@ -6538,6 +6542,7 @@ switch (yykind)
       case symbol_kind::S_LABELVARID: // "LABELVARID"
       case symbol_kind::S_STRING: // "STRING"
       case symbol_kind::S_PRIMSTRING: // "PRIMSTRING"
+      case symbol_kind::S_vcall_modes: // vcall_modes
       case symbol_kind::S_tyop: // tyop
       case symbol_kind::S_qcon: // qcon
       case symbol_kind::S_gen_qcon: // gen_qcon
@@ -7017,6 +7022,7 @@ switch (yykind)
       case symbol_kind::S_LABELVARID: // "LABELVARID"
       case symbol_kind::S_STRING: // "STRING"
       case symbol_kind::S_PRIMSTRING: // "PRIMSTRING"
+      case symbol_kind::S_vcall_modes: // vcall_modes
       case symbol_kind::S_tyop: // tyop
       case symbol_kind::S_qcon: // qcon
       case symbol_kind::S_gen_qcon: // gen_qcon
@@ -7227,7 +7233,7 @@ switch (yykind)
 
 
 } // yy
-#line 7231 "parser.hh"
+#line 7237 "parser.hh"
 
 
 

@@ -234,6 +234,7 @@
 %type <std::vector<Located<std::string>>> qcnames1
 %type <Located<std::string>> qcname
 %type <Located<std::string>> call_conv
+%type <std::string> vcall_modes
 
 %type <std::vector<Hs::LImpDecl>> importdecls
 %type <std::vector<Hs::LImpDecl>> importdecls_semi
@@ -671,6 +672,18 @@ topdecl: cl_decl                               {$$ = $1;}
 |        stand_alone_deriving                  {$$ = $1;}
 |        "default" opt_class "(" comma_types0 ")"        {$$ = {@$,Hs::DefaultDecl($2,$4)}; }
 |        "foreign" "import" call_conv STRING var "::" sigtypedoc  {$$ = {@$,Hs::ForeignDecl($3, $4, {@5,$5}, $7)};}
+|        "foreign" "import" VARID vcall_modes STRING var "::" sigtypedoc
+         {
+             // Recognize vcall only here so it remains an ordinary identifier elsewhere.
+             if ($3 != "vcall")
+             {
+                 drv.push_error_message(@3, "Unknown calling convention '" + $3 + "'");
+                 YYERROR;
+             }
+             Hs::ForeignDecl decl({@3,$3}, $5, {@6,$6}, $8);
+             decl.argument_modes = $4;
+             $$ = {@$,decl};
+         }
 /*
 |        "{-# DEPRECATED" deprecations "#-}"
 |        "{-# WARNING" warnings "#-}"
@@ -681,6 +694,9 @@ topdecl: cl_decl                               {$$ = $1;}
 |        infixexp                              { drv.push_error_message(@1, "Unexpected top-level expression.");
                                                 $$ = {@1, Hs::ValueDecl({@1, unloc($1)}, Hs::SimpleRHS({@1, Hs::Var("<top-level-expression>")}))}; }
 
+
+vcall_modes: CONID           {$$ = $1;}
+|            PREFIX_AT CONID {$$ = "@" + $2;}
 
 call_conv: "bpcall" {$$ = {@$,"bpcall"};}
 |          "trcall" {$$ = {@$,"trcall"};}

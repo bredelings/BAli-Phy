@@ -366,6 +366,7 @@ string Binds::print() const
 string ForeignDecl::print() const
 {
     vector<string> v{"foreign", "import", unloc(call_conv), '"'+string(plugin_name)+':'+string(symbol_name)+'"', unloc(function).name, "::", type.print()};
+    if (not argument_modes.empty()) v.insert(v.begin() + 3, argument_modes);
     return join(v," ");
 }
 

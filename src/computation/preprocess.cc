@@ -306,26 +306,46 @@ Core::Exp<> graph_normalize(FreshVarSource& source, const Core::Exp<>& E)
         std::abort();
 }
 
-// A nested e-op evaluates its operands in place. Moving all their demands ahead of the
-// arithmetic could change evaluation order, so this pass converts only flat e-ops.
+// Visit the slots from left to right. Only the U and F arguments receive
+// new binders. Lazy arguments and the implicit IO world argument keep their original refs.
 static Core::Exp<> insert_builtin_block(FreshVarSource& source, const Core::BuiltinOp<>& op)
 {
-    if (op.call_conv != "ecall") return op;
-    for (const auto& arg: op.args)
-        if (not arg.to_var() and not arg.to_constant()) return op;
-
     Core::UseForceBlock<> block;
     vector<Core::Var<>> binders;
     auto body = op;
-    // Bind each occurrence separately, even when two arguments refer to the same register.
-    for (auto& arg: body.args)
+
+    // Each occurrence gets its own binder even if two slots refer to the same register.
+    auto demand = [&](int slot, use_force_mode mode)
     {
-        if (not arg.to_var()) continue;
-        block.inputs.emplace_back(use_force_mode::use, arg);
+        block.inputs.emplace_back(mode, op.args[slot]);
         binders.push_back(source.get_fresh_core_var("value"));
-        arg = binders.back();
+        body.args[slot] = binders.back();
+    };
+
+    using enum use_force_mode;
+    int n = op.args.size();
+    if (op.call_conv == "ecall")
+    {
+        // Lifting all demands out of a nested e-op could reorder arithmetic and exceptions.
+        for (const auto& arg: op.args)
+            if (not arg.to_var() and not arg.to_constant()) return op;
+
+        for (int i = 0; i < n; i++)
+            if (op.args[i].to_var()) demand(i, use);
     }
-    if (binders.empty()) return op;
+    else if (op.call_conv == "vcall")
+    {
+        // The implicit world argument, if present, follows the declared slots.
+        for (int i = 0; i < op.argument_modes.size(); i++)
+        {
+            char mode = op.argument_modes[i];
+            if (mode == 'U') demand(i, use);
+            if (mode == 'F') demand(i, force);
+        }
+        body.argument_modes.clear();
+    }
+
+    if (binders.empty()) return body;
     block.continuation = lambda_quantify(binders, Core::Exp<>(body));
     return block;
 }

@@ -1287,7 +1287,7 @@ std::shared_ptr<CompiledModule> compile_parsed_module(const Program& P, std::sha
         auto& fname = unloc(fdecl.function).name;
         auto loc = fdecl.function.loc;
 
-        if (call_conv == "bpcall" or call_conv == "ecall")
+        if (call_conv == "bpcall" or call_conv == "ecall" or call_conv == "vcall")
         {
             M.value_decls.signatures.insert({fdecl.function, fdecl.type});
         }
@@ -1414,6 +1414,7 @@ std::shared_ptr<CompiledModule> compile_parsed_module(const Program& P, std::sha
         info.plugin_name = declaration.plugin_name;
         info.symbol_name = declaration.symbol_name;
         info.call_conv = unloc(declaration.call_conv);
+        info.argument_modes = checked.argument_modes;
         if (info.call_conv == "trcall") info.raw_name += "$raw";
 
         info.haskell_type = checked.public_type.value_or(checked.haskell_type);
@@ -2020,6 +2021,7 @@ static Core::Exp<> load_builtin(const Haskell::ForeignDecl& decl, int n, const m
     auto args = make_vars<>(n);
     auto args_exp = args | std::ranges::to<vector<Core::Exp<>>>();
     Core::BuiltinOp<> body(decl.plugin_name, decl.symbol_name, conv, args_exp, fn);
+    body.argument_modes = decl.foreign_info->argument_modes;
     return lambda_quantify(args, Core::Exp<>(body));
 }
 
@@ -2039,7 +2041,7 @@ Core::Decls<> Module::load_builtins(const module_loader& L, const std::vector<Hs
         Core::Exp<> body;
 
         const auto& conv = unloc(decl.call_conv);
-        if (conv == "bpcall" or conv == "ecall")
+        if (conv == "bpcall" or conv == "ecall" or conv == "vcall")
         {
             auto S = lookup_symbol(function_name);
             

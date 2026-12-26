@@ -148,8 +148,10 @@ static void dump_ffi_info(ostream& out,
     out<<"C++ symbol:\n"
        <<"  "<<ffi_cpp_symbol(info)<<"\n\n"
        <<"Calling convention:\n"
-       <<"  "<<info.call_conv<<"\n\n"
-       <<"Public type:\n"
+       <<"  "<<info.call_conv<<"\n\n";
+    if (info.call_conv == "vcall")
+        out<<"Argument modes:\n  "<<info.argument_modes<<"\n\n";
+    out<<"Public type:\n"
        <<"  "<<tidy_type(info.haskell_type)<<"\n\n"
        <<"Source raw type:\n"
        <<"  "<<tidy_type(info.foreign_type)<<"\n\n"
