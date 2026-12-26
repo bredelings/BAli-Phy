@@ -329,6 +329,30 @@ void reg_heap::find_all_used_regs_in_context(int t, bool keep_identifiers, vecto
 #endif
 }
 
+// Show a primitive's input registers in argument order, even when the block demands
+// them in a different order. Only flat primitives have blocks in the compiler.
+static Runtime::Exp graph_expression(const Runtime::Exp& code)
+{
+    auto block = code.to<Runtime::UseForceBlock>();
+    if (not block) return code;
+
+    int n = block->inputs.size();
+    auto body = Runtime::peel_lambdas(block->continuation, n);
+    auto op = body.to<Runtime::OperationApp>();
+    if (not op) return code;
+
+    // Undo the n lambda bindings. Index zero names the last input. Larger indices
+    // can refer to outer variables, e.g. the lazy default in findWithDefault.
+    auto app = *op;
+    for (auto& arg: app.args)
+        if (auto v = arg.to<Runtime::IndexVar>())
+        {
+            int i = v->index;
+            arg = i < n ? block->inputs[n-1-i].second : Runtime::Exp(Runtime::IndexVar{i-n});
+        }
+    return app;
+}
+
 // Nested e-ops share the enclosing environment. Visit their operands in argument order,
 // keeping repeated occurrences so each can be associated with its enclosing table cell.
 static void visit_eop_inputs(const Runtime::Exp& E, const auto& visit)
@@ -373,7 +397,7 @@ void reg_heap::find_all_regs_in_context_no_check(int, vector<int>& scan, vector<
 
         // The environment covers IndexVars, but direct references can also occur inside
         // arithmetic expressions and case scrutinees, even before they are evaluated.
-        const auto& code = R.C.get_code();
+        auto code = graph_expression(R.C.get_code());
         auto visit_direct = [&](const Runtime::Exp& arg) {
             if (auto ref = arg.to<Runtime::RegRef>()) visit_reg(ref->target);
         };
@@ -606,8 +630,9 @@ void write_dot_graph(const reg_heap& C)
 
 */
 
-bool print_as_record(const Runtime::Exp& E)
+bool print_as_record(const Runtime::Exp& code)
 {
+    auto E = graph_expression(code);
     if (E.to<IntMap>())
         return true;
 
@@ -646,7 +671,8 @@ vector<int> record_targets(const closure& C)
 {
     vector<int> targets;
 
-    if (auto args = record_app_args(C.get_code()))
+    auto code = graph_expression(C.get_code());
+    if (auto args = record_app_args(code))
     {
         for(const auto& arg: *args)
         {
@@ -816,6 +842,7 @@ string label_for_reg(int R, const reg_heap& C, const map<int,Core::Exp<>>& repla
                      bool skip_ref = false)
 {
     auto CR = C[R];
+    CR.set_code(graph_expression(CR.get_code()));
     if (skip_ref)
 	CR = follow_reg_ref(C, CR);
 
@@ -915,6 +942,7 @@ string label_for_reg2(int R, const reg_heap& C, const map<int,string>& reg_names
                       const Core::subst_t<>& diagnostic_subst)
 {
     auto CR = C[R];
+    CR.set_code(graph_expression(CR.get_code()));
     for(int& r: CR.Env)
         r = C.follow_reg_ref(r);
 
