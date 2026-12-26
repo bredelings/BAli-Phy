@@ -56,26 +56,10 @@ closure OperationArgs::evaluate_code_to_closure(const Runtime::Exp& E)
         return E;
 }
 
-closure OperationArgs::evaluate_code_to_closure_(const Runtime::Exp& E)
-{
-    if (auto r = reg_for_code(E))
-        return evaluate_reg_to_closure_(*r);
-    else
-        return E;
-}
-
 optional<int> OperationArgs::evaluate_code_force(const Runtime::Exp& E)
 {
     if (auto r = reg_for_code(E))
         return evaluate_reg_force(*r);
-    else
-        return {};
-}
-
-optional<int> OperationArgs::evaluate_code_use(const Runtime::Exp& E)
-{
-    if (auto r = reg_for_code(E))
-        return evaluate_reg_use(*r);
     else
         return {};
 }

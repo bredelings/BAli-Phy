@@ -139,8 +139,6 @@ public:
         return evaluate_reg_use_with_contingency(r,c).value_reg;
     }
 
-    std::optional<int> evaluate_code_use(const Runtime::Exp&);
-  
     int evaluate_slot_use(int);
 
     UseWithContingency evaluate_slot_use_with_contingency(int);
@@ -150,8 +148,6 @@ public:
     const closure& evaluate_reg_to_closure_(int r2);
 
     closure evaluate_code_to_closure(const Runtime::Exp&);
-
-    closure evaluate_code_to_closure_(const Runtime::Exp&);
 
     Runtime::Exp evaluate_slot_to_value(int);
 
