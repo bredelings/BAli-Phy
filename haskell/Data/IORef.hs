@@ -15,7 +15,7 @@ import Compiler.Prim
 
 data IORef a
 
-foreign import bpcall "Prelude:" newIORef :: a -> IO (IORef a)
+foreign import vcall @R "Prelude:" newIORef :: a -> IO (IORef a)
 
 foreign import vcall @U "Prelude:" readIORef :: IORef a -> IO a
 -- We need to use the builtin here in order to avoid inlining IORefs.
