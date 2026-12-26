@@ -1,21 +1,12 @@
-module Data.IntMap
-    ( IntMap, Key, empty, singleton, fromSet, fromDistinctKeysAndValues
-    , fromList, fromListWith, insert, insertWith, delete
-    , lookup, (!?), (!), findWithDefault, member, notMember, null, size
-    , union, unionWith, difference, (\\), intersection, intersectionWith
-    , _disjoint, disjoint, map, mapWithKey, elems, keysNative, keysVector
-    , keys, assocs, keysSet, toList, restrictKeys, withoutKeys
-    , restrictKeysToVector, forceAll
-    ) where
+module Data.IntMap where
 
-import Prelude hiding (map,empty,lookup,(!),null)
+import Prelude hiding (map,empty,lookup,(!))
 import Compiler.FFI.Import (COutput)
 import Data.Functor
 import qualified Data.Foldable as F
 import qualified Data.Traversable as T    
 import qualified Data.Vector as V
 import Foreign.Vector (EVector)
-import Foreign.CList (reverseValues)
 import qualified Data.Vector.Unboxed as U
 import Data.Vector.Unboxed.Internal (intVectorFromNative)
 import Foreign.NativeVector (NativeVector)
@@ -188,11 +179,7 @@ instance Traversable IntMap where
 instance J.ToJSON a => J.ToJSON (IntMap a) where
     toJSON im = J.toJSON [ (key, im!key) | key <- keys im]
 
-foreign import vcall @U "Vector:reverseListToVector" fromReversedValues :: [a] -> EVector a
-
--- Parallel selections on different maps must follow the same set traversal order.
-restrictKeysToVector :: IntMap a -> IntSet -> EVector a
-restrictKeysToVector m ks = fromReversedValues (reverseValues [m ! k | k <- IntSet.elems ks])
+foreign import vcall @U "IntMap:" restrictKeysToVector :: IntMap a -> IntSet -> EVector a
 
 -- Demand every entry without retaining its value. The map determines which entries exist.
 forceAll :: IntMap a -> ()

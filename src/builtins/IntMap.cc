@@ -438,6 +438,55 @@ extern "C" closure value_function_restrictKeys(const ValueArgs& args)
     return result;
 }
 
+namespace
+{
+    // The interpreter has evaluated every selected entry in traversal order.
+    closure pack_values(const ValueArgs& args)
+    {
+        object_ptr<R::RVector> values(new R::RVector);
+        values->reserve(args.n_args());
+        for (int i = 0; i < args.n_args(); ++i)
+            values->push_back(args.value(i));
+        return values;
+    }
+
+    // The parent USEs determine which entries exist. Returning a block gives those
+    // entries fixed USE edges in a child if the selection can change. The environment
+    // and the new binders have the same order, hence the same de Bruijn indices.
+    closure use_entries(closure::Env_t entries)
+    {
+        static const object_ptr<const Operation> pack = new Operation(pack_values, "IntMap:packValues");
+        if (entries.empty())
+            return new R::RVector;
+
+        R::UseForceBlock block;
+        R::OperationApp body(pack);
+        block.inputs.reserve(entries.size());
+        body.args.reserve(entries.size());
+        for (int i = checked_cpp_int(entries.size()); i > 0; --i)
+        {
+            block.inputs.emplace_back(use_force_mode::use, R::IndexVar(i-1));
+            body.args.emplace_back(R::IndexVar(i-1));
+        }
+        block.body = std::move(body);
+        closure result(std::move(block));
+        result.Env = std::move(entries);
+        return result;
+    }
+}
+
+// Parallel selections on different maps must follow the same set traversal order.
+extern "C" closure value_function_restrictKeysToVector(const ValueArgs& args)
+{
+    const auto& map = args.value(0).as_<IntMap>();
+    const auto& keys = args.value(1).as_<IntSet>();
+    closure::Env_t entries;
+    entries.reserve(keys.size());
+    for (auto key: keys)
+        entries.push_back(map[key]);
+    return use_entries(std::move(entries));
+}
+
 extern "C" closure value_function_withoutKeys(const ValueArgs& args)
 {
     const auto& arg0 = args.value(0);

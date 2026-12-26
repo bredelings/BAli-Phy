@@ -32,6 +32,8 @@ public:
     ValueArgs(OperationArgs& args, const Runtime::OperationApp& op, std::size_t n = 0)
         :reduction(args), app(op), first(args.memory().stack.size() - n), count(n) {}
 
+    int n_args() const { return static_cast<int>(app.args.size()); }
+
     // A USE can outlive the step that supplied its Int. regs_maybe_different_value
     // permits reuse across equal Ints in different registers, so retain an owned copy
     // in that case. A FORCE never justifies retaining the value it observes.
