@@ -78,9 +78,8 @@ extern "C" closure builtin_function_findWithDefault(OperationArgs& Args)
 
 extern "C" closure builtin_function_subscript(OperationArgs& Args)
 {
-    auto key = Args.evaluate_slot_to_value(1).as_int();
-
     auto arg0 = Args.evaluate_slot_to_value(0);
+    auto key = Args.evaluate_slot_to_value(1).as_int();
     auto& m = arg0.as_<IntMap>();
 
     auto result = m.lookup(key);
