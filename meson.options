@@ -6,8 +6,5 @@ option('test_seed', type: 'string', value: '', description: 'Random seed for tes
 option('build-rpath', type: 'string', value: '',
        description: 'Additional runtime library search path for build-tree executables, removed on install')
 
-option('debug-dependent-replay', type: 'boolean', value: false,
-       description: 'Check dependent replay edges and requests, and enable optional tracing')
-
 option('allocator', type: 'combo', choices: ['auto', 'jemalloc', 'system'], value: 'auto',
        description: 'Memory allocator (auto prefers jemalloc on Linux/macOS, except with AddressSanitizer)')

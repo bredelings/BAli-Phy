@@ -51,17 +51,6 @@ struct use_force_edge
     int back_index;
 };
 
-#ifdef DEBUG_DEPENDENT_REPLAY
-// Requests need not create an edge; a USE request can also produce a FORCE edge.
-// Only kinds and edge positions are retained: raw request addresses may be reclaimed by GC.
-struct DependentDemandObservation
-{
-    use_force_mode mode;
-    int edge_index;
-};
-
-bool trace_dependent_replay();
-#endif
 
 struct Step
 {
@@ -77,9 +66,6 @@ struct Step
 
     /// Dependent USE/FORCE edges discovered while executing this step.
     boost::container::small_vector<use_force_edge, 2> used_forced_regs;
-#ifdef DEBUG_DEPENDENT_REPLAY
-    std::vector<DependentDemandObservation> dependent_observations;
-#endif
 
     boost::container::small_vector< int, 2 > created_regs;
 
@@ -800,21 +786,11 @@ public:
     int inc_count(int r);
     int dec_count(int r);
 
-    // Account for a recorded FORCE edge after evaluation. Bypassing an unforced single-force
-    // reference transfers its outgoing count to this edge; replay may already supply another.
-    void count_new_force_edge(int evaluated_reg, int destination, bool count_already_restored)
+    // Bypassing an unforced single-force reference transfers its outgoing count
+    // to this FORCE edge. Otherwise the new edge needs its own count.
+    void count_new_force_edge(int evaluated_reg, int destination)
     {
-        const bool supplied_by_wrapper =
-            destination != evaluated_reg and not reg_is_forced(evaluated_reg);
-
-        if (count_already_restored)
-        {
-            // Both counts describe the same replacement edge. Removing the duplicate must
-            // leave the destination forced, so no outgoing counts need to be released.
-            if (supplied_by_wrapper)
-                dec_count(destination);
-        }
-        else if (not supplied_by_wrapper)
+        if (destination == evaluated_reg or reg_is_forced(evaluated_reg))
             inc_count(destination);
 
         assert(reg_is_forced(destination));
@@ -822,7 +798,7 @@ public:
     int result_for_reg(int r) const;
     bool reg_has_call(int r) const;
     int call_for_reg(int r) const;
-    bool force_regs_check_same_inputs(int r, int& replayed_prefix);
+    bool force_regs_check_same_inputs(int r);
     void force_reg_no_call(int r);
     void force_reg_with_call(int r);
 

@@ -345,7 +345,7 @@ namespace
         else if (M.reg_is_changeable_or_forcing(r))
         {
             int target = M.set_forced_reg(args.current_reg(), r);
-            if constexpr (counted) M.count_new_force_edge(r, target, false);
+            if constexpr (counted) M.count_new_force_edge(r, target);
         }
         return input.value_reg;
     }
@@ -852,7 +852,7 @@ EvalResult reg_heap::incremental_evaluate2_unevaluated_(int r)
 	    {
 		int r5 = set_forced_reg(r,r3);
 
-                count_new_force_edge(r3, r5, false);
+                count_new_force_edge(r3, r5);
 	    }
 
             assert(not has_result1(r));
@@ -1062,10 +1062,7 @@ EvalResult reg_heap::incremental_evaluate2_changeable_(int r)
 
     assert( not has_step2(r) );
 
-    // Evaluate the regs from non-changeable reduction steps leading to this changeable step.
-    int replayed_prefix = 0;
-    bool same_inputs = force_regs_check_same_inputs(r, replayed_prefix);
-    if (same_inputs)
+    if (force_regs_check_same_inputs(r))
     {
         // FIXME -- merge with has_step2( )?
 
@@ -1075,10 +1072,7 @@ EvalResult reg_heap::incremental_evaluate2_changeable_(int r)
         int s = prog_steps[r];
         int r2 = steps[s].call;
 
-        // Validation already restored any removed dependent counts before retaining this step.
-        assert(replayed_prefix == steps[s].used_forced_regs.size());
-
-        // Since the call is unchanged, we only need to increment the call count if its been decremented
+        // Restore the old call count only if it was removed during unsharing.
         auto [call,result] = incremental_evaluate2(r2, prog_unshare[r].test(step_edges_uncounted_bit));
 
         if (prog_unshare[r].test(unshare_result_bit) and regs_maybe_different_value(prog_results[r],result))

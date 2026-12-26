@@ -18,9 +18,8 @@ import qualified Data.IntSet as IS
 import Foreign.Vector
 import qualified Data.Vector.Unboxed as U
 import Data.Vector.Unboxed.Internal (Unbox(..))
--- Check analytic Normal log densities while changing dependent collections. Lookup tests do not
--- exercise prefix count transfer, obsolete suffixes, or duplicate demands. In a replay-diagnostic
--- build, also run with BALI_PHY_REPLAY_LATE=1 to cover count transfer after old counts are removed.
+-- Check likelihoods while changing the registers selected by collection operations.
+-- Lookup tests alone miss stale edges to discarded elements and duplicate force counts.
 check expectedMean c = do
   p <- likelihoodRaw c
   let expected = -0.5 * expectedMean * expectedMean - 0.9189385332046727
@@ -28,7 +27,7 @@ check expectedMean c = do
     else error "dependent collection likelihood changed incorrectly"
 
 -- Exercise unchanged inputs, changed prefixes, shorter suffixes, repeated demands, and rejection.
--- This remains useful while collections record dependent USE/FORCE edges in the interpreter.
+-- These checks matter while selection and evaluation can occur in separate reductions.
 main = do
   let control = modifiable (0::Int)
       a = modifiable (1::Double)
@@ -85,7 +84,7 @@ main = do
   check 23 c
   setAtomicModifiableValueInContext control 0 c
   check 24.5 c
-  -- Replay the flattened prefix before a changed USE, then remove and restore its demands.
+  -- Change y, then remove and restore the wrappers that force x and z.
   -- Retain these checks while the interpreter bypasses single-force references.
   setAtomicModifiableValueInContext y 3 c
   check 25.5 c
