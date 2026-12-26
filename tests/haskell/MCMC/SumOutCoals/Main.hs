@@ -14,7 +14,7 @@ import Probability.Distribution.Multinomial (multinomial)
 import Probability.Random (addMove, makeMCMCState, modifiable, observe)
 import System.IO (IO, putStrLn)
 
-foreign import bpcall "MCMC:sum_out_coals"
+foreign import vcall RRU "MCMC:sum_out_coals"
   sumOutCoalsNative :: Int -> [Int] -> ContextIndex -> IO ()
 
 -- Check the indicators immediately after every joint update.

@@ -8,7 +8,7 @@ foreign import vcall @U "MCMC:" releaseContext :: ContextIndex -> IO ()
 
 foreign import vcall @U "MCMC:" switchToContext :: ContextIndex -> ContextIndex -> IO ()
 
-foreign import bpcall "MCMC:" getAtomicModifiableValueInContext :: Modifiable a -> ContextIndex -> IO a
+foreign import vcall RU "MCMC:" getAtomicModifiableValueInContext :: Modifiable a -> ContextIndex -> IO a
 
-foreign import bpcall "MCMC:" setAtomicModifiableValueInContext :: Modifiable a -> a -> ContextIndex -> IO ()
+foreign import vcall RUU "MCMC:" setAtomicModifiableValueInContext :: Modifiable a -> a -> ContextIndex -> IO ()
 

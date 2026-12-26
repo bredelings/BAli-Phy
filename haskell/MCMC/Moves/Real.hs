@@ -4,16 +4,16 @@ import MCMC.Types
 import MCMC.Moves.MH
 import Data.Foldable (toList)
 
-foreign import bpcall "MCMC:" sliceSampleRaw :: Modifiable Double -> BuiltinBounds -> ContextIndex -> IO ()
+foreign import vcall RRU "MCMC:" sliceSampleRaw :: Modifiable Double -> BuiltinBounds -> ContextIndex -> IO ()
 sliceSample x bnds = simpleTransitionKernel $ sliceSampleRaw x (c_range bnds)
 
-foreign import bpcall "MCMC:" uniformIndependenceProposalRaw
+foreign import vcall RRRU "MCMC:" uniformIndependenceProposalRaw
     :: Modifiable Double -> Double -> Double -> ContextIndex -> IO (Log Double)
 uniformIndependenceProposal x l u = Proposal $ uniformIndependenceProposalRaw x l u
 
-foreign import bpcall "MCMC:" scaleGroupsSliceRaw :: [Double] -> [Double] -> ContextIndex -> IO ()
+foreign import vcall RRU "MCMC:" scaleGroupsSliceRaw :: [Double] -> [Double] -> ContextIndex -> IO ()
 
-foreign import bpcall "MCMC:" scaleGroupsProposalRaw :: [Double] -> [Double] -> ContextIndex -> IO (Log Double)
+foreign import vcall RRU "MCMC:" scaleGroupsProposalRaw :: [Double] -> [Double] -> ContextIndex -> IO (Log Double)
 
 scaleGroupsSlice xs ys = simpleTransitionKernel $ scaleGroupsSliceRaw (toList xs) (toList ys)
 

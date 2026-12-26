@@ -11,7 +11,6 @@
 #include "probability/choose.hh"
 #include "computation/runtime/modifiable.hh"
 #include "mcmc/slice-sampling.hh"
-#include "computation/operations.hh"      // for is_seq( )
 #include "models/TreeInterface.hh"
 #include "mcmc/sample.hh"
 #include "mcmc/sampler.hh"
@@ -85,20 +84,20 @@ log_double_t get_multiplier(context_ref& C1, const vector<int>& I_regs)
     return multiplier;
 }
 
-extern "C" closure builtin_function_sum_out_coals(OperationArgs& Args)
+extern "C" closure value_function_sum_out_coals(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
+    assert(not args.evaluate_changeables());
 
     if (log_verbose >= 3) std::cerr<<"\n\n[sum_out_coals]\n";
 
-    int c1 = Args.evaluate_slot_to_value(2).as_cpp_int();
+    int c1 = args.value(2).as_cpp_int();
 
-    reg_heap& M = Args.memory();
+    reg_heap& M = args.memory();
     context_ref C1(M, c1);
 
     //------------- 1a. Get argument X -----------------
     int t_reg = -1;
-    if (auto time_mod = context_ptr(C1, Args.reg_for_slot(0)).modifiable())
+    if (auto time_mod = context_ptr(C1, args.reg_for_slot(0)).modifiable())
         t_reg = time_mod->get_reg();
     else
         throw myexception()<<"sum_out_coals: time variable is not modifiable!";
@@ -106,7 +105,7 @@ extern "C" closure builtin_function_sum_out_coals(OperationArgs& Args)
     //------------- 1b. Get arguments Y_i  -----------------
     vector<int> I_regs;
 
-    auto I_ptrs = context_ptr(C1, Args.reg_for_slot(1)).list_elements();
+    auto I_ptrs = context_ptr(C1, args.reg_for_slot(1)).list_elements();
     for(auto& I_ptr: I_ptrs)
     {
         if (auto I_mod = I_ptr.modifiable())
@@ -258,25 +257,25 @@ vector<int> make_categorical_subset(int current, int count, int max_candidates)
 }
 
 // gibbs_sample_categorical x n pr
-extern "C" closure builtin_function_gibbsSampleCategoricalRaw(OperationArgs& Args)
+extern "C" closure value_function_gibbsSampleCategoricalRaw(const ValueArgs& args)
 {
     if (log_verbose >= 3) std::cerr<<"\n\n[gibbs_sample_categorical]\n";
 
-    assert(not Args.evaluate_changeables());
+    assert(not args.evaluate_changeables());
 
-    context_ref C1(Args.memory(), Args.evaluate_slot_to_value(2).as_cpp_int());
+    context_ref C1(args.memory(), args.value(2).as_cpp_int());
     // Drop obsolete contexts so subsequent computations can be shared forwards.
     C1.evaluate_program();
 
     //------------- 1. Find the selector in the model being updated -------------//
-    int x_reg = Args.reg_for_slot(0);
+    int x_reg = args.reg_for_slot(0);
     auto x_mod_reg = C1.find_modifiable_reg(x_reg);
     if (not x_mod_reg)
         throw myexception()<<"gibbs_sample_categorical: reg "<<x_reg<<" not modifiable!";
 
     int x1 = C1.get_reg_value(*x_mod_reg).as_cpp_int();
 
-    int n_values = C1.get_reg_value(Args.reg_for_slot(1)).as_cpp_int();
+    int n_values = C1.get_reg_value(args.reg_for_slot(1)).as_cpp_int();
     if (n_values <= 0)
         throw myexception()<<"categorical selector has non-positive value count "<<n_values;
     if (log_verbose >= 3) std::cerr<<"   gibbs_sample_categorical: <"<<x_reg<<">   [0, "<<n_values-1<<"]\n";
@@ -297,21 +296,21 @@ extern "C" closure builtin_function_gibbsSampleCategoricalRaw(OperationArgs& Arg
 }
 
 // Gibbs-sample a categorical selector from a uniformly chosen bounded subset of its values.
-extern "C" closure builtin_function_gibbsSampleCategoricalSubsetRaw(OperationArgs& Args)
+extern "C" closure value_function_gibbsSampleCategoricalSubsetRaw(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
+    assert(not args.evaluate_changeables());
 
-    context_ref C(Args.memory(), Args.evaluate_slot_to_value(3).as_cpp_int());
+    context_ref C(args.memory(), args.value(3).as_cpp_int());
     // Drop obsolete contexts and share every computation retained by the selected candidate.
     C.evaluate_program();
-    int selector_reg = Args.reg_for_slot(0);
+    int selector_reg = args.reg_for_slot(0);
     auto modifiable_reg = C.find_modifiable_reg(selector_reg);
     if (not modifiable_reg)
         throw myexception()<<"gibbs_sample_categorical_subset: reg "<<selector_reg<<" not modifiable!";
 
     int current = C.get_reg_value(*modifiable_reg).as_cpp_int();
-    int count = C.get_reg_value(Args.reg_for_slot(1)).as_cpp_int();
-    int max_candidates = C.get_reg_value(Args.reg_for_slot(2)).as_cpp_int();
+    int count = C.get_reg_value(args.reg_for_slot(1)).as_cpp_int();
+    int max_candidates = C.get_reg_value(args.reg_for_slot(2)).as_cpp_int();
     auto candidate_values = make_categorical_subset(current, count, max_candidates);
 
     // For a subset S containing x and y, q(S|x) = q(S|y). Multiplying the symmetric
@@ -383,18 +382,21 @@ template <typename T>
 using Bounds = Box<bounds<T>>;
 
 // Propose globally within the current integer range, including recovery from an out-of-range value.
-Proposal uniform_avoid_mh_proposal(int a_reg, int b_reg, int x_reg)
+// perform_MH_ runs this proposal synchronously. Fetch each argument when needed
+// because evaluating an earlier argument can redirect references during GC.
+Proposal uniform_avoid_mh_proposal(const ValueArgs& args)
 {
-    return [=](context_ref& C)
+    return [&args](context_ref& C)
            {
+               int x_reg = args.reg_for_slot(0);
                // 1. Find the modifiable
                auto x_mod_reg = C.find_modifiable_reg(x_reg);
                if (not x_mod_reg)
                    throw myexception()<<"discreteUniformAvoidMH: reg "<<x_reg<<" not modifiable!";
 
                // 2. Get the current bounds and value
-               auto a = C.evaluate_reg(a_reg).as_int();
-               auto b = C.evaluate_reg(b_reg).as_int();
+               auto a = C.evaluate_reg(args.reg_for_slot(1)).as_int();
+               auto b = C.evaluate_reg(args.reg_for_slot(2)).as_int();
                auto x1 = C.get_reg_value(*x_mod_reg).as_int();
 
                // Empty ranges have no proposal.  Other variables may still repair their bounds.
@@ -442,24 +444,22 @@ bool perform_MH_(reg_heap& M, int context_index, const Proposal& proposal)
 
 // Update the supplied proposal context using the uniform's current bounds. The existing MH
 // wrapper owns context copying and acceptance, including downstream changes in dimension.
-extern "C" closure builtin_function_uniformIndependenceProposalRaw(OperationArgs& Args)
+extern "C" closure value_function_uniformIndependenceProposalRaw(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
+    assert(not args.evaluate_changeables());
 
-    int x_reg = Args.evaluate_slot_unchangeable(0);
-    int lower_reg = Args.evaluate_slot_unchangeable(1);
-    int upper_reg = Args.evaluate_slot_unchangeable(2);
-    int context_index = Args.evaluate_slot_to_value(3).as_cpp_int();
+    int context_index = args.value(3).as_cpp_int();
 
-    auto& M = Args.memory();
+    auto& M = args.memory();
     context_ref C1(M, context_index);
     // Keep bound evaluation, sampling, and mutation in one builtin to avoid several interpreted
     // IO calls per proposal. The context evaluator already supports derived bound expressions.
-    double lower = C1.evaluate_reg(lower_reg).as_double();
-    double upper = C1.evaluate_reg(upper_reg).as_double();
+    double lower = C1.evaluate_reg(args.reg_for_slot(1)).as_double();
+    double upper = C1.evaluate_reg(args.reg_for_slot(2)).as_double();
     if (not std::isfinite(lower) or not std::isfinite(upper) or not (lower < upper))
         return {log_double_t(1.0)};
 
+    int x_reg = args.reg_for_slot(0);
     auto x_mod_reg = C1.find_modifiable_reg(x_reg);
     if (not x_mod_reg)
         throw myexception()<<"uniformIndependenceProposal: reg "<<x_reg<<" not modifiable!";
@@ -474,25 +474,22 @@ extern "C" closure builtin_function_uniformIndependenceProposalRaw(OperationArgs
 
 
 // gibbs_sample_categorical x n pr
-extern "C" closure builtin_function_discreteUniformAvoidMHRaw(OperationArgs& Args)
+extern "C" closure value_function_discreteUniformAvoidMHRaw(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
+    assert(not args.evaluate_changeables());
 
     //------------- 1a. Get the proposal ---------------
-    int x_reg = Args.evaluate_slot_unchangeable(0);
-
-    int a_reg = Args.evaluate_slot_unchangeable(1);
-    int b_reg = Args.evaluate_slot_unchangeable(2);
+    int x_reg = args.reg_for_slot(0);
 
     if (log_verbose >= 3) std::cerr<<"\n\n[discrete_uniform_avoid_mh] <"<<x_reg<<">\n";
 
     //------------- 1d. Get context index --------------
-    int c1 = Args.evaluate_slot_to_value(3).as_cpp_int();
+    int c1 = args.value(3).as_cpp_int();
 
     //------------- 2. Perform the proposal ------------
-    auto& M = Args.memory();
+    auto& M = args.memory();
 
-    auto proposal = uniform_avoid_mh_proposal(a_reg, b_reg, x_reg);
+    auto proposal = uniform_avoid_mh_proposal(args);
 
     perform_MH_(M, c1, proposal);
 
@@ -503,16 +500,17 @@ extern "C" closure builtin_function_discreteUniformAvoidMHRaw(OperationArgs& Arg
 
 
 // Propose a local integer change using bounds evaluated from the current execution context.
-Proposal inc_dec_mh_proposal(int x_reg, int n, int range_reg)
+Proposal inc_dec_mh_proposal(const ValueArgs& args, int n)
 {
-    return [=](context_ref& C)
+    return [&args, n](context_ref& C)
            {
+               int x_reg = args.reg_for_slot(0);
                // 1. Find the modifiable
                auto x_mod_reg = C.find_modifiable_reg(x_reg);
                if (not x_mod_reg)
                    throw myexception()<<"incDecMH: reg "<<x_reg<<" not modifiable!";
 
-               auto range_arg = C.evaluate_reg(range_reg);
+               auto range_arg = C.evaluate_reg(args.reg_for_slot(1));
                if (not range_arg.is_a<Bounds<haskell_int>>())
                    throw myexception()<<"incDecMH: random variable range is not integer bounds";
                const auto& range = range_arg.as_<Bounds<haskell_int>>();
@@ -550,25 +548,22 @@ Proposal inc_dec_mh_proposal(int x_reg, int n, int range_reg)
 }
 
 // inc_dec_mh x bounds context state
-extern "C" closure builtin_function_incDecMHRaw(OperationArgs& Args)
+extern "C" closure value_function_incDecMHRaw(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
+    assert(not args.evaluate_changeables());
+    auto& M = args.memory();
 
     //------------- 1a. Get the proposal ---------------
-    int x_reg = Args.evaluate_slot_unchangeable(0);
+    int x_reg = args.reg_for_slot(0);
 
     if (log_verbose >= 3) std::cerr<<"\n\n[incDecMH] <"<<x_reg<<">\n";
 
-    //------------- 1b. Keep the range expression so changing bounds are read by each proposal. --------------
-    int range_reg = Args.evaluate_slot_unchangeable(1);
-
     //------------- 1c. Get context index --------------
-    int c1 = Args.evaluate_slot_to_value(2).as_cpp_int();
+    int c1 = args.value(2).as_cpp_int();
     context_ref C1(M, c1);
 
     //------------- 2. Perform the proposal ------------
-    auto proposal = inc_dec_mh_proposal(x_reg, 2, range_reg);
+    auto proposal = inc_dec_mh_proposal(args, 2);
 
     if (log_verbose >= 3) std::cerr<<C1.get_logged_parameters()<<"\n";
 
@@ -581,19 +576,19 @@ extern "C" closure builtin_function_incDecMHRaw(OperationArgs& Args)
 }
 
 // slice_sample_real_random_variable x context state
-extern "C" closure builtin_function_sliceSampleRaw(OperationArgs& Args)
+extern "C" closure value_function_sliceSampleRaw(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
+    assert(not args.evaluate_changeables());
+    auto& M = args.memory();
 
     // 2. context index = int
-    int context_index = Args.evaluate_slot_to_value(2).as_cpp_int();
+    int context_index = args.value(2).as_cpp_int();
     context_ref C(M,context_index);
 
-    auto evaluate_slot = [&](int slot) -> const Runtime::Exp& {return C.evaluate_reg(Args.reg_for_slot(slot));};
+    auto evaluate_slot = [&](int slot) -> const Runtime::Exp& {return C.evaluate_reg(args.reg_for_slot(slot));};
 
     // 0. x = reg to sample
-    int x_reg = Args.reg_for_slot(0);
+    int x_reg = args.reg_for_slot(0);
     if (auto x_mod_reg = C.find_modifiable_reg(x_reg))
         x_reg = *x_mod_reg;
     else
@@ -624,52 +619,52 @@ extern "C" closure builtin_function_sliceSampleRaw(OperationArgs& Args)
     return closure(R::ConstructorApp("()", 0, {}));
 }
 
-static closure slice_sample_integer_move(OperationArgs& Args, integer_slice_method method)
+static closure slice_sample_integer_move(const ValueArgs& args, integer_slice_method method)
 {
-    assert(not Args.evaluate_changeables());
+    assert(not args.evaluate_changeables());
     bool stepping = method == integer_slice_method::stepping_out;
-    context_ref C(Args.memory(), Args.evaluate_slot_to_value(stepping ? 3 : 2).as_cpp_int());
-    auto reg = C.find_modifiable_reg(Args.reg_for_slot(0));
+    context_ref C(args.memory(), args.value(stepping ? 3 : 2).as_cpp_int());
+    auto reg = C.find_modifiable_reg(args.reg_for_slot(0));
     if (not reg) throw myexception()<<"sliceSampleInteger: variable is not modifiable";
 
-    auto bnds = C.evaluate_reg(Args.reg_for_slot(1));
+    auto bnds = C.evaluate_reg(args.reg_for_slot(1));
     if (not bnds.is_a<Bounds<haskell_int>>())
         throw myexception()<<"sliceSampleInteger: expected integer bounds";
-    haskell_int width = stepping ? C.evaluate_reg(Args.reg_for_slot(2)).as_int() : 1;
+    haskell_int width = stepping ? C.evaluate_reg(args.reg_for_slot(2)).as_int() : 1;
     if (log_verbose >= 3) std::cerr<<"\n[sliceSampleInteger] <"<<*reg<<">\n";
     slice_sample_integer(C, *reg, bnds.as_<Bounds<haskell_int>>(), method, width);
     if (log_verbose >= 3) std::cerr<<C.get_logged_parameters()<<"\n";
     return closure(R::ConstructorApp("()", 0, {}));
 }
 
-extern "C" closure builtin_function_sliceSampleIntegerRaw(OperationArgs& Args)
+extern "C" closure value_function_sliceSampleIntegerRaw(const ValueArgs& args)
 {
-    return slice_sample_integer_move(Args, integer_slice_method::doubling);
+    return slice_sample_integer_move(args, integer_slice_method::doubling);
 }
 
-extern "C" closure builtin_function_sliceSampleIntegerSteppingOutRaw(OperationArgs& Args)
+extern "C" closure value_function_sliceSampleIntegerSteppingOutRaw(const ValueArgs& args)
 {
-    return slice_sample_integer_move(Args, integer_slice_method::stepping_out);
+    return slice_sample_integer_move(args, integer_slice_method::stepping_out);
 }
 
 // slice_sample_real_random_variable x context state
-extern "C" closure builtin_function_scaleGroupsSliceRaw(OperationArgs& Args)
+extern "C" closure value_function_scaleGroupsSliceRaw(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
+    assert(not args.evaluate_changeables());
 
     if (log_verbose >= 3) std::cerr<<"\n\n[scaleGroupsSlice]\n";
 
-    auto& M = Args.memory();
+    auto& M = args.memory();
 
     // 2. context index = int
-    int context_index = Args.evaluate_slot_to_value(2).as_cpp_int();
+    int context_index = args.value(2).as_cpp_int();
     context_ref C(M,context_index);
 
     // 0. scales
-    auto scales = context_ptr(C, Args.reg_for_slot(0)).list_elements();
+    auto scales = context_ptr(C, args.reg_for_slot(0)).list_elements();
 
     // 1. branch_lengths
-    auto branch_lengths = context_ptr(C, Args.reg_for_slot(1)).list_elements();
+    auto branch_lengths = context_ptr(C, args.reg_for_slot(1)).list_elements();
 
     vector<int> r_scales;
     for(auto scale: scales)
@@ -706,23 +701,23 @@ extern "C" closure builtin_function_scaleGroupsSliceRaw(OperationArgs& Args)
     return closure(R::ConstructorApp("()", 0, {}));
 }
 
-extern "C" closure builtin_function_scaleGroupsProposalRaw(OperationArgs& Args)
+extern "C" closure value_function_scaleGroupsProposalRaw(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
+    assert(not args.evaluate_changeables());
 
     if (log_verbose >= 3) std::cerr<<"\n\n[scaleGroupsProposalRaw]\n";
 
-    auto& M = Args.memory();
+    auto& M = args.memory();
 
     // 2. context index = int
-    int context_index = Args.evaluate_slot_to_value(2).as_cpp_int();
+    int context_index = args.value(2).as_cpp_int();
     context_ref C(M,context_index);
 
     // 0. scales
-    auto scales = context_ptr(C, Args.reg_for_slot(0)).list_elements();
+    auto scales = context_ptr(C, args.reg_for_slot(0)).list_elements();
 
     // 1. branch_lengths
-    auto branch_lengths = context_ptr(C, Args.reg_for_slot(1)).list_elements();
+    auto branch_lengths = context_ptr(C, args.reg_for_slot(1)).list_elements();
 
     bool ok = true;
     for(auto& scale: scales)
@@ -1019,17 +1014,17 @@ void FNPR_move(context_ref& c, int tree_reg, int n)
 }
 
 
-extern "C" closure builtin_function_fnprUnsafeProposalRaw(OperationArgs& Args)
+extern "C" closure value_function_fnprUnsafeProposalRaw(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
+    assert(not args.evaluate_changeables());
+    auto& M = args.memory();
 
     //------------- 1a. Get argument X -----------------//
-    int tree_reg = Args.evaluate_slot_unchangeable(0);
+    int tree_reg = args.reg_for_slot(0);
 
-    int n = Args.evaluate_slot_to_value(1).as_cpp_int();
+    int n = args.value(1).as_cpp_int();
 
-    int context_index = Args.evaluate_slot_to_value(2).as_cpp_int();
+    int context_index = args.value(2).as_cpp_int();
 
     //------------ 2. Make a TreeInterface -------------//
     context_ref C(M, context_index);
@@ -1039,18 +1034,18 @@ extern "C" closure builtin_function_fnprUnsafeProposalRaw(OperationArgs& Args)
     return {log_double_t(1.0)};
 }
 
-extern "C" closure builtin_function_walkTreeSampleAlignmentsRaw(OperationArgs& Args)
+extern "C" closure value_function_walkTreeSampleAlignmentsRaw(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
+    assert(not args.evaluate_changeables());
+    auto& M = args.memory();
 
     //------------- 1a. Get argument X -----------------//
-    int tree_reg = Args.reg_for_slot(0);
+    int tree_reg = args.reg_for_slot(0);
 
-    int as_reg  = Args.reg_for_slot(1);
+    int as_reg  = args.reg_for_slot(1);
 
-    auto sampler = Args.evaluate_slot_to_value(2).as_<SamplerHandle>();
-    int c1 = Args.evaluate_slot_to_value(3).as_cpp_int();
+    auto sampler = args.value(2).as_<SamplerHandle>();
+    int c1 = args.value(3).as_cpp_int();
 
     //------------ 2. Make a TreeInterface -------------//
     context_ref C1(M, c1);
@@ -1063,18 +1058,18 @@ extern "C" closure builtin_function_walkTreeSampleAlignmentsRaw(OperationArgs& A
     return closure(R::ConstructorApp("()", 0, {}));
 }
 
-extern "C" closure builtin_function_realignFromTipsRaw(OperationArgs& Args)
+extern "C" closure value_function_realignFromTipsRaw(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
+    assert(not args.evaluate_changeables());
+    auto& M = args.memory();
 
     //------------- 1a. Get argument X -----------------//
-    int tree_reg = Args.reg_for_slot(0);
+    int tree_reg = args.reg_for_slot(0);
 
-    int as_reg  = Args.reg_for_slot(1);
+    int as_reg  = args.reg_for_slot(1);
 
-    auto sampler = Args.evaluate_slot_to_value(2).as_<SamplerHandle>();
-    int c1 = Args.evaluate_slot_to_value(3).as_cpp_int();
+    auto sampler = args.value(2).as_<SamplerHandle>();
+    int c1 = args.value(3).as_cpp_int();
 
     //------------ 2. Make a TreeInterface -------------//
     context_ref C1(M, c1);
@@ -1091,16 +1086,16 @@ extern "C" closure builtin_function_realignFromTipsRaw(OperationArgs& Args)
 
 /// sample_two_nodes
 
-extern "C" closure builtin_function_sampleSPRFlatRaw(OperationArgs& Args)
+extern "C" closure value_function_sampleSPRFlatRaw(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
+    assert(not args.evaluate_changeables());
+    auto& M = args.memory();
 
     //------------- 1a. Get argument X -----------------//
-    int tree_reg = Args.reg_for_slot(0);
+    int tree_reg = args.reg_for_slot(0);
 
-    auto sampler = Args.evaluate_slot_to_value(1).as_<SamplerHandle>();
-    int c1 = Args.evaluate_slot_to_value(2).as_cpp_int();
+    auto sampler = args.value(1).as_<SamplerHandle>();
+    int c1 = args.value(2).as_cpp_int();
 
     //------------ 2. Make a TreeInterface -------------//
     context_ref C1(M, c1);
@@ -1114,16 +1109,16 @@ extern "C" closure builtin_function_sampleSPRFlatRaw(OperationArgs& Args)
 }
 
 
-extern "C" closure builtin_function_sampleSPRNodesRaw(OperationArgs& Args)
+extern "C" closure value_function_sampleSPRNodesRaw(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
+    assert(not args.evaluate_changeables());
+    auto& M = args.memory();
 
     //------------- 1a. Get argument X -----------------//
-    int tree_reg = Args.reg_for_slot(0);
+    int tree_reg = args.reg_for_slot(0);
 
-    auto sampler = Args.evaluate_slot_to_value(1).as_<SamplerHandle>();
-    int c1 = Args.evaluate_slot_to_value(2).as_cpp_int();
+    auto sampler = args.value(1).as_<SamplerHandle>();
+    int c1 = args.value(2).as_cpp_int();
 
     //------------ 2. Make a TreeInterface -------------//
     context_ref C1(M, c1);
@@ -1136,18 +1131,18 @@ extern "C" closure builtin_function_sampleSPRNodesRaw(OperationArgs& Args)
     return closure(R::ConstructorApp("()", 0, {}));
 }
 
-extern "C" closure builtin_function_sampleSPRAllRaw(OperationArgs& Args)
+extern "C" closure value_function_sampleSPRAllRaw(const ValueArgs& args)
 {
     if (log_verbose >= 3) std::cerr<<"\n\n[sample_SPR_all]\n";
 
-    assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
+    assert(not args.evaluate_changeables());
+    auto& M = args.memory();
 
     //------------- 1a. Get argument X -----------------//
-    int tree_reg = Args.reg_for_slot(0);
+    int tree_reg = args.reg_for_slot(0);
 
-    auto sampler = Args.evaluate_slot_to_value(1).as_<SamplerHandle>();
-    int c1 = Args.evaluate_slot_to_value(2).as_cpp_int();
+    auto sampler = args.value(1).as_<SamplerHandle>();
+    int c1 = args.value(2).as_cpp_int();
 
     //------------ 2. Make a TreeInterface -------------//
     context_ref C1(M, c1);
@@ -1161,16 +1156,16 @@ extern "C" closure builtin_function_sampleSPRAllRaw(OperationArgs& Args)
 }
 
 
-extern "C" closure builtin_function_walkTreeSampleBranchLengthsRaw(OperationArgs& Args)
+extern "C" closure value_function_walkTreeSampleBranchLengthsRaw(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
+    assert(not args.evaluate_changeables());
+    auto& M = args.memory();
 
     //------------- 1a. Get argument X -----------------//
-    int tree_reg = Args.reg_for_slot(0);
+    int tree_reg = args.reg_for_slot(0);
 
-    auto sampler = Args.evaluate_slot_to_value(1).as_<SamplerHandle>();
-    int c1 = Args.evaluate_slot_to_value(2).as_cpp_int();
+    auto sampler = args.value(1).as_<SamplerHandle>();
+    int c1 = args.value(2).as_cpp_int();
 
     //------------ 2. Make a TreeInterface -------------//
     context_ref C1(M, c1);
@@ -1184,16 +1179,16 @@ extern "C" closure builtin_function_walkTreeSampleBranchLengthsRaw(OperationArgs
 }
 
 
-extern "C" closure builtin_function_walkTreeSampleNNIandBranchLengthsRaw(OperationArgs& Args)
+extern "C" closure value_function_walkTreeSampleNNIandBranchLengthsRaw(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
+    assert(not args.evaluate_changeables());
+    auto& M = args.memory();
 
     //------------- 1a. Get argument X -----------------//
-    int tree_reg = Args.reg_for_slot(0);
+    int tree_reg = args.reg_for_slot(0);
 
-    auto sampler = Args.evaluate_slot_to_value(1).as_<SamplerHandle>();
-    int c1 = Args.evaluate_slot_to_value(2).as_cpp_int();
+    auto sampler = args.value(1).as_<SamplerHandle>();
+    int c1 = args.value(2).as_cpp_int();
 
     //------------ 2. Make a TreeInterface -------------//
     context_ref C1(M, c1);
@@ -1206,16 +1201,16 @@ extern "C" closure builtin_function_walkTreeSampleNNIandBranchLengthsRaw(Operati
     return closure(R::ConstructorApp("()", 0, {}));
 }
 
-extern "C" closure builtin_function_walkTimeTreeSampleNNIandNodeTimesRaw(OperationArgs& Args)
+extern "C" closure value_function_walkTimeTreeSampleNNIandNodeTimesRaw(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
+    assert(not args.evaluate_changeables());
+    auto& M = args.memory();
 
     //------------- 1a. Get argument X -----------------//
-    int tree_reg = Args.reg_for_slot(0);
+    int tree_reg = args.reg_for_slot(0);
 
-    auto sampler = Args.evaluate_slot_to_value(1).as_<SamplerHandle>();
-    int c1 = Args.evaluate_slot_to_value(2).as_cpp_int();
+    auto sampler = args.value(1).as_<SamplerHandle>();
+    int c1 = args.value(2).as_cpp_int();
 
     //------------ 2. Make a TreeInterface -------------//
     context_ref C1(M, c1);
@@ -1228,16 +1223,16 @@ extern "C" closure builtin_function_walkTimeTreeSampleNNIandNodeTimesRaw(Operati
     return closure(R::ConstructorApp("()", 0, {}));
 }
 
-extern "C" closure builtin_function_walkTreeSampleNNIRaw(OperationArgs& Args)
+extern "C" closure value_function_walkTreeSampleNNIRaw(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
+    assert(not args.evaluate_changeables());
+    auto& M = args.memory();
 
     //------------- 1a. Get argument X -----------------//
-    int tree_reg = Args.reg_for_slot(0);
+    int tree_reg = args.reg_for_slot(0);
 
-    auto sampler = Args.evaluate_slot_to_value(1).as_<SamplerHandle>();
-    int c1 = Args.evaluate_slot_to_value(2).as_cpp_int();
+    auto sampler = args.value(1).as_<SamplerHandle>();
+    int c1 = args.value(2).as_cpp_int();
 
     //------------ 2. Make a TreeInterface -------------//
     context_ref C1(M, c1);
@@ -1250,16 +1245,16 @@ extern "C" closure builtin_function_walkTreeSampleNNIRaw(OperationArgs& Args)
     return closure(R::ConstructorApp("()", 0, {}));
 }
 
-extern "C" closure builtin_function_walkTreeSampleNNIandARaw(OperationArgs& Args)
+extern "C" closure value_function_walkTreeSampleNNIandARaw(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
-    auto& M = Args.memory();
+    assert(not args.evaluate_changeables());
+    auto& M = args.memory();
 
     //------------- 1a. Get argument X -----------------//
-    int tree_reg = Args.reg_for_slot(0);
+    int tree_reg = args.reg_for_slot(0);
 
-    auto sampler = Args.evaluate_slot_to_value(1).as_<SamplerHandle>();
-    int c1 = Args.evaluate_slot_to_value(2).as_cpp_int();
+    auto sampler = args.value(1).as_<SamplerHandle>();
+    int c1 = args.value(2).as_cpp_int();
 
     //------------ 2. Make a TreeInterface -------------//
     context_ref C1(M, c1);
@@ -1279,15 +1274,15 @@ extern "C" closure builtin_function_walkTreeSampleNNIandARaw(OperationArgs& Args
 
 // gibbs_sample_categorical x n pr
 
-extern "C" closure builtin_function_getAtomicModifiableValueInContext(OperationArgs& Args)
+extern "C" closure value_function_getAtomicModifiableValueInContext(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
+    assert(not args.evaluate_changeables());
 
-    auto& M = Args.memory();
+    auto& M = args.memory();
 
-    int x_reg = Args.evaluate_slot_unchangeable(0);
+    int x_reg = args.reg_for_slot(0);
 
-    int context_index = Args.evaluate_slot_to_value(1).as_cpp_int();
+    int context_index = args.value(1).as_cpp_int();
 
     context_ref C(M, context_index);
 
@@ -1302,17 +1297,18 @@ extern "C" closure builtin_function_getAtomicModifiableValueInContext(OperationA
     return x_value;
 }
 
-extern "C" closure builtin_function_setAtomicModifiableValueInContext(OperationArgs& Args)
+extern "C" closure value_function_setAtomicModifiableValueInContext(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
+    assert(not args.evaluate_changeables());
 
-    auto& M = Args.memory();
+    auto& M = args.memory();
 
-    int x_reg = Args.evaluate_slot_unchangeable(0);
+    int x_reg = args.reg_for_slot(0);
 
-    auto value = Args.evaluate_slot_to_value(1);
+    // Locating the modifiable can move the register containing the new value.
+    auto value = args.value(1);
 
-    int context_index = Args.evaluate_slot_to_value(2).as_cpp_int();
+    int context_index = args.value(2).as_cpp_int();
 
     context_ref C(M, context_index);
 
