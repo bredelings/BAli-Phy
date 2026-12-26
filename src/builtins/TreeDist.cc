@@ -1,15 +1,12 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
-#include <map>
 #include <vector>
 #include <numeric>
 #include "probability/probability.hh"
 #include "util/dense-matrix.hh"
 #include "util/rng.hh"
 #include "computation/machine/args.hh"
-#include "computation/machine/gcobject.hh"
 #include "computation/runtime/ast.hh"
 
-using std::map;
 using std::vector;
 
 enum class EventType {RateChange, NewLeaf, Coalescent};
@@ -21,37 +18,18 @@ struct Event
     double population_size = 0;
 };
 
-// Read each node time once through an edge controlled by the IntMap, then use
-// detached doubles with the population schedule and tree topology.
+// The time map has already observed its entries. Read the detached values
+// directly while checking the topology and constructing the event sequence.
 extern "C" closure builtin_function_rawCoalescentTreePr(OperationArgs& Args)
 {
     using enum EventType;
 
     auto pop_sizes_value = Args.evaluate_slot_to_value(0);
-    const auto& pop_sizes = pop_sizes_value.as_<R::RVector>();
-
-    auto node_times_arg = Args.evaluate_slot_use_with_contingency(1);
-
+    auto node_times_value = Args.evaluate_slot_to_value(1);
     auto topology_value = Args.evaluate_slot_to_value(2);
+    const auto& pop_sizes = pop_sizes_value.as_<R::RVector>();
+    const auto& node_times = node_times_value.as_<R::RIntMap>();
     const auto& topology = topology_value.as_<R::RVector>();
-
-    const auto& node_time_regs = Args.memory().closure_at(node_times_arg.value_reg)
-                                     .get_code().as_<IntMap>();
-    vector<int> node_ids;
-    node_ids.reserve(node_time_regs.size());
-    for(const auto& [node, _]: node_time_regs)
-        node_ids.push_back(checked_cpp_int(node));
-
-    map<int, double> node_times;
-    for(int node: node_ids)
-    {
-        // Evaluation can move the heap, so reacquire the IntMap before lookup.
-        const auto& current_node_time_regs =
-            Args.memory().closure_at(node_times_arg.value_reg).get_code().as_<IntMap>();
-        int value_reg = Args.evaluate_reg_use(
-            current_node_time_regs[node], node_times_arg.edge_contingency);
-        node_times[node] = Args.memory().closure_at(value_reg).get_code().as_double();
-    }
 
     if (topology.size() != node_times.size())
         throw myexception()<<"Coalescent topology has "<<topology.size()
@@ -76,6 +54,7 @@ extern "C" closure builtin_function_rawCoalescentTreePr(OperationArgs& Args)
         if (node_time == node_times.end())
             throw myexception()<<"Coalescent topology node "<<node
                                <<" has no node time";
+        double time = node_time->second.as_double();
         const auto& child_nodes = R::rpair_second(node_entry).as_<R::RVector>();
 
         // Check that parent is not younger than children.
@@ -86,7 +65,7 @@ extern "C" closure builtin_function_rawCoalescentTreePr(OperationArgs& Args)
             if (child_time == node_times.end())
                 throw myexception()<<"Coalescent child node "<<child
                                    <<" has no node time";
-            if (not (node_time->second >= child_time->second))
+            if (not (time >= child_time->second.as_double()))
             {
                 log_double_t Pr;
                 return { Pr };
@@ -95,9 +74,9 @@ extern "C" closure builtin_function_rawCoalescentTreePr(OperationArgs& Args)
 
         // Classify events based on number of children.
         if (child_nodes.empty())
-            events.push_back({NewLeaf, node_time->second});
+            events.push_back({NewLeaf, time});
         else if (child_nodes.size() == 2)
-            events.push_back({Coalescent, node_time->second});
+            events.push_back({Coalescent, time});
         else
             throw myexception()<<"Coalescent tree node has "<<child_nodes.size()
                                <<" children -- not allowed!";

@@ -8,6 +8,7 @@ import           Probability.Distribution.Tree.UniformTimeTree
 import           Probability.Distribution.Tree.Util
 import           Probability.Distribution.Exponential
 import qualified Data.IntMap as IntMap
+import           Foreign.IntMap (EIntMap, exportIntMap)
 import           Data.Text (Text)
 import           MCMC
 import           Data.Vector (Vector)
@@ -169,11 +170,20 @@ coalescentTreePrFactorsSort ((t0,popSize0):popSizes) tree = [balancedProduct $ g
 
 -------------------------------------------------------------
 
-foreign import bpcall "TreeDist:" rawCoalescentTreePr
+foreign import bpcall "TreeDist:rawCoalescentTreePr" coalescentTreePrWithTimes
+    :: EVector (EPair Double Double)
+    -> EIntMap Double
+    -> EVector (EPair Int (EVector Int))
+    -> Log Double
+
+rawCoalescentTreePr
     :: EVector (EPair Double Double)
     -> IntMap.IntMap Double
     -> EVector (EPair Int (EVector Int))
     -> Log Double
+
+rawCoalescentTreePr popSizes times topology =
+    coalescentTreePrWithTimes popSizes (exportIntMap times) topology
 
 coalescentTreePr popSizes tree = rawCoalescentTreePr popSizes' (nodeTimes tree) topology
     where popSizes' = toVector $ c_pair' <$> popSizes
