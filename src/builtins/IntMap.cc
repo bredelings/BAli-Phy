@@ -4,7 +4,7 @@
 #include "computation/operation.hh"
 #include "computation/runtime/ast.hh"
 #include "Vector.hh"
-#include "computation/machine/stacked-register-roots.hh"
+#include "builtins/haskell-list-input.hh"
 #include "util/dense-matrix.hh"
 
 #include "computation/machine/gcobject.hh"
@@ -475,48 +475,16 @@ extern "C" closure value_function_ekeysSet(const ValueArgs& args)
     return keys;
 }
 
-extern "C" closure builtin_function_exportIntMap(OperationArgs& Args)
+// IM.elems follows the native key order of this same map. Pair each key with
+// the WHNF supplied by the Haskell traversal, leaving no machine references.
+extern "C" closure value_function_exportIntMap(const ValueArgs& args)
 {
-    auto [map_arg, map_is_cont] = Args.evaluate_slot_to_value_with_contingency(0);
-    auto& map = map_arg.as_<IntMap>();
-
-    object_ptr<R::RIntMap>  m2(new R::RIntMap);
-
-    // The local IntMap object is not a machine GC root, so pin all entry regs
-    // while evaluating values discovered through the map.
-    stacked_register_roots roots(Args.memory());
-    for(auto& [_,reg]: map)
-        roots.add(reg);
-
-    // Entry USEs are siblings controlled only by the map representation.
-    for(auto& [key,reg]: map)
-    {
-        int value_reg = Args.evaluate_reg_use(reg, map_is_cont);
-        auto value = Args.memory().closure_at(value_reg).get_code();
-	m2->insert({key, value});
-    }
-
-    return m2;
-}
-
-extern "C" closure builtin_function_toVector(OperationArgs& Args)
-{
-    auto [map_arg, map_is_cont] = Args.evaluate_slot_to_value_with_contingency(0);
-    auto& map = map_arg.as_<IntMap>();
-
-    object_ptr<R::RVector>  v(new R::RVector);
-    // The local IntMap object is not a machine GC root, so pin all entry regs
-    // while evaluating values discovered through the map.
-    stacked_register_roots roots(Args.memory());
-    for(auto& [_,reg]: map)
-        roots.add(reg);
-
-    // Entry USEs are siblings controlled only by the map representation.
-    for(auto& [key,reg]: map)
-    {
-        int value_reg = Args.evaluate_reg_use(reg, map_is_cont);
-        v->push_back( Args.memory().closure_at(value_reg).get_code() );
-    }
-
-    return v;
+    const auto& map = args.value(0).as_<IntMap>();
+    auto values = read_reversed_list(args, 1);
+    assert(map.size() == values.size());
+    object_ptr<R::RIntMap> result(new R::RIntMap);
+    auto next = values.begin();
+    for (const auto& [key, _]: map)
+        result->emplace(key, args.value_at(*next++).get_code());
+    return result;
 }

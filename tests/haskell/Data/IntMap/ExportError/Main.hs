@@ -10,8 +10,8 @@ import Foreign.Vector (vector_size)
 import System.Environment (getArgs)
 import System.IO (IO, print, putStrLn)
 
--- Both exports pin the entries while forcing their values. If a value fails, the program
--- should report its error. Successful exports cannot exercise cleanup after a failure.
+-- Both exports must demand the entries even when only the result size is used.
+-- Successful exports cannot show whether an error in an unused entry is reported.
 main :: IO ()
 main = do
     let entries = IntMap.fromList [(1, ()), (2, error "bad map value")]
