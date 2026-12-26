@@ -219,49 +219,32 @@ extern "C" closure builtin_function_union(OperationArgs& Args)
 
 extern "C" closure builtin_function_unionWith(OperationArgs& Args)
 {
-    int f_reg = Args.reg_for_slot(0);
     auto arg1 = Args.evaluate_slot_to_value(1);
     auto arg2 = Args.evaluate_slot_to_value(2);
-    auto& m1 = arg1.as_<IntMap>();
-    auto& m2 = arg2.as_<IntMap>();
+    const auto& left = arg1.as_<IntMap>();
+    const auto& right = arg2.as_<IntMap>();
 
-    // optimize: loop over whichever of m1 or m2 is smaller
-    if (m2.size() < m1.size())
-    {
-        auto m3 = m1;
-        for(auto& [key, v2_reg]: m2)
+    // Iterate over the smaller map, keeping the original argument order for collisions.
+    // Allocate all applications before copying any lazy references into the result.
+    // GC can redirect the inputs during allocation, but cannot update a local map.
+    bool smaller_left = left.size() <= right.size();
+    const auto& small = smaller_left ? left : right;
+    const auto& large = smaller_left ? right : left;
+    vector<int> applications;
+    for (const auto& [key, value]: small)
+        if (auto other = large.lookup(key))
         {
-            if (m3.has_key(key))
-            {
-                int v1_reg = m3[key];
-                int v3_reg = Args.allocate(closure(R::apply(R::IndexVar(2), {R::IndexVar(1), R::IndexVar(0)}),
-                                                   {f_reg, v1_reg, v2_reg}));
-                m3.insert(key, v3_reg);
-            }
-            else
-                m3.insert(key, v2_reg);
+            int x = smaller_left ? value : *other;
+            int y = smaller_left ? *other : value;
+            applications.push_back(Args.allocate(closure(R::apply(R::IndexVar(2), {R::IndexVar(1), R::IndexVar(0)}),
+                                                          {Args.reg_for_slot(0), x, y})));
         }
 
-        return m3;
-    }
-    else
-    {
-        auto m3 = m2;
-        for(auto& [key, v1_reg]: m1)
-        {
-            if (m3.has_key(key))
-            {
-                int v2_reg = m3[key];
-                int v3_reg = Args.allocate(closure(R::apply(R::IndexVar(2), {R::IndexVar(1), R::IndexVar(0)}),
-                                                   {f_reg, v1_reg, v2_reg}));
-                m3.insert(key, v3_reg);
-            }
-            else
-                m3.insert(key, v1_reg);
-        }
-
-        return m3;
-    }
+    auto result = large;
+    auto next = applications.begin();
+    for (const auto& [key, value]: small)
+        result.insert(key, large.has_key(key) ? *next++ : value);
+    return result;
 }
 
 extern "C" closure builtin_function_difference(OperationArgs& Args)
