@@ -461,6 +461,23 @@ namespace
         return result;
     }
 
+    // Discard all forced values, including their registers, once the block has run.
+    closure return_unit(const ValueArgs&)
+    {
+        return closure(R::ConstructorApp("()", 0, {}));
+    }
+
+    // Collect the original entry registers in the native order used by keys and elems.
+    closure::Env_t entry_regs(const IntMap& map)
+    {
+        closure::Env_t entries;
+        entries.reserve(map.size());
+        for (auto [_, r]: map)
+            entries.push_back(r);
+        return entries;
+    }
+
+    const object_ptr<const Operation> unit_after_forces = new Operation(return_unit, "IntMap:returnUnit");
     const object_ptr<const Operation> pack_vector_entries = new Operation(pack_values, "IntMap:packValues");
     const object_ptr<const Operation> pack_map_entries = new Operation(pack_map, "IntMap:packMap");
 }
@@ -527,13 +544,15 @@ extern "C" closure value_function_exportIntMap(const ValueArgs& args)
     return make_use_force_block(std::move(entries), use_force_mode::use, pack_map_entries);
 }
 
-// Use all entry registers in native key order, as in keys and elems.
+// A USE observes each value, whereas forceAll only demands it.
 extern "C" closure value_function_toVector(const ValueArgs& args)
 {
-    const auto& map = args.value(0).as_<IntMap>();
-    closure::Env_t entries;
-    entries.reserve(map.size());
-    for (auto [_, r]: map)
-        entries.push_back(r);
+    auto entries = entry_regs(args.value(0).as_<IntMap>());
     return make_use_force_block(std::move(entries), use_force_mode::use, pack_vector_entries);
+}
+
+extern "C" closure value_function_forceAll(const ValueArgs& args)
+{
+    auto entries = entry_regs(args.value(0).as_<IntMap>());
+    return make_use_force_block(std::move(entries), use_force_mode::force, unit_after_forces);
 }

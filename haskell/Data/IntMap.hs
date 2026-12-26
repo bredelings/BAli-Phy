@@ -181,12 +181,7 @@ instance J.ToJSON a => J.ToJSON (IntMap a) where
 
 foreign import vcall @U "IntMap:" restrictKeysToVector :: IntMap a -> IntSet -> EVector a
 
--- Demand every entry without retaining its value. The map determines which entries exist.
-forceAll :: IntMap a -> ()
-forceAll m = go (elems m)
-  where
-    go [] = ()
-    go (x:xs) = x `seq` go xs
+foreign import vcall @U "IntMap:" forceAll :: IntMap a -> ()
 
 -- This will be very slow!
 -- Maybe faster would be something like (forceAll $ fmap rnf m)
