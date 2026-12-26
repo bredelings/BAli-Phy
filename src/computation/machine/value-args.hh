@@ -115,4 +115,12 @@ inline closure make_use_force_block(closure::Env_t entries, use_force_mode mode,
     return result;
 }
 
+// FORCE all supplied registers and discard the results, as for seq.
+inline closure force_regs_return_unit(closure::Env_t entries)
+{
+    static const object_ptr<const Operation> unit = new Operation(
+        [](const ValueArgs&) { return closure(R::ConstructorApp("()", 0, {})); }, "returnUnit");
+    return make_use_force_block(std::move(entries), use_force_mode::force, unit);
+}
+
 #endif

@@ -460,12 +460,6 @@ namespace
         return result;
     }
 
-    // Discard all forced values, including their registers, once the block has run.
-    closure return_unit(const ValueArgs&)
-    {
-        return closure(R::ConstructorApp("()", 0, {}));
-    }
-
     // Collect the original entry registers in the native order used by keys and elems.
     closure::Env_t entry_regs(const IntMap& map)
     {
@@ -476,7 +470,6 @@ namespace
         return entries;
     }
 
-    const object_ptr<const Operation> unit_after_forces = new Operation(return_unit, "IntMap:returnUnit");
     const object_ptr<const Operation> pack_vector_entries = new Operation(pack_values, "IntMap:packValues");
     const object_ptr<const Operation> pack_map_entries = new Operation(pack_map, "IntMap:packMap");
 }
@@ -553,5 +546,5 @@ extern "C" closure value_function_toVector(const ValueArgs& args)
 extern "C" closure value_function_forceAll(const ValueArgs& args)
 {
     auto entries = entry_regs(args.value(0).as_<IntMap>());
-    return make_use_force_block(std::move(entries), use_force_mode::force, unit_after_forces);
+    return force_regs_return_unit(std::move(entries));
 }

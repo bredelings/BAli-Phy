@@ -23,9 +23,9 @@ foreign import vcall @U "Prelude:" readIORef :: IORef a -> IO a
 
 foreign import bpcall "Prelude:" writeIORef :: IORef a -> a -> IO ()
 
-foreign import bpcall "Prelude:" modifyIORef :: IORef a -> (a -> a) -> IO ()
+foreign import vcall UR "Prelude:" modifyIORef :: IORef a -> (a -> a) -> IO ()
 
-foreign import bpcall "Prelude:modifyIORefStrict" modifyIORef' :: IORef a -> (a -> a) -> IO ()
+foreign import vcall UR "Prelude:modifyIORefStrict" modifyIORef' :: IORef a -> (a -> a) -> IO ()
 
 atomicModifyIORef :: IORef a -> (a -> (a, b)) -> IO b
 atomicModifyIORef r f = do
