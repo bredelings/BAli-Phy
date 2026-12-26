@@ -17,7 +17,6 @@
 #include "alignment/alignment-util.hh"
 #include "probability/choose.hh"
 #include "probability/probability.hh"
-#include "computation/machine/args.hh"
 #include "computation/machine/value-args.hh"
 #include "computation/machine/graph_register.hh"
 #include "computation/context.hh"
@@ -1167,13 +1166,13 @@ log_double_t li_stephens_2003_composite_likelihood(const alignment& A, std::span
     return Pr;
 }
 
-extern "C" closure builtin_function_li_stephens_2003_composite_likelihood_raw(OperationArgs& Args)
+extern "C" closure value_function_li_stephens_2003_composite_likelihood_raw(const ValueArgs& args)
 {
-    auto location_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 0, "li_stephens_2003 locations");
+    auto location_input = read_native_vector_input<haskell_int>(
+        args, 0, "li_stephens_2003 locations");
     auto locs = location_input.view();
 
-    auto rho_value = Args.evaluate_slot_to_value(3);
+    const auto& rho_value = args.value(3);
     auto& rho_func = rho_value.as_<R::RVector>();
     vector<Chunk> rhos;
     for(auto& chunk: rho_func)
@@ -1182,7 +1181,7 @@ extern "C" closure builtin_function_li_stephens_2003_composite_likelihood_raw(Op
 	rhos.push_back({ c[0].as_double(), c[1].as_double(), c[2].as_double()} );
     }
 
-    auto alignment_value = Args.evaluate_slot_to_value(4);
+    const auto& alignment_value = args.value(4);
     auto& A = alignment_value.as_<Box<alignment>>().value();
 
     log_double_t Pr = li_stephens_2003_composite_likelihood(A, locs, rhos);
@@ -1550,14 +1549,14 @@ log_double_t panel_01_CSD(const R::RVector& panel, const R::RVector& sites, doub
     return { Pr };
 }
 
-extern "C" closure builtin_function_haplotype01_from_plaf_probability(OperationArgs& Args)
+extern "C" closure value_function_haplotype01_from_plaf_probability(const ValueArgs& args)
 {
     auto frequency_input =
-        read_native_vector_input<double, ForeignDemand::use>(
-            Args, 0, "haplotype01_from_plaf_probability frequencies");
+        read_native_vector_input<double>(
+            args, 0, "haplotype01_from_plaf_probability frequencies");
     auto plaf = frequency_input.view();
 
-    auto haplotype_value = Args.evaluate_slot_to_value(3);
+    const auto& haplotype_value = args.value(3);
     auto& haplotype = haplotype_value.as_<R::RVector>();
 
     auto Pr = deploid_01_plaf_only_CSD(plaf, haplotype);
@@ -1595,11 +1594,11 @@ extern "C" closure value_function_haplotype01_from_panel_probability(const Value
 // In theory we could construct this in Haskell by something like
 //    haplotype <- independant [ bernoulli f | f <- frequencies ]
 // In that case redrawing individual element would come automatically.
-extern "C" closure builtin_function_sample_haplotype01_from_plaf(OperationArgs& Args)
+extern "C" closure value_function_sample_haplotype01_from_plaf(const ValueArgs& args)
 {
     auto frequencies =
-        read_native_vector_input<double, ForeignDemand::force>(
-            Args, 0, "sample_haplotype01_from_plaf frequencies");
+        read_native_vector_input<double>(
+            args, 0, "sample_haplotype01_from_plaf frequencies");
     auto alt_allele_frequency = frequencies.view();
 
     int num_sites = alt_allele_frequency.size();

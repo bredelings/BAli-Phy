@@ -1,7 +1,6 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
 //#define DEBUG_RATE_MATRIX
 #include "builtins/native-vector-input.hh"
-#include "computation/machine/args.hh"
 #include "computation/machine/value-args.hh"
 #include "math/exponential.hh"
 #include "sequence/alphabet.hh"
@@ -172,15 +171,15 @@ int muts_root_fixed_A(const R::RVector& sequences, const alphabet& a,
                       const R::RVector& n_muts, const DenseMatrix<std::int64_t>& costs,
                       std::span<const std::int64_t> counts);
 
-extern "C" closure builtin_function_mutsRootFixedA(OperationArgs& Args)
+extern "C" closure value_function_mutsRootFixedA(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto arg2 = Args.evaluate_slot_to_value(2);
-    auto arg3 = Args.evaluate_slot_to_value(3);
-    auto arg4 = Args.evaluate_slot_to_value(4);
-    auto counts = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 5, "Parsimony.mutsRootFixedA");
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
+    const auto& arg2 = args.value(2);
+    const auto& arg3 = args.value(3);
+    const auto& arg4 = args.value(4);
+    auto counts = read_native_vector_input<haskell_int>(
+        args, 5, "Parsimony.mutsRootFixedA");
 
     int muts = muts_root_fixed_A(arg0.as_<R::RVector>(),            // sequences
 				 *arg1.as_<Alphabet>(),          // a

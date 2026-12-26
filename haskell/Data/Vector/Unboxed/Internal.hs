@@ -192,7 +192,7 @@ instance COutput (Vector Double) where
     fromCOutput = doubleVectorFromNative
 
 -- Filter the missing-character sentinel in native code, retaining all other integer values.
-foreign import trcall "NativeVector:" removeMinusOnes :: Vector Int -> Vector Int
+foreign import trcall @U "NativeVector:" removeMinusOnes :: Vector Int -> Vector Int
 
 -- Larger tuples share the pair representation: one logical length and one child
 -- vector per field. Slicing and concatenation preserve field order and shared shape.

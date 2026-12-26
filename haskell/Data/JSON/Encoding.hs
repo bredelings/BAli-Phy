@@ -150,7 +150,7 @@ value (String t) = text t
 value Null = null_
 
 -- Encode integers in one native call; sentinel filtering belongs to the caller.
-foreign import trcall "Foreign:" encodeIntVector :: U.Vector Int -> Text
+foreign import trcall @U "Foreign:" encodeIntVector :: U.Vector Int -> Text
 
 intVector :: U.Vector Int -> Encoding
 intVector values = unsafeToEncoding (encodeIntVector values)

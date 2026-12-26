@@ -1,7 +1,6 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
 //#define DEBUG_RATE_MATRIX
 #include "builtins/native-vector-input.hh"
-#include "computation/machine/args.hh"
 #include "computation/machine/value-args.hh"
 #include "sequence/alphabet.hh"
 #include "dp/1way.hh"
@@ -42,12 +41,12 @@ closure component_state_result(ComponentStateVectors values)
 
 }
 
-extern "C" closure builtin_function_bitmaskFromSequence(OperationArgs& Args)
+extern "C" closure value_function_bitmaskFromSequence(const ValueArgs& args)
 {
     using boost::dynamic_bitset;
 
-    auto sequence_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 0, "Likelihood.bitmaskFromSequence");
+    auto sequence_input = read_native_vector_input<haskell_int>(
+        args, 0, "Likelihood.bitmaskFromSequence");
     auto sequence = sequence_input.view();
     int L = static_cast<int>(sequence.size());
 
@@ -65,10 +64,10 @@ extern "C" closure builtin_function_bitmaskFromSequence(OperationArgs& Args)
 }
 
 
-extern "C" closure builtin_function_stripGaps(OperationArgs& Args)
+extern "C" closure value_function_stripGaps(const ValueArgs& args)
 {
-    auto sequence_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 0, "Likelihood.stripGaps");
+    auto sequence_input = read_native_vector_input<haskell_int>(
+        args, 0, "Likelihood.stripGaps");
     auto sequence = sequence_input.view();
     int count = 0;
     for(auto character : sequence)
@@ -100,14 +99,14 @@ extern "C" closure value_function_observedColumns(const ValueArgs& args)
 }
 
 // Project both sampled arrays onto the same observed columns without boxed per-site work.
-extern "C" closure builtin_function_selectComponentStates(OperationArgs& Args)
+extern "C" closure value_function_selectComponentStates(const ValueArgs& args)
 {
-    auto columns_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 0, "Likelihood.selectComponentStates columns");
-    auto components_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 3, "Likelihood.selectComponentStates components");
-    auto states_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 6, "Likelihood.selectComponentStates states");
+    auto columns_input = read_native_vector_input<haskell_int>(
+        args, 0, "Likelihood.selectComponentStates columns");
+    auto components_input = read_native_vector_input<haskell_int>(
+        args, 3, "Likelihood.selectComponentStates components");
+    auto states_input = read_native_vector_input<haskell_int>(
+        args, 6, "Likelihood.selectComponentStates states");
     auto columns = columns_input.view();
     auto components = components_input.view();
     auto states = states_input.view();
@@ -124,15 +123,15 @@ extern "C" closure builtin_function_selectComponentStates(OperationArgs& Args)
 }
 
 // Decode the smap and sequence after the alphabet and ambiguity database.
-extern "C" closure builtin_function_simpleSequenceLikelihoods(OperationArgs& Args)
+extern "C" closure value_function_simpleSequenceLikelihoods(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto smap_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 2, "Likelihood.simpleSequenceLikelihoods smap");
-    auto arg5 = Args.evaluate_slot_to_value(5);
-    auto sequence_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 6, "Likelihood.simpleSequenceLikelihoods sequence");
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
+    auto smap_input = read_native_vector_input<haskell_int>(
+        args, 2, "Likelihood.simpleSequenceLikelihoods smap");
+    const auto& arg5 = args.value(5);
+    auto sequence_input = read_native_vector_input<haskell_int>(
+        args, 6, "Likelihood.simpleSequenceLikelihoods sequence");
 
     return substitution::simple_sequence_likelihoods2(sequence_input.view(), // sequence
                                                       *arg0.as_<Alphabet>(), // alphabet
@@ -266,19 +265,19 @@ extern "C" closure value_function_sampleRootSequence(const ValueArgs& args)
     return component_state_result(std::move(result));
 }
 
-extern "C" closure builtin_function_sampleBranchSequence(OperationArgs& Args)
+extern "C" closure value_function_sampleBranchSequence(const ValueArgs& args)
 {
     auto component_input =
-        read_native_vector_input<haskell_int, ForeignDemand::use>(
-            Args, 0, "Likelihood.sampleBranchSequence components");
-    auto state_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 3, "Likelihood.sampleBranchSequence states");
-    auto arg6 = Args.evaluate_slot_to_value(6);
-    auto arg7 = Args.evaluate_slot_to_value(7);
-    auto arg8 = Args.evaluate_slot_to_value(8);
-    auto arg9 = Args.evaluate_slot_to_value(9);
-    auto arg10 = Args.evaluate_slot_to_value(10);
-    auto arg11 = Args.evaluate_slot_to_value(11);
+        read_native_vector_input<haskell_int>(
+            args, 0, "Likelihood.sampleBranchSequence components");
+    auto state_input = read_native_vector_input<haskell_int>(
+        args, 3, "Likelihood.sampleBranchSequence states");
+    const auto& arg6 = args.value(6);
+    const auto& arg7 = args.value(7);
+    const auto& arg8 = args.value(8);
+    const auto& arg9 = args.value(9);
+    const auto& arg10 = args.value(10);
+    const auto& arg11 = args.value(11);
     auto parent_components = component_input.view();
     auto parent_states = state_input.view();
     if (parent_components.size() != parent_states.size())
@@ -299,18 +298,18 @@ extern "C" closure builtin_function_sampleBranchSequence(OperationArgs& Args)
 }
 
 // Sample process-parent states conditional on a child sequence while walking toward the process root.
-extern "C" closure builtin_function_sampleBranchSequenceTowardRoot(OperationArgs& Args)
+extern "C" closure value_function_sampleBranchSequenceTowardRoot(const ValueArgs& args)
 {
-    auto component_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 0, "Likelihood.sampleBranchSequenceTowardRoot components");
-    auto state_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 3, "Likelihood.sampleBranchSequenceTowardRoot states");
-    auto arg6 = Args.evaluate_slot_to_value(6);
-    auto arg7 = Args.evaluate_slot_to_value(7);
-    auto arg8 = Args.evaluate_slot_to_value(8);
-    auto arg9 = Args.evaluate_slot_to_value(9);
-    auto arg10 = Args.evaluate_slot_to_value(10);
-    auto arg11 = Args.evaluate_slot_to_value(11);
+    auto component_input = read_native_vector_input<haskell_int>(
+        args, 0, "Likelihood.sampleBranchSequenceTowardRoot components");
+    auto state_input = read_native_vector_input<haskell_int>(
+        args, 3, "Likelihood.sampleBranchSequenceTowardRoot states");
+    const auto& arg6 = args.value(6);
+    const auto& arg7 = args.value(7);
+    const auto& arg8 = args.value(8);
+    const auto& arg9 = args.value(9);
+    const auto& arg10 = args.value(10);
+    const auto& arg11 = args.value(11);
     auto child_components = component_input.view();
     auto child_states = state_input.view();
     if (child_components.size() != child_states.size())
@@ -330,12 +329,12 @@ extern "C" closure builtin_function_sampleBranchSequenceTowardRoot(OperationArgs
     return component_state_result(std::move(result));
 }
 
-extern "C" closure builtin_function_maskSequence(OperationArgs& Args)
+extern "C" closure value_function_maskSequence(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& mask = arg0.as_<Box<dynamic_bitset<>>>();
-    auto sequence_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 1, "Likelihood.maskSequence");
+    auto sequence_input = read_native_vector_input<haskell_int>(
+        args, 1, "Likelihood.maskSequence");
     auto sequence = sequence_input.view();
     object_ptr<Box<DenseVector<haskell_int>>> result(new Box<DenseVector<haskell_int>>(sequence.size()));
 
@@ -373,16 +372,16 @@ extern "C" closure value_function_simulateRootSequence(const ValueArgs& args)
     return component_state_result(std::move(sequence));
 }
 
-extern "C" closure builtin_function_simulateSequenceFrom(OperationArgs& Args)
+extern "C" closure value_function_simulateSequenceFrom(const ValueArgs& args)
 {
     auto component_input =
-        read_native_vector_input<haskell_int, ForeignDemand::use>(
-            Args, 0, "Likelihood.simulateSequenceFrom components");
-    auto state_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 3, "Likelihood.simulateSequenceFrom states");
-    auto alignment_value = Args.evaluate_slot_to_value(6);
-    auto transition_value = Args.evaluate_slot_to_value(7);
-    auto frequency_value = Args.evaluate_slot_to_value(8);
+        read_native_vector_input<haskell_int>(
+            args, 0, "Likelihood.simulateSequenceFrom components");
+    auto state_input = read_native_vector_input<haskell_int>(
+        args, 3, "Likelihood.simulateSequenceFrom states");
+    const auto& alignment_value = args.value(6);
+    const auto& transition_value = args.value(7);
+    const auto& frequency_value = args.value(8);
     auto parent_components = component_input.view();
     auto parent_states = state_input.view();
     if (parent_components.size() != parent_states.size())
@@ -427,15 +426,15 @@ extern "C" closure builtin_function_simulateSequenceFrom(OperationArgs& Args)
     return component_state_result(std::move(sequence));
 }
 
-extern "C" closure builtin_function_simulateFixedSequenceFrom(OperationArgs& Args)
+extern "C" closure value_function_simulateFixedSequenceFrom(const ValueArgs& args)
 {
     auto component_input =
-        read_native_vector_input<haskell_int, ForeignDemand::use>(
-            Args, 0, "Likelihood.simulateFixedSequenceFrom components");
-    auto state_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 3, "Likelihood.simulateFixedSequenceFrom states");
-    auto transition_value = Args.evaluate_slot_to_value(6);
-    auto frequency_value = Args.evaluate_slot_to_value(7);
+        read_native_vector_input<haskell_int>(
+            args, 0, "Likelihood.simulateFixedSequenceFrom components");
+    auto state_input = read_native_vector_input<haskell_int>(
+        args, 3, "Likelihood.simulateFixedSequenceFrom states");
+    const auto& transition_value = args.value(6);
+    const auto& frequency_value = args.value(7);
     auto parent_components = component_input.view();
     auto parent_states = state_input.view();
     if (parent_components.size() != parent_states.size())

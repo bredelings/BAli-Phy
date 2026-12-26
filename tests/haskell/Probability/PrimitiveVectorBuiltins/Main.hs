@@ -14,9 +14,9 @@ import Probability.Dist (HasPdf(pdf), IOSampleable(sampleIO))
 import Probability.Distribution.Multinomial (multinomial, multinomial_density)
 import System.IO (print)
 
-foreign import trcall "SMC:haplotype01_from_plaf_probability" builtin_haplotype01_from_plaf_probability :: U.Vector Double -> EVector Int -> Log Double
-foreign import trcall "SMC:sample_haplotype01_from_plaf" builtin_sample_haplotype01_from_plaf :: U.Vector Double -> IO (EVector Int)
-foreign import bpcall "PopGen:selfing_coalescence_probability" builtin_selfing_coalescence_probability :: Int -> Double -> Int -> Int -> NativeVector Int -> Log Double
+foreign import trcall @U "SMC:haplotype01_from_plaf_probability" builtin_haplotype01_from_plaf_probability :: U.Vector Double -> EVector Int -> Log Double
+foreign import trcall @F "SMC:sample_haplotype01_from_plaf" builtin_sample_haplotype01_from_plaf :: U.Vector Double -> IO (EVector Int)
+foreign import vcall @U "PopGen:selfing_coalescence_probability" builtin_selfing_coalescence_probability :: Int -> Double -> Int -> Int -> NativeVector Int -> Log Double
 
 -- Exercise boxed-log and primitive-vector probability boundaries without
 -- exposing their internal representations in the public list-facing interfaces.

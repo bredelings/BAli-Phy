@@ -194,15 +194,15 @@ extern "C" R::Exp simple_function_translateObservation(vector<R::Exp>& args)
         throw myexception()<<"translateObservation: object "<<a.print()<<" is not a Codons alphabet.";
 }
 
-extern "C" closure builtin_function_sequenceToTextRaw(OperationArgs& Args)
+extern "C" closure value_function_sequenceToTextRaw(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& a = *arg0.as_checked<Alphabet>();
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     auto& ambiguities = arg1.as_<Ambiguities>();
 
-    auto letter_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 2, "Alphabet.sequenceToTextRaw");
+    auto letter_input = read_native_vector_input<haskell_int>(
+        args, 2, "Alphabet.sequenceToTextRaw");
     auto letter_sequence = letter_input.view();
 
     std::string text;

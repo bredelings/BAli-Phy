@@ -1,7 +1,6 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
 //#define DEBUG_RATE_MATRIX
 #include "builtins/native-vector-input.hh"
-#include "computation/machine/args.hh"
 #include "computation/machine/value-args.hh"
 #include "sequence/alphabet.hh"
 #include "substitution/ops.hh"
@@ -42,14 +41,14 @@ closure component_state_result(ComponentStateVectors values)
 }
 
 // Decode the smap after the alphabet/database and retain the legacy pair in slot 6.
-extern "C" closure builtin_function_simpleSequenceLikelihoods(OperationArgs& Args)
+extern "C" closure value_function_simpleSequenceLikelihoods(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto smap_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 2, "LikelihoodSEV.simpleSequenceLikelihoods smap");
-    auto arg5 = Args.evaluate_slot_to_value(5);
-    auto arg6 = Args.evaluate_slot_to_value(6);
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
+    auto smap_input = read_native_vector_input<haskell_int>(
+        args, 2, "LikelihoodSEV.simpleSequenceLikelihoods smap");
+    const auto& arg5 = args.value(5);
+    const auto& arg6 = args.value(6);
 
     return substitution::simple_sequence_likelihoods2_SEV(arg6,                 // sequence/bits
 							  *arg0.as_<Alphabet>(), // alphabet
@@ -82,18 +81,18 @@ extern "C" closure value_function_peelBranchAwayFromRoot(const ValueArgs& args)
 							arg3.as_<Box<DenseMatrix<double>>>());   // WF
 }
 
-extern "C" closure builtin_function_sampleSequence(OperationArgs& Args)
+extern "C" closure value_function_sampleSequence(const ValueArgs& args)
 {
     auto component_input =
-        read_native_vector_input<haskell_int, ForeignDemand::use>(
-            Args, 0, "LikelihoodSEV.sampleSequence components");
-    auto state_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 3, "LikelihoodSEV.sampleSequence states");
-    auto arg6 = Args.evaluate_slot_to_value(6);
-    auto arg7 = Args.evaluate_slot_to_value(7);
-    auto arg8 = Args.evaluate_slot_to_value(8);
-    auto column_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 9, "LikelihoodSEV.sampleSequence columns");
+        read_native_vector_input<haskell_int>(
+            args, 0, "LikelihoodSEV.sampleSequence components");
+    auto state_input = read_native_vector_input<haskell_int>(
+        args, 3, "LikelihoodSEV.sampleSequence states");
+    const auto& arg6 = args.value(6);
+    const auto& arg7 = args.value(7);
+    const auto& arg8 = args.value(8);
+    auto column_input = read_native_vector_input<haskell_int>(
+        args, 9, "LikelihoodSEV.sampleSequence columns");
     auto parent_components = component_input.view();
     auto parent_states = state_input.view();
     auto columns = column_input.view();
@@ -112,18 +111,18 @@ extern "C" closure builtin_function_sampleSequence(OperationArgs& Args)
 }
 
 // Sample the process-parent states conditional on an already sampled process-child sequence.
-extern "C" closure builtin_function_sampleSequenceTowardRoot(OperationArgs& Args)
+extern "C" closure value_function_sampleSequenceTowardRoot(const ValueArgs& args)
 {
-    auto component_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 0, "LikelihoodSEV.sampleSequenceTowardRoot components");
-    auto state_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 3, "LikelihoodSEV.sampleSequenceTowardRoot states");
-    auto arg6 = Args.evaluate_slot_to_value(6);
-    auto arg7 = Args.evaluate_slot_to_value(7);
-    auto arg8 = Args.evaluate_slot_to_value(8);
-    auto arg9 = Args.evaluate_slot_to_value(9);
-    auto column_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 10, "LikelihoodSEV.sampleSequenceTowardRoot columns");
+    auto component_input = read_native_vector_input<haskell_int>(
+        args, 0, "LikelihoodSEV.sampleSequenceTowardRoot components");
+    auto state_input = read_native_vector_input<haskell_int>(
+        args, 3, "LikelihoodSEV.sampleSequenceTowardRoot states");
+    const auto& arg6 = args.value(6);
+    const auto& arg7 = args.value(7);
+    const auto& arg8 = args.value(8);
+    const auto& arg9 = args.value(9);
+    auto column_input = read_native_vector_input<haskell_int>(
+        args, 10, "LikelihoodSEV.sampleSequenceTowardRoot columns");
     auto child_components = component_input.view();
     auto child_states = state_input.view();
     auto columns = column_input.view();
@@ -142,13 +141,13 @@ extern "C" closure builtin_function_sampleSequenceTowardRoot(OperationArgs& Args
     return component_state_result(std::move(result));
 }
 
-extern "C" closure builtin_function_calcProb(OperationArgs& Args)
+extern "C" closure value_function_calcProb(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto arg2 = Args.evaluate_slot_to_value(2);
-    auto counts = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 3, "LikelihoodSEV.calcProb");
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
+    const auto& arg2 = args.value(2);
+    auto counts = read_native_vector_input<haskell_int>(
+        args, 3, "LikelihoodSEV.calcProb");
 
     ProbDensity Pr = substitution::calc_prob_SEV(arg0.as_<R::RVector>(),       // sequences
 						  arg1.as_<R::RVector>(),       // LCB
@@ -157,13 +156,13 @@ extern "C" closure builtin_function_calcProb(OperationArgs& Args)
     return new Box<ProbDensity>(Pr);
 }
 
-extern "C" closure builtin_function_calcProbAtRoot(OperationArgs& Args)
+extern "C" closure value_function_calcProbAtRoot(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto arg2 = Args.evaluate_slot_to_value(2);
-    auto count_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 3, "LikelihoodSEV.calcProbAtRoot");
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
+    const auto& arg2 = args.value(2);
+    auto count_input = read_native_vector_input<haskell_int>(
+        args, 3, "LikelihoodSEV.calcProbAtRoot");
     auto count_view = count_input.view();
     Eigen::Map<const DenseVector<haskell_int>> counts(
         count_view.data(), static_cast<Eigen::Index>(count_view.size()));
@@ -175,13 +174,13 @@ extern "C" closure builtin_function_calcProbAtRoot(OperationArgs& Args)
     return new Box<ProbDensity>(Pr);
 }
 
-extern "C" closure builtin_function_calcProbAtRootVariable(OperationArgs& Args)
+extern "C" closure value_function_calcProbAtRootVariable(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto arg2 = Args.evaluate_slot_to_value(2);
-    auto counts = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 3, "LikelihoodSEV.calcProbAtRootVariable");
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
+    const auto& arg2 = args.value(2);
+    auto counts = read_native_vector_input<haskell_int>(
+        args, 3, "LikelihoodSEV.calcProbAtRootVariable");
 
     ProbDensity Pr = substitution::calc_prob_at_root_variable_SEV(arg0.as_<R::RVector>(),       // sequences
 								   arg1.as_<R::RVector>(),       // LCB
@@ -191,13 +190,13 @@ extern "C" closure builtin_function_calcProbAtRootVariable(OperationArgs& Args)
 }
 
 // Collect the variable-site condition at any node while preserving the non-reversible process root.
-extern "C" closure builtin_function_calcProbVariable(OperationArgs& Args)
+extern "C" closure value_function_calcProbVariable(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto arg2 = Args.evaluate_slot_to_value(2);
-    auto counts = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 3, "LikelihoodSEV.calcProbVariable");
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
+    const auto& arg2 = args.value(2);
+    auto counts = read_native_vector_input<haskell_int>(
+        args, 3, "LikelihoodSEV.calcProbVariable");
 
     ProbDensity Pr = substitution::calc_prob_variable_SEV(arg0.as_<R::RVector>(),       // sequences
 						   arg1.as_<R::RVector>(),       // LCB
@@ -206,13 +205,13 @@ extern "C" closure builtin_function_calcProbVariable(OperationArgs& Args)
     return new Box<ProbDensity>(Pr);
 }
 
-extern "C" closure builtin_function_sampleRootSequence(OperationArgs& Args)
+extern "C" closure value_function_sampleRootSequence(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto arg2 = Args.evaluate_slot_to_value(2);
-    auto columns = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 3, "LikelihoodSEV.sampleRootSequence columns");
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
+    const auto& arg2 = args.value(2);
+    auto columns = read_native_vector_input<haskell_int>(
+        args, 3, "LikelihoodSEV.sampleRootSequence columns");
 
     auto result = substitution::sample_root_sequence_SEV(
         arg0.as_<R::RVector>(),                    // LCN

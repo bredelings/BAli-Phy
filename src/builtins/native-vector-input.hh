@@ -7,7 +7,7 @@
 #include <utility>
 
 #include "builtins/native-vector-view.hh"
-#include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include "computation/object.hh"
 
 enum class ForeignDemand
@@ -35,6 +35,14 @@ namespace native_vector_input_detail
     constexpr std::string_view element_name<double>()
     {
         return "Double";
+    }
+
+    // Temporary overload while the two multinomial operations still evaluate
+    // their probability vectors through OperationArgs.
+    template<ForeignDemand>
+    const Runtime::Exp& evaluate_slot(const ValueArgs& args, int slot)
+    {
+        return args.value(slot);
     }
 
     template<ForeignDemand Demand>
@@ -75,9 +83,9 @@ public:
     std::span<const T> view() const && = delete;
 };
 
-template<typename T, ForeignDemand Demand>
+template<typename T, ForeignDemand Demand = ForeignDemand::use>
 NativeVectorInput<T>
-read_native_vector_input(OperationArgs& args, int first_slot,
+read_native_vector_input(auto& args, int first_slot,
                          std::string_view argument_name)
 {
     static_assert(native_vector_input_detail::supported_element<T>,
@@ -91,7 +99,7 @@ read_native_vector_input(OperationArgs& args, int first_slot,
                            <<first_slot<<"): expected three slots, but operation has "
                            <<args.n_args();
 
-    auto offset_value =
+    const auto& offset_value =
         native_vector_input_detail::evaluate_slot<Demand>(args, first_slot);
     if (not offset_value.is_int())
         throw myexception()<<argument_name<<" (raw slots "<<first_slot<<".."
@@ -99,7 +107,7 @@ read_native_vector_input(OperationArgs& args, int first_slot,
                            <<first_slot;
     int offset = offset_value.as_cpp_int();
 
-    auto length_value =
+    const auto& length_value =
         native_vector_input_detail::evaluate_slot<Demand>(args, first_slot + 1);
     if (not length_value.is_int())
         throw myexception()<<argument_name<<" (raw slots "<<first_slot<<".."
@@ -107,7 +115,7 @@ read_native_vector_input(OperationArgs& args, int first_slot,
                            <<first_slot + 1;
     int length = length_value.as_cpp_int();
 
-    auto owner_value =
+    const auto& owner_value =
         native_vector_input_detail::evaluate_slot<Demand>(args, first_slot + 2);
     auto object_value = owner_value.template to<Runtime::ObjectValue>();
     object_ptr<const Box<DenseVector<T>>> owner;

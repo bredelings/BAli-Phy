@@ -18,7 +18,7 @@ import qualified Data.Vector.Unboxed as U
 import SModel.Likelihood.CLV
 
 -- peeling for connected-CLVs
-foreign import trcall "Likelihood:" simpleSequenceLikelihoods :: Alphabet -> AmbiguityDatabase -> U.Vector Int -> Int -> U.Vector Int -> CondLikes
+foreign import trcall @U "Likelihood:" simpleSequenceLikelihoods :: Alphabet -> AmbiguityDatabase -> U.Vector Int -> Int -> U.Vector Int -> CondLikes
 foreign import trcall @U "Likelihood:calcProbAtRoot" calcProbAtRoot :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> Matrix Double -> ProbDensity
 foreign import trcall @U "Likelihood:calcProb" calcProb :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> Matrix Double -> ProbDensity
 foreign import trcall @U "Likelihood:peelBranchTowardRoot" peelBranchTowardRoot :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> EVector (NativeMatrix Double) -> Matrix Double -> CondLikes
@@ -42,8 +42,8 @@ peelBranchNonEq toward nodeCLs branchCLs asIn ps rootF | toward    = peelBranchT
 -- ancestral sequence sampling for connected-CLVs
 foreign import trcall @U "Likelihood:sampleRootSequence" sampleRootSequence :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> Matrix Double -> ComponentStateSequence
 
-foreign import trcall "Likelihood:sampleBranchSequence" sampleBranchSequence :: ComponentStateSequence -> PairwiseAlignment -> EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> EVector (NativeMatrix Double) -> Matrix Double -> ComponentStateSequence
-foreign import trcall "Likelihood:sampleBranchSequenceTowardRoot" sampleBranchSequenceTowardRoot ::
+foreign import trcall @U "Likelihood:sampleBranchSequence" sampleBranchSequence :: ComponentStateSequence -> PairwiseAlignment -> EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> EVector (NativeMatrix Double) -> Matrix Double -> ComponentStateSequence
+foreign import trcall @U "Likelihood:sampleBranchSequenceTowardRoot" sampleBranchSequenceTowardRoot ::
     ComponentStateSequence -> PairwiseAlignment -> EVector CondLikes -> EVector CondLikes ->
     EVector PairwiseAlignment -> EVector (NativeMatrix Double) -> Matrix Double -> ComponentStateSequence
 

@@ -599,18 +599,18 @@ extern "C" closure builtin_function_ewens_diploid_probability(OperationArgs& Arg
 }
 
 // Pr(I|s) = \sum_t=0^\infty s^t (1-s) (1/2^t)^(L-n) (1-(1/2^t))^n
-extern "C" closure builtin_function_selfing_coalescence_probability(OperationArgs& Args)
+extern "C" closure value_function_selfing_coalescence_probability(const ValueArgs& args)
 {
     // The number of loci
-    int L = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int L = args.value(0).as_cpp_int();
 
     // The selfing rate
-    const double s = Args.evaluate_slot_to_value(1).as_double();
+    const double s = args.value(1).as_double();
 
     assert(s >= 0 and s <= 1);
 
-    auto indicator_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 2, "selfing_coalescence_probability indicators");
+    auto indicator_input = read_native_vector_input<haskell_int>(
+        args, 2, "selfing_coalescence_probability indicators");
     auto I = indicator_input.view();
     if (I.size() < static_cast<std::size_t>(L))
         throw myexception()<<"selfing_coalescence_probability: fewer indicators than loci";

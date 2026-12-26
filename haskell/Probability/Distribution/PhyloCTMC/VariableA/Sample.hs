@@ -13,7 +13,7 @@ import qualified Data.IntMap as IntMap
 -- This is imported for both FixedA and VariableA, which is ugly.
 foreign import trcall @U "Likelihood:simulateRootSequence" simulateRootSequence :: Int -> Matrix Double -> IO ComponentStateSequence
 
-foreign import trcall "Likelihood:simulateSequenceFrom" simulateSequenceFrom :: ComponentStateSequence -> PairwiseAlignment -> EVector (NativeMatrix Double) -> Matrix Double -> IO ComponentStateSequence
+foreign import trcall @U "Likelihood:simulateSequenceFrom" simulateSequenceFrom :: ComponentStateSequence -> PairwiseAlignment -> EVector (NativeMatrix Double) -> Matrix Double -> IO ComponentStateSequence
 
 sampleComponentStates rtree alignment smodel =  do
   let smodelOnTree = SModelOnTree rtree smodel

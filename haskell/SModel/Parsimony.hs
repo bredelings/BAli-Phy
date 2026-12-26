@@ -91,7 +91,7 @@ type ColumnCounts = U.Vector Int
 -- TEMPORARY EVECTOR ADAPTER: fixed parsimony still embeds boxed rows in EPairs.
 -- Remove these conversions when the raw interfaces accept unboxed rows and masks separately.
 foreign import trcall @U "Parsimony:peelMutsFixedA" peelMutsFixedARaw :: EVector (EPair (EVector Int) CBitVector) -> Alphabet -> AmbiguityDatabase -> EVector CondPars -> Matrix Int -> CondPars
-foreign import trcall "Parsimony:mutsRootFixedA" mutsRootFixedARaw :: EVector (EPair (EVector Int) CBitVector) -> Alphabet -> AmbiguityDatabase -> EVector CondPars -> Matrix Int -> U.Vector Int -> Int
+foreign import trcall @U "Parsimony:mutsRootFixedA" mutsRootFixedARaw :: EVector (EPair (EVector Int) CBitVector) -> Alphabet -> AmbiguityDatabase -> EVector CondPars -> Matrix Int -> U.Vector Int -> Int
 
 peelMutsFixedA sequences alphabet ambiguities partials costs =
     peelMutsFixedARaw (toVector $ map legacyPair sequences) alphabet ambiguities partials costs

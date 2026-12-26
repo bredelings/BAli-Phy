@@ -21,10 +21,10 @@ import qualified Data.Vector.Unboxed as U
 import SModel.Likelihood.CLV
 
 -- peeling for SEV
-foreign import trcall "LikelihoodSEV:calcProbAtRoot" calcProbAtRoot :: EVector CondLikes -> EVector CondLikes -> Matrix Double -> U.Vector Int -> ProbDensity
-foreign import trcall "LikelihoodSEV:calcProbAtRootVariable" calcProbAtRootVariable :: EVector CondLikes -> EVector CondLikes -> Matrix Double -> U.Vector Int -> ProbDensity
-foreign import trcall "LikelihoodSEV:calcProbVariable" calcProbVariable :: EVector CondLikes -> EVector CondLikes -> Matrix Double -> U.Vector Int -> ProbDensity
-foreign import trcall "LikelihoodSEV:calcProb" calcProb :: EVector CondLikes -> EVector CondLikes -> Matrix Double -> U.Vector Int -> ProbDensity
+foreign import trcall @U "LikelihoodSEV:calcProbAtRoot" calcProbAtRoot :: EVector CondLikes -> EVector CondLikes -> Matrix Double -> U.Vector Int -> ProbDensity
+foreign import trcall @U "LikelihoodSEV:calcProbAtRootVariable" calcProbAtRootVariable :: EVector CondLikes -> EVector CondLikes -> Matrix Double -> U.Vector Int -> ProbDensity
+foreign import trcall @U "LikelihoodSEV:calcProbVariable" calcProbVariable :: EVector CondLikes -> EVector CondLikes -> Matrix Double -> U.Vector Int -> ProbDensity
+foreign import trcall @U "LikelihoodSEV:calcProb" calcProb :: EVector CondLikes -> EVector CondLikes -> Matrix Double -> U.Vector Int -> ProbDensity
 foreign import trcall @U "LikelihoodSEV:peelBranchTowardRoot" peelBranchTowardRoot :: EVector CondLikes -> EVector CondLikes -> EVector (NativeMatrix Double) -> CondLikes
 foreign import trcall @U "LikelihoodSEV:peelBranchAwayFromRoot" peelBranchAwayFromRoot :: EVector CondLikes -> EVector CondLikes -> EVector (NativeMatrix Double) -> Matrix Double -> CondLikes
 
@@ -32,16 +32,16 @@ peelBranch toward nodeCLs branchCLs ps f | toward    = peelBranchTowardRoot   no
                                          | otherwise = peelBranchAwayFromRoot nodeCLs branchCLs ps f
 
 -- ancestral sequence sampling for SEV
-foreign import trcall "LikelihoodSEV:sampleRootSequence" sampleRootSequence :: EVector CondLikes -> EVector CondLikes -> Matrix Double -> U.Vector Int -> ComponentStateSequence
-foreign import trcall "LikelihoodSEV:sampleSequence" sampleSequence :: ComponentStateSequence -> EVector CondLikes -> EVector (NativeMatrix Double) -> EVector CondLikes -> U.Vector Int -> ComponentStateSequence
-foreign import trcall "LikelihoodSEV:sampleSequenceTowardRoot" sampleSequenceTowardRoot ::
+foreign import trcall @U "LikelihoodSEV:sampleRootSequence" sampleRootSequence :: EVector CondLikes -> EVector CondLikes -> Matrix Double -> U.Vector Int -> ComponentStateSequence
+foreign import trcall @U "LikelihoodSEV:sampleSequence" sampleSequence :: ComponentStateSequence -> EVector CondLikes -> EVector (NativeMatrix Double) -> EVector CondLikes -> U.Vector Int -> ComponentStateSequence
+foreign import trcall @U "LikelihoodSEV:sampleSequenceTowardRoot" sampleSequenceTowardRoot ::
     ComponentStateSequence -> EVector CondLikes -> EVector (NativeMatrix Double) ->
     EVector CondLikes -> Matrix Double -> U.Vector Int -> ComponentStateSequence
 
 -- TEMPORARY EVECTOR ADAPTER: the fixed-alignment builtin still embeds a boxed
 -- row in an EPair.
 -- Remove this wrapper when the raw interface accepts an unboxed row and mask separately.
-foreign import trcall "LikelihoodSEV:simpleSequenceLikelihoods" simpleSequenceLikelihoodsRaw :: Alphabet -> AmbiguityDatabase -> U.Vector Int -> Int -> EPair (EVector Int) CBitVector -> CondLikes
+foreign import trcall @U "LikelihoodSEV:simpleSequenceLikelihoods" simpleSequenceLikelihoodsRaw :: Alphabet -> AmbiguityDatabase -> U.Vector Int -> Int -> EPair (EVector Int) CBitVector -> CondLikes
 
 simpleSequenceLikelihoods alpha ambiguities smap nModels (sequence, mask) =
     simpleSequenceLikelihoodsRaw alpha ambiguities smap nModels

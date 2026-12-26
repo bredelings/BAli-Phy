@@ -13,8 +13,8 @@ type Panel = EVector (EVector Int)
 type Sites = EVector Int
 type ContextIndex = Int
 
-foreign import trcall "SMC:sample_haplotype01_from_plaf" builtin_sample_haplotype01_from_plaf :: U.Vector Double -> IO Haplotype
-foreign import trcall "SMC:haplotype01_from_plaf_probability" builtin_haplotype01_from_plaf_probability :: U.Vector Double -> Haplotype -> Log Double
+foreign import trcall @F "SMC:sample_haplotype01_from_plaf" builtin_sample_haplotype01_from_plaf :: U.Vector Double -> IO Haplotype
+foreign import trcall @U "SMC:haplotype01_from_plaf_probability" builtin_haplotype01_from_plaf_probability :: U.Vector Double -> Haplotype -> Log Double
 haplotype01_from_plaf_probability plaf hap =
     builtin_haplotype01_from_plaf_probability (U.fromList plaf) hap
 

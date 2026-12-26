@@ -30,7 +30,7 @@ type Sequences = [Sequence]
 mkSequence :: ESequence -> Sequence
 mkSequence s = (sequenceName s, sequenceDataRaw s)
 
-foreign import trcall "Alignment:statesToLetters" statesToLetters :: U.Vector Int -> U.Vector Int -> U.Vector Int
+foreign import trcall @U "Alignment:statesToLetters" statesToLetters :: U.Vector Int -> U.Vector Int -> U.Vector Int
 
 foreign import trcall @U "Alignment:loadSequences" loadSequencesRaw :: String -> IO (EVector ESequence)
 loadSequences :: String -> IO [Sequence]
@@ -72,7 +72,7 @@ commonTaxa files@((_, names):_)
                                ++ " files, including " ++ show first
 
 foreign import trcall @U "Alignment:getRange" getRange :: String -> Int -> U.Vector Int
-foreign import trcall "Alignment:" selectRangeRaw :: U.Vector Int -> Text -> Text
+foreign import trcall @U "Alignment:" selectRangeRaw :: U.Vector Int -> Text -> Text
 selectRange :: String -> [Sequence] -> [Sequence]
 selectRange range sequences = let maxLength = maximum [ T.length $ snd s | s <- sequences ]
                                   range' = getRange range maxLength
@@ -85,9 +85,9 @@ reorderSequences names sequences | length names /= length sequences  = error "Se
 
 getSequenceLengths sequenceData = Map.fromList [(label, U.length sequence) | (label, sequence) <- getSequences sequenceData]
 
-foreign import trcall "Likelihood:" bitmaskFromSequence :: U.Vector Int -> U.Vector Bit
-foreign import trcall "Likelihood:" stripGaps :: U.Vector Int -> U.Vector Int
-foreign import trcall "Likelihood:" maskSequence :: U.Vector Bit -> U.Vector Int -> U.Vector Int
+foreign import trcall @U "Likelihood:" bitmaskFromSequence :: U.Vector Int -> U.Vector Bit
+foreign import trcall @U "Likelihood:" stripGaps :: U.Vector Int -> U.Vector Int
+foreign import trcall @U "Likelihood:" maskSequence :: U.Vector Bit -> U.Vector Int -> U.Vector Int
 
 fastaSeq (label, seq) = T.concat [T.singleton '>', label, T.singleton '\n', seq, T.singleton '\n']
 
@@ -174,7 +174,7 @@ unalign (Aligned (CharacterData a ambiguities sequences)) =
 -- TEMPORARY EVECTOR ADAPTER: copy directly between native Int storage and the boxed rows still
 -- used by nested foreign interfaces. Delete these conversions when those interfaces accept
 -- U.Vector Int.
-foreign import trcall "NativeVector:intVectorToEVector"
+foreign import trcall @U "NativeVector:intVectorToEVector"
     toLegacySequenceVector :: U.Vector Int -> EVector Int
 
 foreign import vcall @U "NativeVector:eVectorIntToNativeVector"

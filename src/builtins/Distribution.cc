@@ -1110,18 +1110,18 @@ log_double_t CRP_pdf(const double alpha, int N, int D, std::span<const haskell_i
 // CRP(alpha,N,Delta)
 // The final argument is z, which is a list of N integers.
 
-extern "C" closure builtin_function_CRP_density(OperationArgs& Args)
+extern "C" closure value_function_CRP_density(const ValueArgs& args)
 {
-    // ?? assert(not Args.evaluate_changeables());
+    // ?? assert(not args.evaluate_changeables());
 
     //------------- 1. Get arguments alpha, N, D -----------------
-    double alpha = Args.evaluate_slot_to_value(0).as_double();
-    int N = Args.evaluate_slot_to_value(1).as_cpp_int();
-    int D = Args.evaluate_slot_to_value(2).as_cpp_int();
+    double alpha = args.value(0).as_double();
+    int N = args.value(1).as_cpp_int();
+    int D = args.value(2).as_cpp_int();
 
     //------------- 2. Get argument Z -----------------
-    auto z = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 3, "Distribution.CRP_density");
+    auto z = read_native_vector_input<haskell_int>(
+        args, 3, "Distribution.CRP_density");
 
     return { ::CRP_pdf(alpha,N,D,z.view()) };
 }

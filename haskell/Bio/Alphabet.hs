@@ -71,7 +71,7 @@ geneticCode name = geneticCodeRaw (pack_cpp_string name)
 
 standard_code = geneticCodeByNumber 1
 
-foreign import trcall "Alphabet:sequenceToTextRaw" sequenceToText :: Alphabet -> AmbiguityDatabase -> U.Vector Int -> Text
+foreign import trcall @U "Alphabet:sequenceToTextRaw" sequenceToText :: Alphabet -> AmbiguityDatabase -> U.Vector Int -> Text
 
 class HasAlphabet x where
     getAlphabet :: x -> Alphabet

@@ -138,7 +138,7 @@ Maybe we want a map from String -> EVector Int.
 That would lose the comments on the fastas though.
 -}
 
-foreign import bpcall "Alignment:select_alignment_columns" builtin_select_alignment_columns :: AlignmentMatrix -> Int -> Int -> NativeVector Int -> AlignmentMatrix
+foreign import vcall @U "Alignment:select_alignment_columns" builtin_select_alignment_columns :: AlignmentMatrix -> Int -> Int -> NativeVector Int -> AlignmentMatrix
 select_alignment_columns alignment sites =
     builtin_select_alignment_columns alignment offset count native
   where
@@ -230,7 +230,7 @@ exportAlignmentOnTree a@(AlignmentOnTree tree _ _ as) = mkNodeAlignment root (se
     where root = head $ getNodes tree
           branchAlignments edges = toVector [ mkBranchAlignment (targetNode tree e) (as IntMap.! e) (branchAlignments $ edgesAfterEdgeVector tree e) | e <- U.toList edges]
 
-foreign import trcall "Alignment:" substituteLetters :: U.Vector Int -> EVector Int -> U.Vector Int
+foreign import trcall @U "Alignment:" substituteLetters :: U.Vector Int -> EVector Int -> U.Vector Int
 
 foreign import vcall @U "Alignment:" constructPositionSequencesRaw :: NodeAlignment -> EIntMap (EVector Int)
 constructPositionSequences a = FIM.importIntMap $ constructPositionSequencesRaw $ exportAlignmentOnTree a
@@ -300,7 +300,7 @@ instance IsTree t => AncestralAlignment (AlignmentOnTree t) where
 leafAlignment tree sequenceData = observationsOnTree tree $ fmap (fmap bitmaskFromSequence) $ getSequences sequenceData
 
 foreign import trcall @U "Likelihood:" observedColumns :: U.Vector Bit -> U.Vector Int
-foreign import trcall "Likelihood:" selectComponentStates :: U.Vector Int -> ComponentStateSequence -> ComponentStateSequence
+foreign import trcall @U "Likelihood:" selectComponentStates :: U.Vector Int -> ComponentStateSequence -> ComponentStateSequence
 
 -- These uncompressed column selections depend only on the fixed observations, not the tree
 -- or sampled states. Sharing this binding avoids rebuilding selections at each logging event.

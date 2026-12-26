@@ -156,19 +156,19 @@ static unsigned triplet_hamming_distance(const Triplets& triplets, int state1, i
 
 // Decode the unboxed smap from raw slots 1..3 before reading the matrix and frequencies.
 // The alphabet remains in slot 0, while the trailing arguments move to slots 4 and 5.
-extern "C" closure builtin_function_getEquilibriumRate(OperationArgs& Args)
+extern "C" closure value_function_getEquilibriumRate(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     const alphabet& a = *arg0.as_<Alphabet>();
 
-    auto smap_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 1, "SModel.getEquilibriumRate smap");
+    auto smap_input = read_native_vector_input<haskell_int>(
+        args, 1, "SModel.getEquilibriumRate smap");
     auto smap = smap_input.view();
 
-    auto arg4 = Args.evaluate_slot_to_value(4);
+    const auto& arg4 = args.value(4);
     const DenseMatrix<double>& Q = arg4.as_<Box<DenseMatrix<double>>>();
 
-    auto pi_value = Args.evaluate_slot_to_value(5);
+    const auto& pi_value = args.value(5);
     const auto& pi = pi_value.as_<Box<DenseVector<double>>>();
 
     assert(Q.cols() == Q.rows());

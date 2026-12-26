@@ -113,10 +113,10 @@ extern "C" closure value_function_concatDoubleVectors(const ValueArgs& args)
 }
 
 // Copy one logical unboxed Int view directly into the legacy boxed runtime representation.
-extern "C" closure builtin_function_intVectorToEVector(OperationArgs& Args)
+extern "C" closure value_function_intVectorToEVector(const ValueArgs& args)
 {
-    auto input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 0, "NativeVector.intVectorToEVector");
+    auto input = read_native_vector_input<haskell_int>(
+        args, 0, "NativeVector.intVectorToEVector");
     auto values = input.view();
 
     object_ptr<R::RVector> result(new R::RVector);
@@ -217,9 +217,9 @@ extern "C" R::Exp simple_function_unsafeDoubleIndex(vector<R::Exp>& args)
 
 // Remove only the missing-character sentinel, preserving order within the logical slice.
 // Count first so the result owns exactly the retained elements, with no boxed intermediate.
-extern "C" closure builtin_function_removeMinusOnes(OperationArgs& Args)
+extern "C" closure value_function_removeMinusOnes(const ValueArgs& args)
 {
-    auto input = read_native_vector_input<haskell_int, ForeignDemand::use>(Args, 0, "NativeVector.removeMinusOnes");
+    auto input = read_native_vector_input<haskell_int>(args, 0, "NativeVector.removeMinusOnes");
     auto values = input.view();
     auto count = std::count_if(values.begin(), values.end(), [](haskell_int value) { return value != -1; });
     object_ptr<Box<DenseVector<haskell_int>>> result(new Box<DenseVector<haskell_int>>(count));

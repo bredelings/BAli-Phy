@@ -753,12 +753,12 @@ extern "C" closure value_function_getRange(const ValueArgs& args)
     return copy_to_native_int_vector(columns);
 }
 
-extern "C" closure builtin_function_selectRangeRaw(OperationArgs& Args)
+extern "C" closure value_function_selectRangeRaw(const ValueArgs& args)
 {
-    auto column_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 0, "Alignment.selectRangeRaw");
+    auto column_input = read_native_vector_input<haskell_int>(
+        args, 0, "Alignment.selectRangeRaw");
     auto columns = column_input.view();
-    auto sequence_value = Args.evaluate_slot_to_value(3);
+    const auto& sequence_value = args.value(3);
     const auto& sequence = sequence_value.as_string();
 
     std::string sequence2;
@@ -846,12 +846,12 @@ extern "C" closure value_function_sequenceDataRaw(const ValueArgs& args)
 
 // Decode two consecutive unboxed-vector groups and retain both native owners while projecting states.
 // The smap occupies raw slots 0..2 and the state sequence occupies raw slots 3..5.
-extern "C" closure builtin_function_statesToLetters(OperationArgs& Args)
+extern "C" closure value_function_statesToLetters(const ValueArgs& args)
 {
-    auto smap_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 0, "Alignment.statesToLetters smap");
-    auto state_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 3, "Alignment.statesToLetters states");
+    auto smap_input = read_native_vector_input<haskell_int>(
+        args, 0, "Alignment.statesToLetters smap");
+    auto state_input = read_native_vector_input<haskell_int>(
+        args, 3, "Alignment.statesToLetters states");
     auto smap = smap_input.view();
     auto states = state_input.view();
     int count = static_cast<int>(states.size());
@@ -920,12 +920,12 @@ extern "C" closure value_function_reorder_alignment(const ValueArgs& args)
     return A2;
 }
 
-extern "C" closure builtin_function_select_alignment_columns(OperationArgs& Args)
+extern "C" closure value_function_select_alignment_columns(const ValueArgs& args)
 {
-    auto alignment_value = Args.evaluate_slot_to_value(0);
+    const auto& alignment_value = args.value(0);
     auto& A0 = alignment_value.as_<Box<alignment>>().value();
-    auto site_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 1, "select_alignment_columns sites");
+    auto site_input = read_native_vector_input<haskell_int>(
+        args, 1, "select_alignment_columns sites");
     auto sites = site_input.view();
 
     int N = A0.n_sequences();
@@ -1054,12 +1054,12 @@ extern "C" closure value_function_constructPositionSequencesRaw(const ValueArgs&
     return construct2(nodeAlignment);
 }
 
-extern "C" closure builtin_function_substituteLetters(OperationArgs& Args)
+extern "C" closure value_function_substituteLetters(const ValueArgs& args)
 {
-    auto letter_input = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 0, "Alignment.substituteLetters");
+    auto letter_input = read_native_vector_input<haskell_int>(
+        args, 0, "Alignment.substituteLetters");
     auto letters = letter_input.view();
-    auto position_value = Args.evaluate_slot_to_value(3);
+    const auto& position_value = args.value(3);
     const auto& positions = position_value.as_<R::RVector>();
     object_ptr<Box<DenseVector<haskell_int>>> result(new Box<DenseVector<haskell_int>>(positions.size()));
     auto& row = *result;

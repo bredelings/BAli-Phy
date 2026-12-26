@@ -1,6 +1,5 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
 #include "builtins/native-vector-input.hh"
-#include "computation/machine/args.hh"
 #include "computation/machine/value-args.hh"
 #include "computation/haskell/ids.hh"
 #include "util/myexception.hh"
@@ -223,9 +222,9 @@ extern "C" closure value_function_getTsvLine(const ValueArgs& args)
 }
 
 // Encode the complete logical integer view without allocating boxed elements or filtering values.
-extern "C" closure builtin_function_encodeIntVector(OperationArgs& Args)
+extern "C" closure value_function_encodeIntVector(const ValueArgs& args)
 {
-    auto input = read_native_vector_input<haskell_int, ForeignDemand::use>(Args, 0, "Foreign.encodeIntVector");
+    auto input = read_native_vector_input<haskell_int>(args, 0, "Foreign.encodeIntVector");
     auto values = input.view();
     std::ostringstream out;
     out << "[";

@@ -15,7 +15,7 @@ import qualified Data.Vector as V
 import qualified Data.Vector.Unboxed as U
 import qualified Data.Map as Map
 
-foreign import trcall "SModel:getEquilibriumRate" getEquilibriumRateNative :: Alphabet -> U.Vector Int -> Matrix Double -> Vector Double -> Double
+foreign import trcall @U "SModel:getEquilibriumRate" getEquilibriumRateNative :: Alphabet -> U.Vector Int -> Matrix Double -> Vector Double -> Double
 
 getEquilibriumRate alphabet states rates frequencies =
     getEquilibriumRateNative alphabet states rates frequencies

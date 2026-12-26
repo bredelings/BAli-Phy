@@ -76,7 +76,7 @@ afsMixture thetas ps = AFSMixture thetas ps
 ----------------------------------------
 data SelfingCoalescence = SelfingCoalescence Int Double
 
-foreign import bpcall "PopGen:selfing_coalescence_probability" builtin_selfing_coalescence_probability :: Int -> Double -> Int -> Int -> NativeVector Int -> Log Double
+foreign import vcall @U "PopGen:selfing_coalescence_probability" builtin_selfing_coalescence_probability :: Int -> Double -> Int -> Int -> NativeVector Int -> Log Double
 selfing_coalescence_probability n_loci s indicators =
     builtin_selfing_coalescence_probability n_loci s offset count native
   where
@@ -97,7 +97,7 @@ selfing_coalescence n_loci s = SelfingCoalescence n_loci s
 
 data LiStephens2003 = LiStephens2003 (U.Vector Int) [(Double,Double,Double)]
 
-foreign import bpcall "SMC:" li_stephens_2003_composite_likelihood_raw :: Int -> Int -> NativeVector Int -> EVector (EVector Double) -> AlignmentMatrix -> Log Double
+foreign import vcall @U "SMC:" li_stephens_2003_composite_likelihood_raw :: Int -> Int -> NativeVector Int -> EVector (EVector Double) -> AlignmentMatrix -> Log Double
 
 li_stephens_2003_composite_likelihood sites rhoFunc alignment =
     li_stephens_2003_composite_likelihood_raw offset count native rhoFuncRaw alignment
