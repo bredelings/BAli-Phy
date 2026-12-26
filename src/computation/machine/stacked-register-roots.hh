@@ -2,6 +2,7 @@
 #define STACKED_REGISTER_ROOTS_HH
 
 #include <cstddef>
+#include <span>
 #include "computation/machine/graph_register.hh"
 
 // Keep registers discovered during a reduction rooted while it builds its result.
@@ -22,9 +23,15 @@ public:
         count_++;
     }
 
-    // Remove the temporary roots in stack order on normal and exceptional
-    // exits; all nested evaluator stack entries have already been removed.
-    ~stacked_register_roots()
+    // Nested evaluation can grow the stack. Borrow the roots only after it returns
+    // and until the next push or pop.
+    std::span<const int> registers() const
+    {
+        return std::span<const int>(memory_.stack).last(count_);
+    }
+
+    // Once the result is installed, these values need not stay rooted during the CALL.
+    void clear()
     {
         while(count_ > 0)
         {
@@ -32,6 +39,8 @@ public:
             count_--;
         }
     }
+
+    ~stacked_register_roots() { clear(); }
 };
 
 #endif
