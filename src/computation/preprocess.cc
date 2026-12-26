@@ -306,6 +306,30 @@ Core::Exp<> graph_normalize(FreshVarSource& source, const Core::Exp<>& E)
         std::abort();
 }
 
+// A nested e-op evaluates its operands in place. Moving all their demands ahead of the
+// arithmetic could change evaluation order, so this pass converts only flat e-ops.
+static Core::Exp<> insert_builtin_block(FreshVarSource& source, const Core::BuiltinOp<>& op)
+{
+    if (op.call_conv != "ecall") return op;
+    for (const auto& arg: op.args)
+        if (not arg.to_var() and not arg.to_constant()) return op;
+
+    Core::UseForceBlock<> block;
+    vector<Core::Var<>> binders;
+    auto body = op;
+    // Bind each occurrence separately, even when two arguments refer to the same register.
+    for (auto& arg: body.args)
+    {
+        if (not arg.to_var()) continue;
+        block.inputs.emplace_back(use_force_mode::use, arg);
+        binders.push_back(source.get_fresh_core_var("value"));
+        arg = binders.back();
+    }
+    if (binders.empty()) return op;
+    block.continuation = lambda_quantify(binders, Core::Exp<>(body));
+    return block;
+}
+
 // Graph normalization has already lifted the operands of APPLY and constructor fields
 // into variables. Only expressions at reduction boundaries receive blocks. In particular,
 // an e-op inside a scrutinee or another e-op still belongs to the enclosing reduction.
@@ -322,6 +346,8 @@ static void insert_use_force_blocks(FreshVarSource& source, Core::Exp<>& E)
                 insert_use_force_blocks(source, rhs);
         insert_use_force_blocks(source, let->body);
     }
+    else if (auto op = E.to_builtinOp())
+        E = insert_builtin_block(source, *op);
     else if (auto app = E.to_apply_modify())
     {
         // The whole application observes just the function. All arguments stay lazy.
