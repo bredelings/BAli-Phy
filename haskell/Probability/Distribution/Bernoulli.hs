@@ -5,7 +5,7 @@ where
 import Probability.Random
 import MCMC
 
-foreign import bpcall "Distribution:" sample_bernoulli_from_logs :: Double -> Double -> IO Int
+foreign import vcall @F "Distribution:" sample_bernoulli_from_logs :: Double -> Double -> IO Int
 
 -- Could we allow this to return Int, Integer, Bool, etc?
 

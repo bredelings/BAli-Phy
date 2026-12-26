@@ -35,7 +35,7 @@ crp_density alpha n d z =
       (offset, count, native) ->
           builtin_crp_density alpha n d offset count native
 
-foreign import bpcall "Distribution:sample_CRP" sample_crp_native :: Double -> Int -> Int -> IO (NativeVector Int)
+foreign import vcall @F "Distribution:sample_CRP" sample_crp_native :: Double -> Int -> Int -> IO (NativeVector Int)
 
 sample_crp alpha n d = do
     native <- sample_crp_native alpha n d

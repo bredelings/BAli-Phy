@@ -351,28 +351,28 @@ bool validate_log_probability_pair(double log_p, double log_q, const char* name)
 
 }
 
-extern "C" closure builtin_function_gamma_density(OperationArgs& Args)
+extern "C" closure value_function_gamma_density(const ValueArgs& args)
 {
-    double a1    = Args.evaluate_slot_to_value(0).as_double();
-    double a2    = Args.evaluate_slot_to_value(1).as_double();
-    double x     = Args.evaluate_slot_to_value(2).as_double();
+    double a1    = args.value(0).as_double();
+    double a2    = args.value(1).as_double();
+    double x     = args.value(2).as_double();
   
     return { gamma_pdf(x, a1, a2) };
 }
 
-extern "C" closure builtin_function_sample_gamma(OperationArgs& Args)
+extern "C" closure value_function_sample_gamma(const ValueArgs& args)
 {
-    double a1    = Args.evaluate_slot_to_value_(0).as_double();
-    double a2    = Args.evaluate_slot_to_value_(1).as_double();
+    double a1    = args.value(0).as_double();
+    double a2    = args.value(1).as_double();
   
     return { gamma(a1, a2) };
 }
 
-extern "C" closure builtin_function_gamma_quantile(OperationArgs& Args)
+extern "C" closure value_function_gamma_quantile(const ValueArgs& args)
 {
-    double a1     = Args.evaluate_slot_to_value(0).as_double();
-    double a2     = Args.evaluate_slot_to_value(1).as_double();
-    double p      = Args.evaluate_slot_to_value(2).as_double();
+    double a1     = args.value(0).as_double();
+    double a2     = args.value(1).as_double();
+    double p      = args.value(2).as_double();
 
     return { gamma_quantile(p, a1, a2) };
 }
@@ -580,11 +580,11 @@ extern "C" closure builtin_function_betaQuadratureNative(OperationArgs& Args)
     return R::RPair(node_result, weight_result);
 }
 
-extern "C" closure builtin_function_gamma_cdf(OperationArgs& Args)
+extern "C" closure value_function_gamma_cdf(const ValueArgs& args)
 {
-    double a      = Args.evaluate_slot_to_value(0).as_double();
-    double b      = Args.evaluate_slot_to_value(1).as_double();
-    double x      = Args.evaluate_slot_to_value(2).as_double();
+    double a      = args.value(0).as_double();
+    double b      = args.value(1).as_double();
+    double x      = args.value(2).as_double();
     assert(a >= 0);
     assert(b >= 0);
 
@@ -600,28 +600,28 @@ extern "C" closure builtin_function_gamma_cdf(OperationArgs& Args)
     }
 }
 
-extern "C" closure builtin_function_beta_density(OperationArgs& Args)
+extern "C" closure value_function_beta_density(const ValueArgs& args)
 {
-    double a1 = Args.evaluate_slot_to_value(0).as_double();
-    double a2 = Args.evaluate_slot_to_value(1).as_double();
-    double x  = Args.evaluate_slot_to_value(2).as_double();
+    double a1 = args.value(0).as_double();
+    double a2 = args.value(1).as_double();
+    double x  = args.value(2).as_double();
   
     return { beta_pdf(x, a1, a2) };
 }
 
-extern "C" closure builtin_function_sample_beta(OperationArgs& Args)
+extern "C" closure value_function_sample_beta(const ValueArgs& args)
 {
-    double a1 = Args.evaluate_slot_to_value_(0).as_double();
-    double a2 = Args.evaluate_slot_to_value_(1).as_double();
+    double a1 = args.value(0).as_double();
+    double a2 = args.value(1).as_double();
   
     return { beta(a1, a2) };
 }
 
-extern "C" closure builtin_function_beta_cdf(OperationArgs& Args)
+extern "C" closure value_function_beta_cdf(const ValueArgs& args)
 {
-    double a = Args.evaluate_slot_to_value(0).as_double();
-    double b = Args.evaluate_slot_to_value(1).as_double();
-    double x  = Args.evaluate_slot_to_value(2).as_double();
+    double a = args.value(0).as_double();
+    double b = args.value(1).as_double();
+    double x  = args.value(2).as_double();
     assert(a >= 0);
     assert(b >= 0);
 
@@ -638,11 +638,11 @@ extern "C" closure builtin_function_beta_cdf(OperationArgs& Args)
     }
 }
 
-extern "C" closure builtin_function_beta_quantile(OperationArgs& Args)
+extern "C" closure value_function_beta_quantile(const ValueArgs& args)
 {
-    double a1 = Args.evaluate_slot_to_value(0).as_double();
-    double a2 = Args.evaluate_slot_to_value(1).as_double();
-    double p  = Args.evaluate_slot_to_value(2).as_double();
+    double a1 = args.value(0).as_double();
+    double a2 = args.value(1).as_double();
+    double p  = args.value(2).as_double();
   
     return { beta_quantile(p, a1, a2) };
 }
@@ -657,11 +657,11 @@ extern "C" closure value_function_normal_density(const ValueArgs& args)
     return { normal_pdf(x, a1, a2) };
 }
 
-extern "C" closure builtin_function_normal_cdf(OperationArgs& Args)
+extern "C" closure value_function_normal_cdf(const ValueArgs& args)
 {
-    double mu = Args.evaluate_slot_to_value(0).as_double();
-    double sigma = Args.evaluate_slot_to_value(1).as_double();
-    double x  = Args.evaluate_slot_to_value(2).as_double();
+    double mu = args.value(0).as_double();
+    double sigma = args.value(1).as_double();
+    double x  = args.value(2).as_double();
     assert(sigma >= 0);
 
     using boost::math::normal_distribution;
@@ -686,11 +686,11 @@ extern "C" closure value_function_sample_normal(const ValueArgs& args)
     return { gaussian(a1, a2) };
 }
  
-extern "C" closure builtin_function_normal_quantile(OperationArgs& Args)
+extern "C" closure value_function_normal_quantile(const ValueArgs& args)
 {
-    double a1 = Args.evaluate_slot_to_value(0).as_double();
-    double a2 = Args.evaluate_slot_to_value(1).as_double();
-    double p  = Args.evaluate_slot_to_value(2).as_double();
+    double a1 = args.value(0).as_double();
+    double a2 = args.value(1).as_double();
+    double p  = args.value(2).as_double();
 
     return { normal_quantile(p, a1 ,a2) };
 }
@@ -743,21 +743,21 @@ extern "C" closure builtin_function_logNormalQuadratureNative(OperationArgs& Arg
     return R::RPair(node_result, weight_result);
 }
 
-extern "C" closure builtin_function_cauchy_density(OperationArgs& Args)
+extern "C" closure value_function_cauchy_density(const ValueArgs& args)
 {
-    double a1 = Args.evaluate_slot_to_value(0).as_double();
-    double a2 = Args.evaluate_slot_to_value(1).as_double();
-    double x  = Args.evaluate_slot_to_value(2).as_double();
+    double a1 = args.value(0).as_double();
+    double a2 = args.value(1).as_double();
+    double x  = args.value(2).as_double();
 
     return { cauchy_pdf(x, a1, a2) };
 }
 
 // Evaluate the Cauchy CDF with the same argument order and error handling as the Normal CDF.
-extern "C" closure builtin_function_cauchy_cdf(OperationArgs& Args)
+extern "C" closure value_function_cauchy_cdf(const ValueArgs& args)
 {
-    double m = Args.evaluate_slot_to_value(0).as_double();
-    double s = Args.evaluate_slot_to_value(1).as_double();
-    double x = Args.evaluate_slot_to_value(2).as_double();
+    double m = args.value(0).as_double();
+    double s = args.value(1).as_double();
+    double x = args.value(2).as_double();
     assert(s >= 0);
 
     using boost::math::cauchy_distribution;
@@ -774,19 +774,19 @@ extern "C" closure builtin_function_cauchy_cdf(OperationArgs& Args)
     }
 }
 
-extern "C" closure builtin_function_sample_cauchy(OperationArgs& Args)
+extern "C" closure value_function_sample_cauchy(const ValueArgs& args)
 {
-    double a1 = Args.evaluate_slot_to_value_(0).as_double();
-    double a2 = Args.evaluate_slot_to_value_(1).as_double();
+    double a1 = args.value(0).as_double();
+    double a2 = args.value(1).as_double();
 
     return { cauchy(a1, a2) };
 }
 
-extern "C" closure builtin_function_cauchy_quantile(OperationArgs& Args)
+extern "C" closure value_function_cauchy_quantile(const ValueArgs& args)
 {
-    double m = Args.evaluate_slot_to_value(0).as_double();
-    double s = Args.evaluate_slot_to_value(1).as_double();
-    double p = Args.evaluate_slot_to_value(2).as_double();
+    double m = args.value(0).as_double();
+    double s = args.value(1).as_double();
+    double p = args.value(2).as_double();
 
     return { cauchy_quantile(p, m ,s) };
 }
@@ -809,72 +809,72 @@ extern "C" closure builtin_function_dirichlet_density(OperationArgs& Args)
     return { ::dirichlet_pdf(x, n) };
 }
 
-extern "C" closure builtin_function_laplace_density(OperationArgs& Args)
+extern "C" closure value_function_laplace_density(const ValueArgs& args)
 {
-    double a1 = Args.evaluate_slot_to_value(0).as_double();
-    double a2 = Args.evaluate_slot_to_value(1).as_double();
-    double x  = Args.evaluate_slot_to_value(2).as_double();
+    double a1 = args.value(0).as_double();
+    double a2 = args.value(1).as_double();
+    double x  = args.value(2).as_double();
   
     return { ::laplace_pdf(x, a1, a2) };
 }
 
 // Evaluate the Laplace CDF with the model-language location/scale argument order.
-extern "C" closure builtin_function_laplace_cdf(OperationArgs& Args)
+extern "C" closure value_function_laplace_cdf(const ValueArgs& args)
 {
-    double m = Args.evaluate_slot_to_value(0).as_double();
-    double s = Args.evaluate_slot_to_value(1).as_double();
-    double x = Args.evaluate_slot_to_value(2).as_double();
+    double m = args.value(0).as_double();
+    double s = args.value(1).as_double();
+    double x = args.value(2).as_double();
     return { ::laplace_cdf(x, m, s) };
 }
 
 // Evaluate the Laplace quantile with the model-language location/scale argument order.
-extern "C" closure builtin_function_laplace_quantile(OperationArgs& Args)
+extern "C" closure value_function_laplace_quantile(const ValueArgs& args)
 {
-    double m = Args.evaluate_slot_to_value(0).as_double();
-    double s = Args.evaluate_slot_to_value(1).as_double();
-    double p = Args.evaluate_slot_to_value(2).as_double();
+    double m = args.value(0).as_double();
+    double s = args.value(1).as_double();
+    double p = args.value(2).as_double();
     return { ::laplace_quantile(p, m, s) };
 }
 
-extern "C" closure builtin_function_sample_laplace(OperationArgs& Args)
+extern "C" closure value_function_sample_laplace(const ValueArgs& args)
 {
-    double m = Args.evaluate_slot_to_value_(0).as_double();
-    double s = Args.evaluate_slot_to_value_(1).as_double();
+    double m = args.value(0).as_double();
+    double s = args.value(1).as_double();
   
     return { laplace(m,s) };
 }
 
-extern "C" closure builtin_function_uniform_density(OperationArgs& Args)
+extern "C" closure value_function_uniform_density(const ValueArgs& args)
 {
-    double a1 = Args.evaluate_slot_to_value(0).as_double();
-    double a2 = Args.evaluate_slot_to_value(1).as_double();
-    double x  = Args.evaluate_slot_to_value(2).as_double();
+    double a1 = args.value(0).as_double();
+    double a2 = args.value(1).as_double();
+    double x  = args.value(2).as_double();
   
     return { ::uniform_pdf(x,a1,a2) };
 }
 
 // Evaluate the continuous uniform CDF using the shared numerical implementation.
-extern "C" closure builtin_function_uniform_cdf(OperationArgs& Args)
+extern "C" closure value_function_uniform_cdf(const ValueArgs& args)
 {
-    double a = Args.evaluate_slot_to_value(0).as_double();
-    double b = Args.evaluate_slot_to_value(1).as_double();
-    double x = Args.evaluate_slot_to_value(2).as_double();
+    double a = args.value(0).as_double();
+    double b = args.value(1).as_double();
+    double x = args.value(2).as_double();
     return { ::uniform_cdf(x, a, b) };
 }
 
 // Evaluate the continuous uniform quantile using overflow-safe interpolation.
-extern "C" closure builtin_function_uniform_quantile(OperationArgs& Args)
+extern "C" closure value_function_uniform_quantile(const ValueArgs& args)
 {
-    double a = Args.evaluate_slot_to_value(0).as_double();
-    double b = Args.evaluate_slot_to_value(1).as_double();
-    double p = Args.evaluate_slot_to_value(2).as_double();
+    double a = args.value(0).as_double();
+    double b = args.value(1).as_double();
+    double p = args.value(2).as_double();
     return { ::uniform_quantile(p, a, b) };
 }
 
-extern "C" closure builtin_function_sample_uniform(OperationArgs& Args)
+extern "C" closure value_function_sample_uniform(const ValueArgs& args)
 {
-    double a1 = Args.evaluate_slot_to_value_(0).as_double();
-    double a2 = Args.evaluate_slot_to_value_(1).as_double();
+    double a1 = args.value(0).as_double();
+    double a2 = args.value(1).as_double();
 
     if (std::isfinite(a1) and std::isfinite(a2) and a1 < a2)
         return {std::lerp(a1, a2, uniform())};
@@ -888,28 +888,28 @@ extern "C" closure builtin_function_sample_uniform(OperationArgs& Args)
     return {0.0};
 }
 
-extern "C" closure builtin_function_uniform_int_density(OperationArgs& Args)
+extern "C" closure value_function_uniform_int_density(const ValueArgs& args)
 {
-    auto a1 = Args.evaluate_slot_to_value(0).as_int();
-    auto a2 = Args.evaluate_slot_to_value(1).as_int();
-    auto x  = Args.evaluate_slot_to_value(2).as_int();
+    auto a1 = args.value(0).as_int();
+    auto a2 = args.value(1).as_int();
+    auto x  = args.value(2).as_int();
 
     return { ::uniform_int_pdf(x,a1,a2) };
 }
 
 // Evaluate the inclusive integer CDF without narrowing the observation to Int.
-extern "C" closure builtin_function_uniform_int_cdf(OperationArgs& Args)
+extern "C" closure value_function_uniform_int_cdf(const ValueArgs& args)
 {
-    auto a = Args.evaluate_slot_to_value(0).as_int();
-    auto b = Args.evaluate_slot_to_value(1).as_int();
-    double x = Args.evaluate_slot_to_value(2).as_double();
+    auto a = args.value(0).as_int();
+    auto b = args.value(1).as_int();
+    double x = args.value(2).as_double();
     return { ::uniform_int_cdf(x, a, b) };
 }
 
-extern "C" closure builtin_function_sample_uniform_int(OperationArgs& Args)
+extern "C" closure value_function_sample_uniform_int(const ValueArgs& args)
 {
-    auto a1 = Args.evaluate_slot_to_value_(0).as_int();
-    auto a2 = Args.evaluate_slot_to_value_(1).as_int();
+    auto a1 = args.value(0).as_int();
+    auto a2 = args.value(1).as_int();
 
     // An empty conditional distribution still needs a representable initial value.  Its NaN
     // density makes this placeholder worse than every zero- or positive-density alternative.
@@ -919,21 +919,21 @@ extern "C" closure builtin_function_sample_uniform_int(OperationArgs& Args)
     return {::uniform_int(a1, a2)};
 }
 
-extern "C" closure builtin_function_negative_binomial_density_from_logs(OperationArgs& Args)
+extern "C" closure value_function_negative_binomial_density_from_logs(const ValueArgs& args)
 {
-    auto r = Args.evaluate_slot_to_value(0).as_int();
-    double log_p = Args.evaluate_slot_to_value(1).as_double();
-    double log_q = Args.evaluate_slot_to_value(2).as_double();
-    auto k = Args.evaluate_slot_to_value(3).as_int();
+    auto r = args.value(0).as_int();
+    double log_p = args.value(1).as_double();
+    double log_q = args.value(2).as_double();
+    auto k = args.value(3).as_int();
 
     return { ::negative_binomial_pdf_from_logs(r, log_p, log_q, k) };
 }
 
-extern "C" closure builtin_function_sample_negative_binomial_from_logs(OperationArgs& Args)
+extern "C" closure value_function_sample_negative_binomial_from_logs(const ValueArgs& args)
 {
-    auto r = Args.evaluate_slot_to_value_(0).as_int();
-    double log_p = Args.evaluate_slot_to_value_(1).as_double();
-    double log_q = Args.evaluate_slot_to_value_(2).as_double();
+    auto r = args.value(0).as_int();
+    double log_p = args.value(1).as_double();
+    double log_q = args.value(2).as_double();
 
     if (r < 0)
         throw myexception()<<"negative_binomial: the number of successes must be nonnegative, but is "<<r;
@@ -942,12 +942,12 @@ extern "C" closure builtin_function_sample_negative_binomial_from_logs(Operation
     return { negative_binomial_from_logs(r, log_p, log_q) };
 }
 
-extern "C" closure builtin_function_binomial_density_from_logs(OperationArgs& Args)
+extern "C" closure value_function_binomial_density_from_logs(const ValueArgs& args)
 {
-    auto n = Args.evaluate_slot_to_value(0).as_int();
-    double log_p = Args.evaluate_slot_to_value(1).as_double();
-    double log_q = Args.evaluate_slot_to_value(2).as_double();
-    auto k = Args.evaluate_slot_to_value(3).as_int();
+    auto n = args.value(0).as_int();
+    double log_p = args.value(1).as_double();
+    double log_q = args.value(2).as_double();
+    auto k = args.value(3).as_int();
   
     return { ::binomial_pdf_from_logs(n, log_p, log_q, k) };
 }
@@ -976,11 +976,11 @@ extern "C" closure builtin_function_multinomial_prob_density(OperationArgs& Args
     return new Box<ProbDensity>(multinomial_probability(Args));
 }
 
-extern "C" closure builtin_function_sample_binomial_from_logs(OperationArgs& Args)
+extern "C" closure value_function_sample_binomial_from_logs(const ValueArgs& args)
 {
-    auto n = Args.evaluate_slot_to_value_(0).as_int();
-    double log_p = Args.evaluate_slot_to_value_(1).as_double();
-    double log_q = Args.evaluate_slot_to_value_(2).as_double();
+    auto n = args.value(0).as_int();
+    double log_p = args.value(1).as_double();
+    double log_q = args.value(2).as_double();
 
     if (n < 0)
         throw myexception()<<"binomial: the number of trials must be nonnegative, but is "<<n;
@@ -990,10 +990,10 @@ extern "C" closure builtin_function_sample_binomial_from_logs(OperationArgs& Arg
     return { binomial_from_logs(n, log_p, log_q) };
 }
 
-extern "C" closure builtin_function_sample_bernoulli_from_logs(OperationArgs& Args)
+extern "C" closure value_function_sample_bernoulli_from_logs(const ValueArgs& args)
 {
-    double log_p = Args.evaluate_slot_to_value_(0).as_double();
-    double log_q = Args.evaluate_slot_to_value_(1).as_double();
+    double log_p = args.value(0).as_double();
+    double log_q = args.value(1).as_double();
 
     if (not validate_log_probability_pair(log_p, log_q, "bernoulli"))
         return {0};
@@ -1002,39 +1002,39 @@ extern "C" closure builtin_function_sample_bernoulli_from_logs(OperationArgs& Ar
 }
 
 // Evaluate the inclusive geometric CDF at a real-valued threshold.
-extern "C" closure builtin_function_geometric_cdf_from_logs(OperationArgs& Args)
+extern "C" closure value_function_geometric_cdf_from_logs(const ValueArgs& args)
 {
-    double log_p = Args.evaluate_slot_to_value(0).as_double();
-    double log_q = Args.evaluate_slot_to_value(1).as_double();
-    double x = Args.evaluate_slot_to_value(2).as_double();
+    double log_p = args.value(0).as_double();
+    double log_q = args.value(1).as_double();
+    double x = args.value(2).as_double();
     return { ::geometric_cdf_from_logs(log_p, log_q, x) };
 }
 
 // Evaluate the inclusive poisson CDF at a real-valued threshold.
-extern "C" closure builtin_function_poisson_cdf(OperationArgs& Args)
+extern "C" closure value_function_poisson_cdf(const ValueArgs& args)
 {
-    double mu = Args.evaluate_slot_to_value(0).as_double();
-    double x = Args.evaluate_slot_to_value(1).as_double();
+    double mu = args.value(0).as_double();
+    double x = args.value(1).as_double();
     return { ::poisson_cdf(mu, x) };
 }
 
 // Evaluate the inclusive binomial CDF at a real-valued threshold.
-extern "C" closure builtin_function_binomial_cdf_from_logs(OperationArgs& Args)
+extern "C" closure value_function_binomial_cdf_from_logs(const ValueArgs& args)
 {
-    auto n = Args.evaluate_slot_to_value(0).as_int();
-    double log_p = Args.evaluate_slot_to_value(1).as_double();
-    double log_q = Args.evaluate_slot_to_value(2).as_double();
-    double x = Args.evaluate_slot_to_value(3).as_double();
+    auto n = args.value(0).as_int();
+    double log_p = args.value(1).as_double();
+    double log_q = args.value(2).as_double();
+    double x = args.value(3).as_double();
     return { ::binomial_cdf_from_logs(n, log_p, log_q, x) };
 }
 
 // Evaluate the inclusive negative-binomial CDF at a real-valued threshold.
-extern "C" closure builtin_function_negative_binomial_cdf_from_logs(OperationArgs& Args)
+extern "C" closure value_function_negative_binomial_cdf_from_logs(const ValueArgs& args)
 {
-    auto r = Args.evaluate_slot_to_value(0).as_int();
-    double log_p = Args.evaluate_slot_to_value(1).as_double();
-    double log_q = Args.evaluate_slot_to_value(2).as_double();
-    double x = Args.evaluate_slot_to_value(3).as_double();
+    auto r = args.value(0).as_int();
+    double log_p = args.value(1).as_double();
+    double log_q = args.value(2).as_double();
+    double x = args.value(3).as_double();
     return { ::negative_binomial_cdf_from_logs(r, log_p, log_q, x) };
 }
 
@@ -1047,27 +1047,27 @@ extern "C" closure builtin_function_geometric_density(OperationArgs& Args)
     return { ::geometric_pdf(p_fail, p_success, n) };
 }
 
-extern "C" closure builtin_function_sample_geometric_from_logs(OperationArgs& Args)
+extern "C" closure value_function_sample_geometric_from_logs(const ValueArgs& args)
 {
-    double log_p = Args.evaluate_slot_to_value_(0).as_double();
-    double log_q = Args.evaluate_slot_to_value_(1).as_double();
+    double log_p = args.value(0).as_double();
+    double log_q = args.value(1).as_double();
 
     if (not validate_log_probability_pair(log_p, log_q, "geometric"))
         return {0};
     return { geometric_from_logs(log_p, log_q) };
 }
 
-extern "C" closure builtin_function_poisson_density(OperationArgs& Args)
+extern "C" closure value_function_poisson_density(const ValueArgs& args)
 {
-    double mu = Args.evaluate_slot_to_value(0).as_double();
-    auto n = Args.evaluate_slot_to_value(1).as_int();
+    double mu = args.value(0).as_double();
+    auto n = args.value(1).as_int();
   
     return { poisson_pdf(mu,n) };
 }
 
-extern "C" closure builtin_function_sample_poisson(OperationArgs& Args)
+extern "C" closure value_function_sample_poisson(const ValueArgs& args)
 {
-    double mu = Args.evaluate_slot_to_value_(0).as_double();
+    double mu = args.value(0).as_double();
 
     return { poisson(mu) };
 }
@@ -1126,14 +1126,14 @@ extern "C" closure builtin_function_CRP_density(OperationArgs& Args)
     return { ::CRP_pdf(alpha,N,D,z.view()) };
 }
 
-extern "C" closure builtin_function_sample_CRP(OperationArgs& Args)
+extern "C" closure value_function_sample_CRP(const ValueArgs& args)
 {
-    // ?? assert(not Args.evaluate_changeables());
+    // ?? assert(not args.evaluate_changeables());
 
     //------------- 1. Get arguments alpha, N, D -----------------
-    double alpha = Args.evaluate_slot_to_value_(0).as_double();
-    int N = Args.evaluate_slot_to_value_(1).as_cpp_int();
-    int D = Args.evaluate_slot_to_value_(2).as_cpp_int();
+    double alpha = args.value(0).as_double();
+    int N = args.value(1).as_cpp_int();
+    int D = args.value(2).as_cpp_int();
 
     // The entries in [0,n_seen) are the categories we've seen
     vector<int> categories = iota(N+D);

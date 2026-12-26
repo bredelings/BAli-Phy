@@ -4,10 +4,10 @@ import Probability.Random
 import MCMC
 import Compiler.RealFloat (isInfinite, isNaN)
 
-foreign import bpcall "Distribution:" uniform_cdf :: Double -> Double -> Double -> Double
-foreign import bpcall "Distribution:" uniform_quantile :: Double -> Double -> Double -> Double
-foreign import bpcall "Distribution:" uniform_density :: Double -> Double -> Double -> Log Double
-foreign import bpcall "Distribution:" sample_uniform :: Double -> Double -> IO Double
+foreign import vcall @U "Distribution:" uniform_cdf :: Double -> Double -> Double -> Double
+foreign import vcall @U "Distribution:" uniform_quantile :: Double -> Double -> Double -> Double
+foreign import vcall @U "Distribution:" uniform_density :: Double -> Double -> Double -> Log Double
+foreign import vcall @F "Distribution:" sample_uniform :: Double -> Double -> IO Double
 
 data Uniform = Uniform Double Double
 
@@ -62,9 +62,9 @@ uniform_effect l u x = do
   addMove (1/2) $ metropolisHastings $ uniformIndependenceProposal x l u
 
 ------------------------------------
-foreign import bpcall "Distribution:" uniform_int_cdf :: Int -> Int -> Double -> Double
-foreign import bpcall "Distribution:" uniform_int_density :: Int -> Int -> Int -> Log Double
-foreign import bpcall "Distribution:" sample_uniform_int :: Int -> Int -> IO Int
+foreign import vcall @U "Distribution:" uniform_int_cdf :: Int -> Int -> Double -> Double
+foreign import vcall @U "Distribution:" uniform_int_density :: Int -> Int -> Int -> Log Double
+foreign import vcall @F "Distribution:" sample_uniform_int :: Int -> Int -> IO Int
 
 data UniformInt = UniformInt Int Int
 

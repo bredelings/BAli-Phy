@@ -5,10 +5,10 @@ import MCMC
 
 ---- cauchy
 
-foreign import bpcall "Distribution:" cauchy_density :: Double -> Double -> Double -> Log Double
-foreign import bpcall "Distribution:" cauchy_cdf :: Double -> Double -> Double -> Double
-foreign import bpcall "Distribution:" cauchy_quantile :: Double -> Double -> Double -> Double
-foreign import bpcall "Distribution:" sample_cauchy :: Double -> Double -> IO Double
+foreign import vcall @U "Distribution:" cauchy_density :: Double -> Double -> Double -> Log Double
+foreign import vcall @U "Distribution:" cauchy_cdf :: Double -> Double -> Double -> Double
+foreign import vcall @U "Distribution:" cauchy_quantile :: Double -> Double -> Double -> Double
+foreign import vcall @F "Distribution:" sample_cauchy :: Double -> Double -> IO Double
 
 cauchy_bounds = realLine
 cauchy_effect x = add_move $ sliceSample x cauchy_bounds

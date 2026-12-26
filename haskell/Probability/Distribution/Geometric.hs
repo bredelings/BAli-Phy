@@ -5,9 +5,9 @@ where
 import Probability.Random
 import MCMC
 
-foreign import bpcall "Distribution:" geometric_cdf_from_logs :: Double -> Double -> Double -> Double
+foreign import vcall @U "Distribution:" geometric_cdf_from_logs :: Double -> Double -> Double -> Double
 --foreign import bpcall "Distribution:geometric_density" geometric_density :: Double -> Double -> Int -> Log Double
-foreign import bpcall "Distribution:" sample_geometric_from_logs :: Double -> Double -> IO Int
+foreign import vcall @F "Distribution:" sample_geometric_from_logs :: Double -> Double -> IO Int
 
 newtype Geometric = Geometric Prob
 

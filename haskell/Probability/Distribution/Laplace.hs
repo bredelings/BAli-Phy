@@ -3,10 +3,10 @@ module Probability.Distribution.Laplace where
 import Probability.Random
 import MCMC
 
-foreign import bpcall "Distribution:" laplace_density :: Double -> Double -> Double -> Log Double
-foreign import bpcall "Distribution:" laplace_cdf :: Double -> Double -> Double -> Double
-foreign import bpcall "Distribution:" laplace_quantile :: Double -> Double -> Double -> Double
-foreign import bpcall "Distribution:" sample_laplace  :: Double -> Double -> IO Double
+foreign import vcall @U "Distribution:" laplace_density :: Double -> Double -> Double -> Log Double
+foreign import vcall @U "Distribution:" laplace_cdf :: Double -> Double -> Double -> Double
+foreign import vcall @U "Distribution:" laplace_quantile :: Double -> Double -> Double -> Double
+foreign import vcall @F "Distribution:" sample_laplace  :: Double -> Double -> IO Double
 
 data Laplace = Laplace Double Double
 

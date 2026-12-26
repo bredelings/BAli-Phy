@@ -5,9 +5,9 @@ import MCMC
 import Probability.Distribution.List
 import Probability.Distribution.Uniform
 
-foreign import bpcall "Distribution:" poisson_cdf :: Double -> Double -> Double
-foreign import bpcall "Distribution:" poisson_density :: Double -> Int -> Log Double
-foreign import bpcall "Distribution:" sample_poisson :: Double -> IO Int
+foreign import vcall @U "Distribution:" poisson_cdf :: Double -> Double -> Double
+foreign import vcall @U "Distribution:" poisson_density :: Double -> Int -> Log Double
+foreign import vcall @F "Distribution:" sample_poisson :: Double -> IO Int
 
 newtype Poisson = Poisson Double
 
