@@ -91,7 +91,7 @@ extern "C" closure builtin_function_boxedFromList(OperationArgs& Args)
 {
     auto xs = Args.evaluate_slot_use_with_contingency(0);
     closure::Env_t elements;
-    stacked_register_roots roots(Args);
+    stacked_register_roots roots(Args.memory());
 
     // Retain each lazy head while the shared walker evaluates only the list spine.
     for_each_haskell_list_element(Args, xs, "Data.Vector.fromList",
@@ -122,7 +122,7 @@ extern "C" closure builtin_function_boxedFromListNDefault(OperationArgs& Args)
 
     int default_reg = Args.reg_for_slot(1);
     closure::Env_t elements(length, default_reg);
-    stacked_register_roots roots(Args);
+    stacked_register_roots roots(Args.memory());
     auto xs = Args.evaluate_reg_use_with_contingency(
         Args.reg_for_slot(2), length_arg.edge_contingency);
 
@@ -175,7 +175,7 @@ extern "C" closure builtin_function_boxedFromIndexedList(OperationArgs& Args)
 
     int default_reg = Args.reg_for_slot(1);
     closure::Env_t elements(length, default_reg);
-    stacked_register_roots roots(Args);
+    stacked_register_roots roots(Args.memory());
     auto xs = Args.evaluate_slot_use_with_contingency(2);
 
     while(true)
@@ -251,7 +251,7 @@ extern "C" closure builtin_function_boxedReplaceIndexed(OperationArgs& Args)
 
     // The copied base registers are local C++ state, so root each one before
     // evaluating the independently supplied association list.
-    stacked_register_roots roots(Args);
+    stacked_register_roots roots(Args.memory());
     for(int reg: elements)
         roots.add(reg);
 
@@ -332,7 +332,7 @@ extern "C" closure builtin_function_boxedAccumIndexed(OperationArgs& Args)
 
     // Root the copied base registers before association and combine evaluation
     // can grow or collect the machine heap.
-    stacked_register_roots roots(Args);
+    stacked_register_roots roots(Args.memory());
     for(int reg: elements)
         roots.add(reg);
 

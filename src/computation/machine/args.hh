@@ -155,12 +155,6 @@ public:
 
     Runtime::Exp evaluate_slot_to_value_(int);
 
-    void stack_push(int);
-
-    void stack_pop(int);
-
-    void stack_pop();
-
     // Making this virtual allows the step to be passed by the derived class.
     virtual void set_effect(int r);
 

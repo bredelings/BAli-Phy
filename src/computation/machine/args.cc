@@ -159,21 +159,6 @@ int OperationArgs::evaluate_slot_unchangeable(int slot)
     return evaluate_reg_unchangeable(reg_for_slot(slot));
 }
 
-void OperationArgs::stack_push(int r)
-{
-    M.stack_push(r);
-}
-
-void OperationArgs::stack_pop(int r)
-{
-    M.stack_pop(r);
-}
-
-void OperationArgs::stack_pop()
-{
-    M.stack_pop();
-}
-
 int OperationArgs::allocate(closure&& C)
 {
     int r = allocate_reg();

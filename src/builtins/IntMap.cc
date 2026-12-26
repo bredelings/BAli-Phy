@@ -523,7 +523,7 @@ extern "C" closure builtin_function_exportIntMap(OperationArgs& Args)
 
     // The local IntMap object is not a machine GC root, so pin all entry regs
     // while evaluating values discovered through the map.
-    stacked_register_roots roots(Args);
+    stacked_register_roots roots(Args.memory());
     for(auto& [_,reg]: map)
         roots.add(reg);
 
@@ -546,7 +546,7 @@ extern "C" closure builtin_function_toVector(OperationArgs& Args)
     object_ptr<R::RVector>  v(new R::RVector);
     // The local IntMap object is not a machine GC root, so pin all entry regs
     // while evaluating values discovered through the map.
-    stacked_register_roots roots(Args);
+    stacked_register_roots roots(Args.memory());
     for(auto& [_,reg]: map)
         roots.add(reg);
 
