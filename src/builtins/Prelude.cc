@@ -699,6 +699,8 @@ extern "C" R::Exp simple_function_isWindows(vector<R::Exp>&)
 #endif
 }
 
+// Unfinished design sketch. The old OperationArgs interface let builtins enter the evaluator.
+#if 0
 /* (ST m) >>= k
     = ST (\s ->
       case (m s) of (# new_s, r #) ->
@@ -750,3 +752,4 @@ extern "C" closure builtin_function_andThenST(OperationArgs& Args)
     // action (m s) if the results of the next action (k2 new_s) change.
     std::exit(1);
 }
+#endif
