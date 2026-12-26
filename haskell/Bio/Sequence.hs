@@ -177,7 +177,7 @@ unalign (Aligned (CharacterData a ambiguities sequences)) =
 foreign import trcall "NativeVector:intVectorToEVector"
     toLegacySequenceVector :: U.Vector Int -> EVector Int
 
-foreign import bpcall "NativeVector:eVectorIntToNativeVector"
+foreign import vcall @U "NativeVector:eVectorIntToNativeVector"
     eVectorIntToNativeVector :: EVector Int -> NativeVector Int
 
 fromLegacySequenceVector :: EVector Int -> U.Vector Int

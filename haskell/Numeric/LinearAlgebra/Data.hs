@@ -225,7 +225,7 @@ toList :: Element a => Vector a -> [a]
 toList values = mapFrom 0 (vectorSize values) $ \index ->
     vectorAtIndexNative (nativeVector values) index
 
-foreign import bpcall "Matrix:matrixToVector" matrixToVectorNative :: NativeMatrix a -> NativeVector a
+foreign import vcall @U "Matrix:matrixToVector" matrixToVectorNative :: NativeMatrix a -> NativeVector a
 
 flatten :: Element a => Matrix a -> Vector a
 flatten matrix = Vector (rows matrix * cols matrix)
@@ -235,13 +235,13 @@ toLists :: Element a => Matrix a -> [[a]]
 toLists matrix = mapFrom 0 (rows matrix) $ \i ->
     mapFrom 0 (cols matrix) $ \j -> atIndex matrix (i,j)
 
-foreign import bpcall "Matrix:reshapeVector" reshapeVectorNative :: Int -> NativeVector a -> NativeMatrix a
-foreign import bpcall "Matrix:vectorAsRow" vectorAsRowNative :: NativeVector a -> NativeMatrix a
-foreign import bpcall "Matrix:vectorAsColumn" vectorAsColumnNative :: NativeVector a -> NativeMatrix a
+foreign import vcall @U "Matrix:reshapeVector" reshapeVectorNative :: Int -> NativeVector a -> NativeMatrix a
+foreign import vcall @U "Matrix:vectorAsRow" vectorAsRowNative :: NativeVector a -> NativeMatrix a
+foreign import vcall @U "Matrix:vectorAsColumn" vectorAsColumnNative :: NativeVector a -> NativeMatrix a
 foreign import bpcall "Matrix:matrixFromRowsNative" matrixFromRowsNative :: Int -> Int -> [NativeVector a] -> NativeMatrix a
 foreign import bpcall "Matrix:matrixFromColumnsNative" matrixFromColumnsNative :: Int -> Int -> [NativeVector a] -> NativeMatrix a
-foreign import bpcall "Matrix:matrixRowNative" matrixRowNative :: Int -> NativeMatrix a -> NativeVector a
-foreign import bpcall "Matrix:matrixColumnNative" matrixColumnNative :: Int -> NativeMatrix a -> NativeVector a
+foreign import vcall @U "Matrix:matrixRowNative" matrixRowNative :: Int -> NativeMatrix a -> NativeVector a
+foreign import vcall @U "Matrix:matrixColumnNative" matrixColumnNative :: Int -> NativeMatrix a -> NativeVector a
 
 -- Reshape a vector while deriving the matrix dimensions without inspecting
 -- the native payload.
@@ -334,8 +334,8 @@ ident dimension = (dimension >< dimension)
 
 -- Fill a rectangular matrix and replace as much of its main diagonal as the
 -- supplied vector and requested dimensions permit.
-foreign import bpcall "Matrix:diagRectNative" diagRectNative :: a -> NativeVector a -> Int -> Int -> NativeMatrix a
-foreign import bpcall "Matrix:takeDiagNative" takeDiagNative :: NativeMatrix a -> NativeVector a
+foreign import vcall @U "Matrix:diagRectNative" diagRectNative :: a -> NativeVector a -> Int -> Int -> NativeMatrix a
+foreign import vcall @U "Matrix:takeDiagNative" takeDiagNative :: NativeMatrix a -> NativeVector a
 
 diagRect :: Element a => a -> Vector a -> Int -> Int -> Matrix a
 diagRect fill diagonal rowCount columnCount = Matrix rowCount columnCount
@@ -361,7 +361,7 @@ linspace count (start, end) = fromList
     [start + fromIntegral i * step | i <- [0..count-1]]
   where step = (end - start) / fromIntegral (count - 1)
 
-foreign import bpcall "Matrix:subVectorNative" subVectorNative :: Int -> Int -> NativeVector a -> NativeVector a
+foreign import vcall @U "Matrix:subVectorNative" subVectorNative :: Int -> Int -> NativeVector a -> NativeVector a
 foreign import bpcall "Matrix:joinVectorsNative" joinVectorsNative :: Int -> [NativeVector a] -> NativeVector a
 
 subVector :: Element a => Int -> Int -> Vector a -> Vector a
@@ -384,11 +384,11 @@ vjoin values = Vector total
     (joinVectorsNative total (map nativeVector values))
   where total = sum (map vectorSize values)
 
-foreign import bpcall "Matrix:subMatrixNative" subMatrixNative :: Int -> Int -> Int -> Int -> NativeMatrix a -> NativeMatrix a
-foreign import bpcall "Matrix:gatherMatrixNative" gatherMatrixNative :: NativeVector Int -> NativeVector Int -> NativeMatrix a -> NativeMatrix a
-foreign import bpcall "Matrix:joinMatricesNative" joinMatricesNative :: Int -> NativeMatrix a -> NativeMatrix a -> NativeMatrix a
-foreign import bpcall "Matrix:repmatNative" repmatNative :: NativeMatrix a -> Int -> Int -> NativeMatrix a
-foreign import bpcall "Matrix:vectorModuloNative" vectorModuloNative :: NativeVector Int -> Int -> NativeVector Int
+foreign import vcall @U "Matrix:subMatrixNative" subMatrixNative :: Int -> Int -> Int -> Int -> NativeMatrix a -> NativeMatrix a
+foreign import vcall @U "Matrix:gatherMatrixNative" gatherMatrixNative :: NativeVector Int -> NativeVector Int -> NativeMatrix a -> NativeMatrix a
+foreign import vcall @U "Matrix:joinMatricesNative" joinMatricesNative :: Int -> NativeMatrix a -> NativeMatrix a -> NativeMatrix a
+foreign import vcall @U "Matrix:repmatNative" repmatNative :: NativeMatrix a -> Int -> Int -> NativeMatrix a
+foreign import vcall @U "Matrix:vectorModuloNative" vectorModuloNative :: NativeVector Int -> Int -> NativeVector Int
 
 -- Extract a rectangular payload and record its requested shape directly.
 subMatrix :: Element a => (Int, Int) -> (Int, Int) -> Matrix a -> Matrix a
@@ -529,8 +529,8 @@ toBlocksEvery rowSize columnSize matrix
         let current = min blockSize remaining
         in current : sizes blockSize (remaining-current)
 
-foreign import bpcall "Matrix:sortVectorNative" sortVectorNative :: NativeVector a -> NativeVector a
-foreign import bpcall "Matrix:sortIndexNative" sortIndexNative :: NativeVector a -> NativeVector Int
+foreign import vcall @U "Matrix:sortVectorNative" sortVectorNative :: NativeVector a -> NativeVector a
+foreign import vcall @U "Matrix:sortIndexNative" sortIndexNative :: NativeVector a -> NativeVector Int
 
 sortVector :: (Element a, Ord a) => Vector a -> Vector a
 sortVector values = Vector (vectorSize values)
@@ -546,8 +546,8 @@ conj = id
 cmod :: (Container c a, Integral a) => a -> c a -> c a
 cmod divisor = cmap (\value -> value `mod` divisor)
 
-foreign import bpcall "Matrix:tr" transposeNative :: NativeMatrix a -> NativeMatrix a
-foreign import bpcall "Matrix:scale" scaleNative :: a -> NativeMatrix a -> NativeMatrix a
+foreign import vcall @U "Matrix:tr" transposeNative :: NativeMatrix a -> NativeMatrix a
+foreign import vcall @U "Matrix:scale" scaleNative :: a -> NativeMatrix a -> NativeMatrix a
 
 tr :: Element a => Matrix a -> Matrix a
 tr matrix = Matrix (cols matrix) (rows matrix)
@@ -557,23 +557,23 @@ scale :: Element a => a -> Matrix a -> Matrix a
 scale factor matrix = Matrix (rows matrix) (cols matrix)
     (scaleNative factor (nativeMatrix matrix))
 
-foreign import bpcall "Matrix:vector_elementwise_multiply" vectorMultiplyNative :: NativeVector a -> NativeVector a -> NativeVector a
-foreign import bpcall "Matrix:vector_elementwise_add" vectorAddNative :: NativeVector a -> NativeVector a -> NativeVector a
-foreign import bpcall "Matrix:vector_elementwise_sub" vectorSubtractNative :: NativeVector a -> NativeVector a -> NativeVector a
-foreign import bpcall "Matrix:vector_abs" vectorAbsNative :: NativeVector a -> NativeVector a
-foreign import bpcall "Matrix:vector_negate" vectorNegateNative :: NativeVector a -> NativeVector a
-foreign import bpcall "Matrix:vector_signum" vectorSignumNative :: NativeVector a -> NativeVector a
+foreign import vcall @U "Matrix:vector_elementwise_multiply" vectorMultiplyNative :: NativeVector a -> NativeVector a -> NativeVector a
+foreign import vcall @U "Matrix:vector_elementwise_add" vectorAddNative :: NativeVector a -> NativeVector a -> NativeVector a
+foreign import vcall @U "Matrix:vector_elementwise_sub" vectorSubtractNative :: NativeVector a -> NativeVector a -> NativeVector a
+foreign import vcall @U "Matrix:vector_abs" vectorAbsNative :: NativeVector a -> NativeVector a
+foreign import vcall @U "Matrix:vector_negate" vectorNegateNative :: NativeVector a -> NativeVector a
+foreign import vcall @U "Matrix:vector_signum" vectorSignumNative :: NativeVector a -> NativeVector a
 foreign import ecall "Matrix:dotNative" dotNative :: NativeVector a -> NativeVector a -> a
-foreign import bpcall "Matrix:matrixVectorNative" matrixVectorNative :: NativeMatrix a -> NativeVector a -> NativeVector a
-foreign import bpcall "Matrix:vectorMatrixNative" vectorMatrixNative :: NativeVector a -> NativeMatrix a -> NativeVector a
-foreign import bpcall "Matrix:outerNative" outerNative :: NativeVector a -> NativeVector a -> NativeMatrix a
-foreign import bpcall "Matrix:elementwise_multiply" matrixMultiplyElementsNative :: NativeMatrix a -> NativeMatrix a -> NativeMatrix a
-foreign import bpcall "Matrix:elementwise_add" matrixAddNative :: NativeMatrix a -> NativeMatrix a -> NativeMatrix a
-foreign import bpcall "Matrix:elementwise_sub" matrixSubtractNative :: NativeMatrix a -> NativeMatrix a -> NativeMatrix a
-foreign import bpcall "Matrix:mat_mult" matrixProductNative :: NativeMatrix a -> NativeMatrix a -> NativeMatrix a
-foreign import bpcall "Matrix:mat_abs" matrixAbsNative :: NativeMatrix a -> NativeMatrix a
-foreign import bpcall "Matrix:mat_negate" matrixNegateNative :: NativeMatrix a -> NativeMatrix a
-foreign import bpcall "Matrix:mat_signum" matrixSignumNative :: NativeMatrix a -> NativeMatrix a
+foreign import vcall @U "Matrix:matrixVectorNative" matrixVectorNative :: NativeMatrix a -> NativeVector a -> NativeVector a
+foreign import vcall @U "Matrix:vectorMatrixNative" vectorMatrixNative :: NativeVector a -> NativeMatrix a -> NativeVector a
+foreign import vcall @U "Matrix:outerNative" outerNative :: NativeVector a -> NativeVector a -> NativeMatrix a
+foreign import vcall @U "Matrix:elementwise_multiply" matrixMultiplyElementsNative :: NativeMatrix a -> NativeMatrix a -> NativeMatrix a
+foreign import vcall @U "Matrix:elementwise_add" matrixAddNative :: NativeMatrix a -> NativeMatrix a -> NativeMatrix a
+foreign import vcall @U "Matrix:elementwise_sub" matrixSubtractNative :: NativeMatrix a -> NativeMatrix a -> NativeMatrix a
+foreign import vcall @U "Matrix:mat_mult" matrixProductNative :: NativeMatrix a -> NativeMatrix a -> NativeMatrix a
+foreign import vcall @U "Matrix:mat_abs" matrixAbsNative :: NativeMatrix a -> NativeMatrix a
+foreign import vcall @U "Matrix:mat_negate" matrixNegateNative :: NativeMatrix a -> NativeMatrix a
+foreign import vcall @U "Matrix:mat_signum" matrixSignumNative :: NativeMatrix a -> NativeMatrix a
 
 vector_elementwise_multiply :: Vector a -> Vector a -> Vector a
 vector_elementwise_multiply = binaryVector vectorMultiplyNative

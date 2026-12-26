@@ -3,6 +3,7 @@
 #include "builtins/native-vector-input.hh"
 #include "computation/haskell/ids.hh"
 #include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include "util/dense-matrix.hh"
 #include "util/myexception.hh"
 
@@ -200,9 +201,9 @@ extern "C" closure builtin_function_intVectorToEVector(OperationArgs& Args)
 }
 
 // Copy a legacy boxed Int vector directly into contiguous native storage.
-extern "C" closure builtin_function_eVectorIntToNativeVector(OperationArgs& Args)
+extern "C" closure value_function_eVectorIntToNativeVector(const ValueArgs& args)
 {
-    auto value = Args.evaluate_slot_to_value(0);
+    const auto& value = args.value(0);
     const auto& values = value.as_checked<R::RVector>();
     if (values.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
         throw myexception()<<"NativeVector.eVectorIntToNativeVector: vector length exceeds the native indexing limit";

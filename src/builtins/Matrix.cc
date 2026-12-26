@@ -2,6 +2,7 @@
 //#define DEBUG_RATE_MATRIX
 #include "builtins/haskell-list-input.hh"
 #include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include "math/exponential.hh"
 #include "sequence/alphabet.hh"
 #include "sequence/doublets.hh"
@@ -836,12 +837,12 @@ extern "C" closure builtin_function_matrixKonstNative(OperationArgs& Args)
 }
 
 // Construct a filled matrix with a native main diagonal.
-extern "C" closure builtin_function_diagRectNative(OperationArgs& Args)
+extern "C" closure value_function_diagRectNative(const ValueArgs& args)
 {
-    auto fill = Args.evaluate_slot_to_value(0);
-    auto diagonal = Args.evaluate_slot_to_value(1);
-    int rows = Args.evaluate_slot_to_value(2).as_cpp_int();
-    int columns = Args.evaluate_slot_to_value(3).as_cpp_int();
+    const auto& fill = args.value(0);
+    const auto& diagonal = args.value(1);
+    int rows = args.value(2).as_cpp_int();
+    int columns = args.value(3).as_cpp_int();
     return visit_numeric_vector(diagonal, [&](const auto& native) {
         using T = typename std::decay_t<decltype(native)>::Scalar;
         return diagonal_matrix(native, matrix_scalar<T>(fill), rows, columns);
@@ -849,9 +850,9 @@ extern "C" closure builtin_function_diagRectNative(OperationArgs& Args)
 }
 
 // Extract a native matrix's main diagonal.
-extern "C" closure builtin_function_takeDiagNative(OperationArgs& Args)
+extern "C" closure value_function_takeDiagNative(const ValueArgs& args)
 {
-    auto matrix = Args.evaluate_slot_to_value(0);
+    const auto& matrix = args.value(0);
     return visit_matrix(matrix, [](const auto& native) {
         return matrix_diagonal(native);
     });
@@ -956,28 +957,28 @@ extern "C" R::Exp simple_function_dotNative(vector<R::Exp>& args)
 }
 
 // Reshape either supported native vector into a row-major matrix.
-extern "C" closure builtin_function_reshapeVector(OperationArgs& Args)
+extern "C" closure value_function_reshapeVector(const ValueArgs& args)
 {
-    int columns = Args.evaluate_slot_to_value(0).as_cpp_int();
-    auto value = Args.evaluate_slot_to_value(1);
+    int columns = args.value(0).as_cpp_int();
+    const auto& value = args.value(1);
     return visit_numeric_vector(value, [columns](const auto& vector_value) {
         return reshape_vector(vector_value, columns);
     });
 }
 
 // Convert either supported native vector into a one-row matrix.
-extern "C" closure builtin_function_vectorAsRow(OperationArgs& Args)
+extern "C" closure value_function_vectorAsRow(const ValueArgs& args)
 {
-    auto value = Args.evaluate_slot_to_value(0);
+    const auto& value = args.value(0);
     return visit_numeric_vector(value, [](const auto& vector_value) {
         return vector_as_matrix(vector_value, true);
     });
 }
 
 // Convert either supported native vector into a one-column matrix.
-extern "C" closure builtin_function_vectorAsColumn(OperationArgs& Args)
+extern "C" closure value_function_vectorAsColumn(const ValueArgs& args)
 {
-    auto value = Args.evaluate_slot_to_value(0);
+    const auto& value = args.value(0);
     return visit_numeric_vector(value, [](const auto& vector_value) {
         return vector_as_matrix(vector_value, false);
     });
@@ -996,31 +997,31 @@ extern "C" closure builtin_function_matrixFromColumnsNative(OperationArgs& Args)
 }
 
 // Extract one matrix row as an independent native vector.
-extern "C" closure builtin_function_matrixRowNative(OperationArgs& Args)
+extern "C" closure value_function_matrixRowNative(const ValueArgs& args)
 {
-    int index = Args.evaluate_slot_to_value(0).as_cpp_int();
-    auto matrix = Args.evaluate_slot_to_value(1);
+    int index = args.value(0).as_cpp_int();
+    const auto& matrix = args.value(1);
     return visit_matrix(matrix, [index](const auto& native) {
         return matrix_vector_at(native, index, true);
     });
 }
 
 // Extract one matrix column as an independent native vector.
-extern "C" closure builtin_function_matrixColumnNative(OperationArgs& Args)
+extern "C" closure value_function_matrixColumnNative(const ValueArgs& args)
 {
-    int index = Args.evaluate_slot_to_value(0).as_cpp_int();
-    auto matrix = Args.evaluate_slot_to_value(1);
+    int index = args.value(0).as_cpp_int();
+    const auto& matrix = args.value(1);
     return visit_matrix(matrix, [index](const auto& native) {
         return matrix_vector_at(native, index, false);
     });
 }
 
 // Extract a contiguous segment from either native vector representation.
-extern "C" closure builtin_function_subVectorNative(OperationArgs& Args)
+extern "C" closure value_function_subVectorNative(const ValueArgs& args)
 {
-    int start = Args.evaluate_slot_to_value(0).as_cpp_int();
-    int count = Args.evaluate_slot_to_value(1).as_cpp_int();
-    auto value = Args.evaluate_slot_to_value(2);
+    int start = args.value(0).as_cpp_int();
+    int count = args.value(1).as_cpp_int();
+    const auto& value = args.value(2);
     return visit_numeric_vector(value, [start, count](const auto& vector) {
         return slice_vector(vector, start, count);
     });
@@ -1033,37 +1034,37 @@ extern "C" closure builtin_function_joinVectorsNative(OperationArgs& Args)
 }
 
 // Extract a rectangular Eigen block from either matrix representation.
-extern "C" closure builtin_function_subMatrixNative(OperationArgs& Args)
+extern "C" closure value_function_subMatrixNative(const ValueArgs& args)
 {
-    int first_row = Args.evaluate_slot_to_value(0).as_cpp_int();
-    int first_column = Args.evaluate_slot_to_value(1).as_cpp_int();
-    int row_count = Args.evaluate_slot_to_value(2).as_cpp_int();
-    int column_count = Args.evaluate_slot_to_value(3).as_cpp_int();
-    auto value = Args.evaluate_slot_to_value(4);
+    int first_row = args.value(0).as_cpp_int();
+    int first_column = args.value(1).as_cpp_int();
+    int row_count = args.value(2).as_cpp_int();
+    int column_count = args.value(3).as_cpp_int();
+    const auto& value = args.value(4);
     return visit_matrix(value, [=](const auto& matrix) {
         return slice_matrix(matrix, first_row, first_column, row_count, column_count);
     });
 }
 
 // Gather rows and columns selected by native integer index vectors.
-extern "C" closure builtin_function_gatherMatrixNative(OperationArgs& Args)
+extern "C" closure value_function_gatherMatrixNative(const ValueArgs& args)
 {
-    auto row_value = Args.evaluate_slot_to_value(0);
+    const auto& row_value = args.value(0);
     const auto& row_indices = row_value.as_<Box<DenseVector<haskell_int>>>();
-    auto column_value = Args.evaluate_slot_to_value(1);
+    const auto& column_value = args.value(1);
     const auto& column_indices = column_value.as_<Box<DenseVector<haskell_int>>>();
-    auto matrix_value = Args.evaluate_slot_to_value(2);
+    const auto& matrix_value = args.value(2);
     return visit_matrix(matrix_value, [&](const auto& matrix) {
         return gather_matrix(matrix, row_indices, column_indices);
     });
 }
 
 // Concatenate matrices horizontally or vertically with singleton expansion.
-extern "C" closure builtin_function_joinMatricesNative(OperationArgs& Args)
+extern "C" closure value_function_joinMatricesNative(const ValueArgs& args)
 {
-    bool horizontally = Args.evaluate_slot_to_value(0).as_int();
-    auto first = Args.evaluate_slot_to_value(1);
-    auto second = Args.evaluate_slot_to_value(2);
+    bool horizontally = args.value(0).as_int();
+    const auto& first = args.value(1);
+    const auto& second = args.value(2);
     return visit_same_matrix_pair(first, second, [horizontally](const auto& native_first,
                                                                const auto& native_second) {
         return join_matrices(native_first, native_second, horizontally);
@@ -1071,11 +1072,11 @@ extern "C" closure builtin_function_joinMatricesNative(OperationArgs& Args)
 }
 
 // Repeat a matrix by whole row and column blocks.
-extern "C" closure builtin_function_repmatNative(OperationArgs& Args)
+extern "C" closure value_function_repmatNative(const ValueArgs& args)
 {
-    auto matrix_value = Args.evaluate_slot_to_value(0);
-    int row_repeats = Args.evaluate_slot_to_value(1).as_cpp_int();
-    int column_repeats = Args.evaluate_slot_to_value(2).as_cpp_int();
+    const auto& matrix_value = args.value(0);
+    int row_repeats = args.value(1).as_cpp_int();
+    int column_repeats = args.value(2).as_cpp_int();
     return visit_matrix(matrix_value, [=](const auto& matrix) {
         return repeat_matrix(matrix, row_repeats, column_repeats);
     });
@@ -1189,10 +1190,10 @@ extern "C" R::Exp simple_function_matrixMaxIndex(vector<R::Exp>& args)
 }
 
 // Scale every matrix element without changing its native representation.
-extern "C" closure builtin_function_scale(OperationArgs& Args)
+extern "C" closure value_function_scale(const ValueArgs& args)
 {
-    auto factor = Args.evaluate_slot_to_value(0);
-    auto matrix_value = Args.evaluate_slot_to_value(1);
+    const auto& factor = args.value(0);
+    const auto& matrix_value = args.value(1);
     // Convert the factor according to the matrix representation selected at runtime.
     return visit_matrix(matrix_value, [&factor](const auto& native_matrix) {
         using T = std::remove_cvref_t<decltype(native_matrix(0,0))>;
@@ -1202,10 +1203,10 @@ extern "C" closure builtin_function_scale(OperationArgs& Args)
 }
 
 // Multiply vectors elementwise with singleton broadcasting.
-extern "C" closure builtin_function_vector_elementwise_multiply(OperationArgs& Args)
+extern "C" closure value_function_vector_elementwise_multiply(const ValueArgs& args)
 {
-    auto vector1 = Args.evaluate_slot_to_value(0);
-    auto vector2 = Args.evaluate_slot_to_value(1);
+    const auto& vector1 = args.value(0);
+    const auto& vector2 = args.value(1);
     // Apply multiplication after dispatching the common native representation.
     return visit_same_numeric_vector_pair(vector1, vector2, [](const auto& native1, const auto& native2) {
         return zip_vectors(native1, native2, "vector multiply",
@@ -1214,10 +1215,10 @@ extern "C" closure builtin_function_vector_elementwise_multiply(OperationArgs& A
 }
 
 // Add vectors elementwise with singleton broadcasting.
-extern "C" closure builtin_function_vector_elementwise_add(OperationArgs& Args)
+extern "C" closure value_function_vector_elementwise_add(const ValueArgs& args)
 {
-    auto vector1 = Args.evaluate_slot_to_value(0);
-    auto vector2 = Args.evaluate_slot_to_value(1);
+    const auto& vector1 = args.value(0);
+    const auto& vector2 = args.value(1);
     // Apply addition after dispatching the common native representation.
     return visit_same_numeric_vector_pair(vector1, vector2, [](const auto& native1, const auto& native2) {
         return zip_vectors(native1, native2, "vector add",
@@ -1226,10 +1227,10 @@ extern "C" closure builtin_function_vector_elementwise_add(OperationArgs& Args)
 }
 
 // Subtract vectors elementwise with singleton broadcasting.
-extern "C" closure builtin_function_vector_elementwise_sub(OperationArgs& Args)
+extern "C" closure value_function_vector_elementwise_sub(const ValueArgs& args)
 {
-    auto vector1 = Args.evaluate_slot_to_value(0);
-    auto vector2 = Args.evaluate_slot_to_value(1);
+    const auto& vector1 = args.value(0);
+    const auto& vector2 = args.value(1);
     // Apply subtraction after dispatching the common native representation.
     return visit_same_numeric_vector_pair(vector1, vector2, [](const auto& native1, const auto& native2) {
         return zip_vectors(native1, native2, "vector subtract",
@@ -1238,9 +1239,9 @@ extern "C" closure builtin_function_vector_elementwise_sub(OperationArgs& Args)
 }
 
 // Negate every vector element without changing its native representation.
-extern "C" closure builtin_function_vector_negate(OperationArgs& Args)
+extern "C" closure value_function_vector_negate(const ValueArgs& args)
 {
-    auto vector_value = Args.evaluate_slot_to_value(0);
+    const auto& vector_value = args.value(0);
     // Map the unary operation after dispatching the native representation.
     return visit_numeric_vector(vector_value, [](const auto& native_vector) {
         return map_vector(native_vector, [](auto element) { return -element; });
@@ -1258,9 +1259,9 @@ T scalar_abs(T x)
 }
 
 // Take the absolute value of every vector element.
-extern "C" closure builtin_function_vector_abs(OperationArgs& Args)
+extern "C" closure value_function_vector_abs(const ValueArgs& args)
 {
-    auto vector_value = Args.evaluate_slot_to_value(0);
+    const auto& vector_value = args.value(0);
     // Map the unary operation after dispatching the native representation.
     return visit_numeric_vector(vector_value, [](const auto& native_vector) {
         return map_vector(native_vector, [](auto element) { return scalar_abs(element); });
@@ -1268,9 +1269,9 @@ extern "C" closure builtin_function_vector_abs(OperationArgs& Args)
 }
 
 // Map vector elements to -1, 0, or 1 without changing representation.
-extern "C" closure builtin_function_vector_signum(OperationArgs& Args)
+extern "C" closure value_function_vector_signum(const ValueArgs& args)
 {
-    auto vector_value = Args.evaluate_slot_to_value(0);
+    const auto& vector_value = args.value(0);
     // Map the unary operation after dispatching the native representation.
     return visit_numeric_vector(vector_value, [](const auto& native_vector) {
         return map_vector(native_vector, [](auto element) {
@@ -1280,36 +1281,36 @@ extern "C" closure builtin_function_vector_signum(OperationArgs& Args)
 }
 
 // Sort either supported native vector representation stably.
-extern "C" closure builtin_function_sortVectorNative(OperationArgs& Args)
+extern "C" closure value_function_sortVectorNative(const ValueArgs& args)
 {
-    auto value = Args.evaluate_slot_to_value(0);
+    const auto& value = args.value(0);
     return visit_numeric_vector(value, [](const auto& native) {
         return sort_vector(native);
     });
 }
 
 // Compute stable sorted indices for either native vector representation.
-extern "C" closure builtin_function_sortIndexNative(OperationArgs& Args)
+extern "C" closure value_function_sortIndexNative(const ValueArgs& args)
 {
-    auto value = Args.evaluate_slot_to_value(0);
+    const auto& value = args.value(0);
     return visit_numeric_vector(value, [](const auto& native) {
         return sort_index(native);
     });
 }
 
 // Wrap native integer indices into a positive cyclic extent.
-extern "C" closure builtin_function_vectorModuloNative(OperationArgs& Args)
+extern "C" closure value_function_vectorModuloNative(const ValueArgs& args)
 {
-    auto value = Args.evaluate_slot_to_value(0);
-    haskell_int divisor = Args.evaluate_slot_to_value(1).as_int();
+    const auto& value = args.value(0);
+    haskell_int divisor = args.value(1).as_int();
     return modulo_vector(value.as_<Box<DenseVector<haskell_int>>>(), divisor);
 }
 
 // Multiply a matrix by a vector after dispatching their shared representation.
-extern "C" closure builtin_function_matrixVectorNative(OperationArgs& Args)
+extern "C" closure value_function_matrixVectorNative(const ValueArgs& args)
 {
-    auto matrix_value = Args.evaluate_slot_to_value(0);
-    auto vector_value = Args.evaluate_slot_to_value(1);
+    const auto& matrix_value = args.value(0);
+    const auto& vector_value = args.value(1);
     // Evaluate the typed product after representation dispatch.
     return visit_same_matrix_vector_pair(matrix_value, vector_value,
         [](const auto& matrix, const auto& vector) {
@@ -1318,10 +1319,10 @@ extern "C" closure builtin_function_matrixVectorNative(OperationArgs& Args)
 }
 
 // Multiply a vector by a matrix after dispatching their shared representation.
-extern "C" closure builtin_function_vectorMatrixNative(OperationArgs& Args)
+extern "C" closure value_function_vectorMatrixNative(const ValueArgs& args)
 {
-    auto vector_value = Args.evaluate_slot_to_value(0);
-    auto matrix_value = Args.evaluate_slot_to_value(1);
+    const auto& vector_value = args.value(0);
+    const auto& matrix_value = args.value(1);
     // Reverse the dispatch arguments while preserving the public operand order.
     return visit_same_matrix_vector_pair(matrix_value, vector_value,
         [](const auto& matrix, const auto& vector) {
@@ -1330,10 +1331,10 @@ extern "C" closure builtin_function_vectorMatrixNative(OperationArgs& Args)
 }
 
 // Form the outer product of two vectors with the same native scalar type.
-extern "C" closure builtin_function_outerNative(OperationArgs& Args)
+extern "C" closure value_function_outerNative(const ValueArgs& args)
 {
-    auto vector1 = Args.evaluate_slot_to_value(0);
-    auto vector2 = Args.evaluate_slot_to_value(1);
+    const auto& vector1 = args.value(0);
+    const auto& vector2 = args.value(1);
     // Evaluate the typed outer product after representation dispatch.
     return visit_same_numeric_vector_pair(vector1, vector2,
         [](const auto& native1, const auto& native2) {
@@ -1341,29 +1342,29 @@ extern "C" closure builtin_function_outerNative(OperationArgs& Args)
         });
 }
 
-extern "C" closure builtin_function_elementwise_multiply(OperationArgs& Args)
+extern "C" closure value_function_elementwise_multiply(const ValueArgs& args)
 {
-    auto matrix1 = Args.evaluate_slot_to_value(0);
-    auto matrix2 = Args.evaluate_slot_to_value(1);
+    const auto& matrix1 = args.value(0);
+    const auto& matrix2 = args.value(1);
     return visit_same_matrix_pair(matrix1, matrix2, [](const auto& native1, const auto& native2) {
         return zip_matrices(native1, native2, "elementwise-multiply",
                             [](auto element1, auto element2) { return element1 * element2; });
     });
 }
 
-extern "C" closure builtin_function_mat_mult(OperationArgs& Args)
+extern "C" closure value_function_mat_mult(const ValueArgs& args)
 {
-    auto matrix1 = Args.evaluate_slot_to_value(0);
-    auto matrix2 = Args.evaluate_slot_to_value(1);
+    const auto& matrix1 = args.value(0);
+    const auto& matrix2 = args.value(1);
     return visit_same_matrix_pair(matrix1, matrix2, [](const auto& native1, const auto& native2) {
         return multiply_matrices(native1, native2);
     });
 }
 
-extern "C" closure builtin_function_elementwise_add(OperationArgs& Args)
+extern "C" closure value_function_elementwise_add(const ValueArgs& args)
 {
-    auto matrix1 = Args.evaluate_slot_to_value(0);
-    auto matrix2 = Args.evaluate_slot_to_value(1);
+    const auto& matrix1 = args.value(0);
+    const auto& matrix2 = args.value(1);
     return visit_same_matrix_pair(matrix1, matrix2, [](const auto& native1, const auto& native2) {
         return zip_matrices(native1, native2, "add",
                             [](auto element1, auto element2) { return element1 + element2; });
@@ -1371,36 +1372,36 @@ extern "C" closure builtin_function_elementwise_add(OperationArgs& Args)
 }
 
 
-extern "C" closure builtin_function_elementwise_sub(OperationArgs& Args)
+extern "C" closure value_function_elementwise_sub(const ValueArgs& args)
 {
-    auto matrix1 = Args.evaluate_slot_to_value(0);
-    auto matrix2 = Args.evaluate_slot_to_value(1);
+    const auto& matrix1 = args.value(0);
+    const auto& matrix2 = args.value(1);
     return visit_same_matrix_pair(matrix1, matrix2, [](const auto& native1, const auto& native2) {
         return zip_matrices(native1, native2, "subtract",
                             [](auto element1, auto element2) { return element1 - element2; });
     });
 }
 
-extern "C" closure builtin_function_mat_negate(OperationArgs& Args)
+extern "C" closure value_function_mat_negate(const ValueArgs& args)
 {
-    auto matrix_value = Args.evaluate_slot_to_value(0);
+    const auto& matrix_value = args.value(0);
     return visit_matrix(matrix_value, [](const auto& native_matrix) {
         return map_matrix(native_matrix, [](auto element) { return -element; });
     });
 }
 
-extern "C" closure builtin_function_mat_abs(OperationArgs& Args)
+extern "C" closure value_function_mat_abs(const ValueArgs& args)
 {
-    auto matrix_value = Args.evaluate_slot_to_value(0);
+    const auto& matrix_value = args.value(0);
     return visit_matrix(matrix_value, [](const auto& native_matrix) {
         return map_matrix(native_matrix, [](auto element) { return scalar_abs(element); });
     });
 }
 
 
-extern "C" closure builtin_function_mat_signum(OperationArgs& Args)
+extern "C" closure value_function_mat_signum(const ValueArgs& args)
 {
-    auto matrix_value = Args.evaluate_slot_to_value(0);
+    const auto& matrix_value = args.value(0);
     // Preserve the native representation while mapping values to -1, 0, or 1.
     return visit_matrix(matrix_value, [](const auto& native_matrix) {
         return map_matrix(native_matrix, [](auto element) {
@@ -1718,18 +1719,18 @@ extern "C" closure builtin_function_lExpRaw(OperationArgs& Args)
 
 
 // Transpose either native matrix representation.
-extern "C" closure builtin_function_tr(OperationArgs& Args)
+extern "C" closure value_function_tr(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     return visit_matrix(arg0, [](const auto& native_matrix) {
         return transpose_matrix(native_matrix);
     });
 }
 
 // Flatten either supported matrix representation into an EVector.
-extern "C" closure builtin_function_matrixToVector(OperationArgs& Args)
+extern "C" closure value_function_matrixToVector(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     return visit_matrix(arg0, [](const auto& native_matrix) {
         return matrix_to_vector(native_matrix);
     });
