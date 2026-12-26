@@ -58,7 +58,6 @@ extern "C" closure builtin_function_boxedGenerate(OperationArgs& Args)
     if (length < 0)
         throw myexception()<<"Data.Vector.generate: negative length "<<length;
 
-    int function_reg = Args.reg_for_slot(1);
     closure::Env_t elements;
     elements.reserve(length);
     for(int i = 0; i < length; i++)
@@ -66,7 +65,7 @@ extern "C" closure builtin_function_boxedGenerate(OperationArgs& Args)
         int index_reg = Args.allocate(i);
         int element_reg = Args.allocate(
             closure(Runtime::apply(Runtime::IndexVar(1), {Runtime::IndexVar(0)}),
-                    {function_reg, index_reg}));
+                    {Args.reg_for_slot(1), index_reg}));
         elements.push_back(element_reg);
     }
     return make_boxed_vector(std::move(elements));

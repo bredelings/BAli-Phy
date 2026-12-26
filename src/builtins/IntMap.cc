@@ -92,17 +92,16 @@ extern "C" closure builtin_function_subscript(OperationArgs& Args)
 
 extern "C" closure builtin_function_map(OperationArgs& Args)
 {
-    int f_reg = Args.reg_for_slot(0);
-
     auto arg1 = Args.evaluate_slot_to_value(1);
     auto& m = arg1.as_<IntMap>();
 
     IntMap m2;
 
+    // GC can redirect a reference in the environment between successive allocations.
     for(auto& [k,r1]: m)
     {
         int r2 = Args.allocate(closure(R::apply(R::IndexVar(1), {R::IndexVar(0)}),
-                                       {f_reg, r1}));
+                                       {Args.reg_for_slot(0), r1}));
         m2.insert(k,r2);
     }
 
@@ -111,8 +110,6 @@ extern "C" closure builtin_function_map(OperationArgs& Args)
 
 extern "C" closure builtin_function_mapWithKey(OperationArgs& Args)
 {
-    int f_reg = Args.reg_for_slot(0);
-
     auto arg1 = Args.evaluate_slot_to_value(1);
     auto& m = arg1.as_<IntMap>();
 
@@ -122,7 +119,7 @@ extern "C" closure builtin_function_mapWithKey(OperationArgs& Args)
     {
         int r_key = Args.allocate({k});
         int r_val2 = Args.allocate(closure(R::apply(R::IndexVar(2), {R::IndexVar(1), R::IndexVar(0)}),
-                                           {f_reg, r_key, r_val}));
+                                           {Args.reg_for_slot(0), r_key, r_val}));
         m2.insert(k,r_val2);
     }
 
@@ -145,28 +142,24 @@ extern "C" closure builtin_function_insert(OperationArgs& Args)
 {
     auto key = Args.evaluate_slot_to_value(0).as_int();
 
-    int v_reg = Args.reg_for_slot(1);
-
     auto m = Args.evaluate_slot_to_value(2).as_<IntMap>();
 
-    m.insert(key,v_reg);
+    m.insert(key, Args.reg_for_slot(1));
 
     return m;
 }
 
 extern "C" closure builtin_function_insertWith(OperationArgs& Args)
 {
-    int f_reg = Args.reg_for_slot(0);
     auto key   = Args.evaluate_slot_to_value(1).as_int();
-    int new_reg = Args.reg_for_slot(2);
-
     auto m = Args.evaluate_slot_to_value(3).as_<IntMap>();
 
+    int new_reg = Args.reg_for_slot(2);
     if (m.has_key(key))
     {
         int old_reg = m[key];
         int combined_reg = Args.allocate(closure(R::apply(R::IndexVar(2), {R::IndexVar(1), R::IndexVar(0)}),
-                                                 {f_reg, new_reg, old_reg}));
+                                                 {Args.reg_for_slot(0), new_reg, old_reg}));
         m.insert(key, combined_reg);
     }
     else
@@ -357,7 +350,6 @@ extern "C" closure builtin_function_intersectionWith(OperationArgs& Args)
     auto arg1 = Args.evaluate_slot_to_value(1);
     auto arg2 = Args.evaluate_slot_to_value(2);
 
-    int f_reg = Args.reg_for_slot(0);
     auto& m1 = arg1.as_<IntMap>();
     auto& m2 = arg2.as_<IntMap>();
 
@@ -371,7 +363,7 @@ extern "C" closure builtin_function_intersectionWith(OperationArgs& Args)
             {
                 int v2_reg = m2[k];
                 int v3_reg = Args.allocate(closure(R::apply(R::IndexVar(2), {R::IndexVar(1), R::IndexVar(0)}),
-                                                   {f_reg, v1_reg, v2_reg}));
+                                                   {Args.reg_for_slot(0), v1_reg, v2_reg}));
                 m3.insert(k, v3_reg);
             }
         }
@@ -385,7 +377,7 @@ extern "C" closure builtin_function_intersectionWith(OperationArgs& Args)
             {
                 int v1_reg = m1[k];
                 int v3_reg = Args.allocate(closure(R::apply(R::IndexVar(2), {R::IndexVar(1), R::IndexVar(0)}),
-                                                   {f_reg, v1_reg, v2_reg}));
+                                                   {Args.reg_for_slot(0), v1_reg, v2_reg}));
                 m3.insert(k, v3_reg);
             }
         }
@@ -396,8 +388,6 @@ extern "C" closure builtin_function_intersectionWith(OperationArgs& Args)
 
 extern "C" closure builtin_function_fromSet(OperationArgs& Args)
 {
-    int f_reg = Args.reg_for_slot(0);
-
     auto arg1 = Args.evaluate_slot_to_value(1);
     auto& S = arg1.as_<IntSet>();
 
@@ -406,7 +396,7 @@ extern "C" closure builtin_function_fromSet(OperationArgs& Args)
     {
         int r1 = Args.allocate(k);
         int r2 = Args.allocate(closure(R::apply(R::IndexVar(1), {R::IndexVar(0)}),
-                                       {f_reg, r1}));
+                                       {Args.reg_for_slot(0), r1}));
         m.insert(k,r2);
     }
 
