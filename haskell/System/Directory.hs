@@ -45,7 +45,7 @@ doesDirectoryExist path = doesDirectoryExistRaw (list_to_string path)
 foreign import vcall @R "File:" getCurrentDirectoryRaw :: IO CPPString
 getCurrentDirectory = unpack_cpp_string <$> getCurrentDirectoryRaw
 
-foreign import bpcall "File:" withCurrentDirectoryRaw :: CPPString -> (RealWorld, a) -> (RealWorld, a)
+foreign import vcall UR "File:" withCurrentDirectoryRaw :: CPPString -> (RealWorld, a) -> (RealWorld, a)
 
 -- Sequence the IO inside the directory change while leaving the action's result lazy.
 withCurrentDirectory :: FilePath -> IO a -> IO a

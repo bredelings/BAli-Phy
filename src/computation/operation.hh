@@ -43,7 +43,12 @@ struct Operation: public Object
     value_operation_fn v_op = nullptr;
 
     e_operation_fn e_op = nullptr;
-    
+
+    // These operations delimit a demand. Only the interpreter can run the
+    // action within the scope of a handler or a temporary directory change.
+    enum class Control: unsigned char { none, catch_exception, with_current_directory };
+    Control control = Control::none;
+
     virtual Operation* clone() const {return new Operation(*this);}
 
     std::string name() const {return name_;}
@@ -55,7 +60,7 @@ struct Operation: public Object
 	const Operation* O = dynamic_cast<const Operation*>(&o);
 	if (not O) return false;
 
-	if (op != O->op or v_op != O->v_op) return false;
+	if (op != O->op or v_op != O->v_op or control != O->control) return false;
 
 	if (name() != O->name()) return false;
 
@@ -63,6 +68,7 @@ struct Operation: public Object
     }
 
     type_constant type() const {return type_constant::operation_type;}
+    Operation(Control c, const std::string& s):name_(s),control(c) { }
     Operation(o_operation_fn f, const std::string& s):name_(s),op(f) { }
     Operation(value_operation_fn f, const std::string& s):name_(s),v_op(f) { }
     Operation(e_operation_fn f, const std::string& s):name_(s),op(evaluate_e_op_to_c),e_op(f) { }

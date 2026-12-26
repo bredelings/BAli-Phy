@@ -1,5 +1,6 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
 #include "computation/machine/args.hh"
+#include "computation/machine/error_exception.hh"
 #include "computation/machine/value-args.hh"
 #include "computation/operations.hh"
 #include "util/string/convert.hh"
@@ -506,48 +507,17 @@ extern "C" R::Exp simple_function_cFromJust(vector<R::Exp>& args)
     return *maybe;
 }
 
-struct HaskellException
-{
-    int r;
-};
-
 extern "C" closure value_function_throw(const ValueArgs& args)
 {
-    int r = args.reg_for_slot(0);
-
-    throw HaskellException{r};
-
-    return closure(Runtime::ConstructorApp("()", 0, {}));
+    throw HaskellException{args.reg_for_slot(0)};
 }
 
-static void peel_closure_lambdas(closure& C, int n)
+// Leave both the action and handler lazy until the interpreter enters the catch.
+extern "C" closure value_function_catchRaw(const ValueArgs& args)
 {
-    assert(C.has_code());
-    C.set_code(Runtime::peel_lambdas(C.get_code(), n));
-}
-
-// TODO: Investigate catch interacting with incremental evaluation. An exception escaping a
-// changeable update can leave force counts and graph state incomplete, yet this catch resumes
-// evaluation in the same heap. Determine how to distinguish such fatal failures from locally
-// catchable exceptions and report them without further Haskell evaluation in the damaged heap.
-extern "C" closure builtin_function_catchRaw(OperationArgs& Args)
-{
-    try
-    {
-        Args.evaluate_reg_to_closure(Args.reg_for_slot(0));
-        int r = Args.reg_for_slot(0);
-        return closure(Runtime::IndexVar(0), {r});
-    }
-    catch (HaskellException& H)
-    {
-        closure C = Args.evaluate_reg_to_closure(Args.reg_for_slot(1));
-
-        peel_closure_lambdas(C, 1);
-        C.Env.push_back(H.r);
-
-        // If we have only 1 arg, we can always apply it.
-        return C;
-    }
+    static const object_ptr<const Operation> op = new Operation(Operation::Control::catch_exception, "catch");
+    return {R::OperationApp(op, {R::IndexVar(1), R::IndexVar(0)}),
+            {args.reg_for_slot(0), args.reg_for_slot(1)}};
 }
 
 //*****************************************************//

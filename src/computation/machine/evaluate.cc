@@ -2,6 +2,7 @@
 //#undef NDEBUG
 //#endif
 
+#include <filesystem>
 #include "util/log-level.hh"
 #include "graph_register.hh"
 #include "effect.hh"
@@ -367,8 +368,50 @@ namespace
         throw myexception()<<"Unexpected body of USE/FORCE block: "<<code;
     }
 
-    // Expressions without an explicit block still obtain their arguments through OperationArgs.
-    closure reduce_operation(OperationArgs& Args)
+    // TODO: An exception escaping a changeable update can leave force counts and
+    // graph state incomplete. This handles ordinary IO, without providing rollback
+    // of an interrupted incremental evaluation.
+    closure catch_exception(OperationArgs& args, const auto& read_input)
+    {
+        try
+        {
+            // Enter the action inside the handler's scope, then return the original
+            // reference. Reacquire it because evaluation can redirect the environment.
+            read_input(use_force_mode::use, args.reg_for_slot(0));
+            return {R::IndexVar(0), {args.reg_for_slot(0)}};
+        }
+        catch (const HaskellException& exception)
+        {
+            // Evaluating the handler itself is outside the catch.
+            return {R::apply(R::IndexVar(1), {R::IndexVar(0)}), {args.reg_for_slot(1), exception.r}};
+        }
+    }
+
+    // The IO action returns a pair with a lazy result. Restore the directory after
+    // reaching the pair, including on native unwinding, before the caller resumes.
+    closure with_current_directory(OperationArgs& args, const auto& read_input)
+    {
+        namespace fs = std::filesystem;
+        auto previous = fs::current_path();
+        fs::current_path(args.memory()[args.reg_for_slot(0)].get_code().as_string());
+        closure result;
+        try
+        {
+            int r = read_input(use_force_mode::use, args.reg_for_slot(1));
+            result = args.memory()[r];
+        }
+        catch (...)
+        {
+            std::error_code ignored;
+            fs::current_path(previous, ignored);
+            throw;
+        }
+        fs::current_path(previous);
+        return result;
+    }
+
+    // A control operation must enter the action here, before evaluating any result.
+    closure reduce_operation(OperationArgs& Args, const auto& read_input)
     {
         const auto& code = Args.current_expression();
         if (auto op = code.to<R::OperationApp>())
@@ -376,8 +419,13 @@ namespace
             if (op->head->op) return op->head->op(Args);
 
             // A vcall with only references (or no operands) has no demand block.
-            assert(op->head->v_op);
-            return op->head->v_op(ValueArgs(Args, *op));
+            if (op->head->v_op) return op->head->v_op(ValueArgs(Args, *op));
+
+            if (op->head->control == Operation::Control::catch_exception)
+                return catch_exception(Args, read_input);
+            if (op->head->control == Operation::Control::with_current_directory)
+                return with_current_directory(Args, read_input);
+            std::abort();
         }
         if (code.is<R::Let>()) return let_op(Args);
         if (code.is<R::Case>()) return case_op(Args);
@@ -391,7 +439,7 @@ namespace
     {
         // Keep the block alive across nested evaluation, which can move the register pool.
         auto block = Args.current_expression().ptr_to<R::UseForceBlock>();
-        if (not block) return reduce_operation(Args);
+        if (not block) return reduce_operation(Args, read_input);
 
         // GC may redirect entries in the outer environment at each demand. Only retain
         // rooted WHNF registers between demands, and borrow the stack after the last push.

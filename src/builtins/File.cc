@@ -1,5 +1,4 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
-#include "computation/machine/args.hh"
 #include "computation/machine/value-args.hh"
 #include <cerrno>
 #include <cstdio>
@@ -497,27 +496,13 @@ extern "C" closure value_function_getCurrentDirectoryRaw(const ValueArgs&)
     return cwd.string();
 }
 
-// Run the IO action while the process is in the requested directory. Restore it during
-// native unwinding too, without running a Haskell handler in a possibly interrupted evaluation.
-extern "C" closure builtin_function_withCurrentDirectoryRaw(OperationArgs& Args)
+// The action remains lazy until the interpreter has changed the working directory.
+extern "C" closure value_function_withCurrentDirectoryRaw(const ValueArgs& args)
 {
-    fs::path dirname = Args.evaluate_slot_to_value(0).as_string();
-    auto previous = fs::current_path();
-    fs::current_path(dirname);
-
-    closure result;
-    try
-    {
-        result = Args.evaluate_code_to_closure(Args.slot_ref(1));
-    }
-    catch (...)
-    {
-        std::error_code ignored;
-        fs::current_path(previous, ignored);
-        throw;
-    }
-    fs::current_path(previous);
-    return result;
+    static const object_ptr<const Operation> op = new Operation(Operation::Control::with_current_directory,
+                                                               "withCurrentDirectory");
+    return {R::OperationApp(op, {R::IndexVar(1), R::IndexVar(0)}),
+            {args.retain_used_value(0), args.reg_for_slot(1)}};
 }
 
 // FilePath -> FilePath -> IO ()
