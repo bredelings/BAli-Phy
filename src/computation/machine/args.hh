@@ -1,5 +1,5 @@
-#ifndef COMPUTATION_H
-#define COMPUTATION_H
+#ifndef MACHINE_OPERATION_ARGS_HH
+#define MACHINE_OPERATION_ARGS_HH
 
 #include <optional>
 #include "computation/closure.hh"
