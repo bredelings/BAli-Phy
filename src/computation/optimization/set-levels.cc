@@ -38,12 +38,14 @@ struct let_floater_state: public FreshVarSource
     Levels::Var new_unique_var(const string& name, int level);
 
     Levels::Exp set_level(const FV::Exp& AE, int level, const level_env_t& env);
-    Levels::Exp set_level_maybe_MFE(const FV::Exp& AE, int level, const level_env_t& env);
+    Levels::Exp set_level_maybe_MFE(const FV::Exp& AE, int level, const level_env_t& env, bool function_position = false);
+    bool is_partial_application(const FV::Exp&, const level_env_t&) const;
 
     pair<Levels::Decls,level_env_t> set_level_decl_group(const FV::Decls& decls, const level_env_t& env);
     pair<Levels::NonRec,level_env_t> set_level_nonrec(const FV::NonRec& nonrec, const level_env_t& env);
 
-    let_floater_state(FreshVarState& s):FreshVarSource(s) {}
+    const Module& module;
+    let_floater_state(const Module& m, FreshVarState& s):FreshVarSource(s), module(m) {}
 };
 
 Levels::Var let_floater_state::new_unique_var(const FV::Var& x, int level)
@@ -78,7 +80,7 @@ Core::Pattern<> strip_levels_from_pattern(const Levels::Pattern& pattern)
 
 Levels::Var add_level(const FV::Var& x, const level_env_t& env)
 {
-    // Top-level symbols from this module and other modules won't be in the env.
+    // Imported symbols do not have a local binding in the environment.
     if (auto x_out = env.find(x))
         return *x_out;
     else
@@ -115,29 +117,21 @@ pair<Levels::Decls,level_env_t> let_floater_state::set_level_decl_group(const FV
     // 2. Compute the level of the decl group
     int level2 = max_level(env, free_vars);
 
-    // 3. Set the variable level to the decl-group level for all non-exported binders.
+    // 3. Keep the arity of each recursive binder available inside the group.
+    // Exported names remain unchanged at top level.
     auto env2 = env;
-    for(auto& [x,rhs]: decls_in)
+    for (const auto& [x, rhs]: decls_in)
     {
-        if (not x.is_exported)
-        {
-            auto x2 = new_unique_var(x, level2);
-            env2 = env2.insert({x,x2});
-        }
+        auto x2 = x.is_exported ? Levels::Var(x.name, x.index, 0, x.id, true)
+                                : new_unique_var(x, level2);
+        env2 = env2.insert({x, x2});
     }
 
     // 4. Set the level on the let-binders and recurse into the bodies.
     Levels::Decls decls_out;
-    for(auto& [x,rhs]: decls_in)
+    for (const auto& [x, rhs]: decls_in)
     {
-        Levels::Var x2;
-        if (x.is_exported)
-        {
-            x2 = Levels::Var(x.name, x.index, 0, x.id, x.is_exported);
-        }
-        else
-            x2 = env2.at(x);
-
+        auto x2 = env2.at(x);
         auto rhs2 = set_level(rhs, level2, env2);
         decls_out.push_back({x2, rhs2});
     }
@@ -193,7 +187,7 @@ Levels::Exp let_floater_state::set_level(const FV::Exp& E, int level, const leve
     // 3. Apply
     else if (auto A = E.to_apply())
     {
-        auto head2 = set_level_maybe_MFE(A->head, level, env);
+        auto head2 = set_level_maybe_MFE(A->head, level, env, true);
 
         auto arg2 = set_level_maybe_MFE(A->arg, level, env);
 
@@ -284,11 +278,35 @@ Levels::Exp let_floater_state::set_level(const FV::Exp& E, int level, const leve
     std::abort();
 }
 
-Levels::Exp let_floater_state::set_level_maybe_MFE(const FV::Exp& E, int level, const level_env_t& env)
+// Use arity information to recognize applications that only bind arguments.
+// Resolve local arities at the binder and imported arities in the defining module.
+bool let_floater_state::is_partial_application(const FV::Exp& E, const level_env_t& env) const
+{
+    auto head = &E;
+    int n = 0;
+    while (auto app = head->to_apply())
+    {
+        ++n;
+        head = &app->head;
+    }
+    auto f = head->to_var();
+    if (not f) return false;
+    if (auto local = env.find(*f)) return local->id.arity > n;
+    auto symbol = module.lookup_resolved_symbol(f->name);
+    return symbol and symbol->id_arity > n;
+}
+
+Levels::Exp let_floater_state::set_level_maybe_MFE(const FV::Exp& E, int level, const level_env_t& env,
+                                                  bool function_position)
 {
     int level2 = max_level(env, get_free_vars(E));
-    if (level2 < level and not E.to_var()) // and not is_WHNF(E))
+    if (level2 < level and not E.to_var())
     {
+        // Keep (f x) y together when f x only binds an argument. Its operands can still
+        // float independently, and an entire case result can still be shared.
+        if (function_position and is_partial_application(E, env))
+            return set_level(E, level, env);
+
         // See note in set_level on why we want to lift constants out of case alternatives.
         // Nullary constructor wrappers are kept alive so they can serve as canonical values.
         if (auto con = E.to_conApp(); con and con->args.empty())
@@ -305,9 +323,9 @@ Levels::Exp let_floater_state::set_level_maybe_MFE(const FV::Exp& E, int level, 
         return set_level(E, level, env);
 }
 
-Levels::Binds set_level_for_module(FreshVarState& fresh_var_state, const Core::Binds<>& binds)
+Levels::Binds set_level_for_module(const Module& module, FreshVarState& fresh_var_state, const Core::Binds<>& binds)
 {
-    let_floater_state state(fresh_var_state);
+    let_floater_state state(module, fresh_var_state);
     level_env_t env;
 
     Levels::Binds binds_out;

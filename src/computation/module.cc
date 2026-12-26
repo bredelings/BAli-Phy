@@ -1938,7 +1938,7 @@ Core::Decls<> Module::optimize(const simplifier_options& opts, FreshVarState& fv
     // Pass: specialize
 
     // Pass: Full Laziness (FloatLambdas = 0, FloatConstants)
-    if (opts.fully_lazy) float_out_from_module(fvstate, core_binds);
+    if (opts.fully_lazy) float_out_from_module(*this, fvstate, core_binds);
 
     // Pass: Simplifier*3
     core_binds = simplify_module(opts, fvstate, *this, core_binds);
@@ -1954,7 +1954,7 @@ Core::Decls<> Module::optimize(const simplifier_options& opts, FreshVarState& fv
     // Pass: Exitification
 
     // Pass: Full Laziness (Float Lambdas = ??, FloutConstants, FloatOverSatApps, FloatJoins)
-    if (opts.fully_lazy) float_out_from_module(fvstate, core_binds);
+    if (opts.fully_lazy) float_out_from_module(*this, fvstate, core_binds);
     // QUESTION!  We need to avoid floating things into case alternatives as well as lambda expressions.
     //            Should this be an option to the simplifier?
 

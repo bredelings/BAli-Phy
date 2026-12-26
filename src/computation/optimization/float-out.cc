@@ -326,9 +326,9 @@ float_lets(const Levels::Exp& E, int level)
     std::abort();
 }
 
-void float_out_from_module(FreshVarState& fresh_var_state, Core::Binds<>& core_binds)
+void float_out_from_module(const Module& module, FreshVarState& fresh_var_state, Core::Binds<>& core_binds)
 {
-    auto level_binds = set_level_for_module(fresh_var_state, core_binds);
+    auto level_binds = set_level_for_module(module, fresh_var_state, core_binds);
 
     Core::Binds<> core_binds2;
 

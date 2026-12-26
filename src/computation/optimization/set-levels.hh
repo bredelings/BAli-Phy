@@ -4,6 +4,7 @@
 #include "computation/core/ast.hh"
 
 class FreshVarState;
+class Module;
 
 namespace Levels
 {
@@ -29,6 +30,6 @@ namespace Levels
 Core::Var<> strip_level(const Levels::Var&);
 std::vector<Core::Var<>> strip_levels(const std::vector<Levels::Var>& xs);
 Core::Pattern<> strip_levels_from_pattern(const Levels::Pattern&);
-Levels::Binds set_level_for_module(FreshVarState& fresh_var_state, const Core::Binds<>& binds);
+Levels::Binds set_level_for_module(const Module& module, FreshVarState& fresh_var_state, const Core::Binds<>& binds);
 
 #endif
