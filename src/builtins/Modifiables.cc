@@ -38,9 +38,7 @@ extern "C" closure builtin_function_registerPrior(OperationArgs& Args)
 
     int r_effect = Args.allocate(closure(e));
 
-    Args.set_effect(r_effect);
-
-    return {R::IndexVar(0), {r_effect}};
+    return Args.register_effect(r_effect);
 }
 
 extern "C" closure builtin_function_registerLikelihood(OperationArgs& Args)
@@ -59,9 +57,7 @@ extern "C" closure builtin_function_registerLikelihood(OperationArgs& Args)
 
     int r_effect = Args.allocate(closure(e));
 
-    Args.set_effect(r_effect);
-
-    return {R::IndexVar(0), {r_effect}};
+    return Args.register_effect(r_effect);
 }
 
 // Q. How do we ensure that each call is unique?
@@ -78,9 +74,7 @@ extern "C" closure builtin_function_registerInEdge(OperationArgs& Args)
 
     int r_effect = Args.allocate(closure{std::move(E), {r_from_var}});
 
-    Args.set_effect(r_effect);
-
-    return {R::IndexVar(0), {r_effect}};
+    return Args.register_effect(r_effect);
 }
 
 extern "C" closure builtin_function_registerOutEdge(OperationArgs& Args)
@@ -93,9 +87,7 @@ extern "C" closure builtin_function_registerOutEdge(OperationArgs& Args)
 
     int r_effect = Args.allocate(closure{std::move(E), {r_from_dist, r_to_var}});
 
-    Args.set_effect(r_effect);
-
-    return {R::IndexVar(0), {r_effect}};
+    return Args.register_effect(r_effect);
 }
 
 extern "C" closure builtin_function_registerDist(OperationArgs& Args)
@@ -115,9 +107,7 @@ extern "C" closure builtin_function_registerDist(OperationArgs& Args)
                                  {R::IndexVar(0), observation, name, M.next_sampling_event_id++});
     M.set_C(r_effect, closure{std::move(E), {r_effect}});
 
-    Args.set_effect(r_effect);
-
-    return {R::IndexVar(0),{r_effect}};
+    return Args.register_effect(r_effect);
 }
 
 extern "C" closure builtin_function_registerDistProperty(OperationArgs& Args)
@@ -131,9 +121,7 @@ extern "C" closure builtin_function_registerDistProperty(OperationArgs& Args)
 
     int r_effect = Args.allocate(closure{std::move(E), {r_to_prop}});
 
-    Args.set_effect(r_effect);
-
-    return {R::IndexVar(0), {r_effect}};
+    return Args.register_effect(r_effect);
 }
 
 extern "C" closure builtin_function_getProperties(OperationArgs& Args)

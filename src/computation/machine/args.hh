@@ -158,7 +158,7 @@ public:
 
     Runtime::Exp evaluate_slot_to_value_(int);
 
-    void set_effect(int r_effect);
+    closure register_effect(int r_effect);
 
     int allocate(closure&&);
 

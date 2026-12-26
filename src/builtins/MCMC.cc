@@ -44,9 +44,7 @@ extern "C" closure builtin_function_registerTransitionKernelRaw(OperationArgs& A
 
     int r_effect = Args.allocate(closure{std::move(E), {r_transition_kernel}});
 
-    Args.set_effect(r_effect);
-
-    return {R::IndexVar(0), {r_effect}};
+    return Args.register_effect(r_effect);
 }
 
 extern "C" closure builtin_function_registerLogger(OperationArgs& Args)
@@ -58,9 +56,7 @@ extern "C" closure builtin_function_registerLogger(OperationArgs& Args)
 
     int r_effect = Args.allocate(closure{std::move(E), {r_logger}});
 
-    Args.set_effect(r_effect);
-
-    return {R::IndexVar(0), {r_effect}};
+    return Args.register_effect(r_effect);
 }
 
 // Resample each indicator from its two-state conditional and accumulate the
@@ -1423,9 +1419,7 @@ extern "C" closure builtin_function_registerInterchangeable(OperationArgs& Args)
 
     int r_effect = Args.allocate(closure(e));
 
-    Args.set_effect(r_effect);
-
-    return {R::IndexVar(0), {r_effect}};
+    return Args.register_effect(r_effect);
 }
 
 Proposal interchange_regs_proposal(int r1, int r2)

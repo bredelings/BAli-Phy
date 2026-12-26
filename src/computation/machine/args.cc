@@ -204,7 +204,7 @@ void OperationArgs::make_changeable()
 }
 
 // The effect is the step's call target. Register it before continuing with the call.
-void OperationArgs::set_effect(int r_effect)
+closure OperationArgs::register_effect(int r_effect)
 {
     // If we unreference regs that evaluate to a variable, then we unreference p->let q=2 in q
     // and point references to q instead of p.  But then it would not be true that a variable can
@@ -213,6 +213,7 @@ void OperationArgs::set_effect(int r_effect)
     M.mark_step_with_effect(step);
     M.set_call(step, r_effect, true);
     M._register_effect_at_reg(r_effect, step);
+    return {Runtime::IndexVar(0), {r_effect}};
 }
 
 OperationArgs::~OperationArgs()
