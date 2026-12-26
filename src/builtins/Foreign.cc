@@ -156,9 +156,8 @@ extern "C" closure builtin_function_ejson_string(OperationArgs& Args)
     return json_node(5, R::String(j));
 }
 
-extern "C" closure builtin_function_ejson_null(OperationArgs& Args)
+extern "C" closure builtin_function_ejson_null(OperationArgs&)
 {
-    Args.evaluate_slot_to_value(0);
     return json_node(6, R::Int(0));
 }
 
