@@ -53,7 +53,7 @@ foreign import vcall @U "Alignment:reorder_alignment" builtin_reorder_alignment 
 reorder_alignment :: [String] -> AlignmentMatrix -> AlignmentMatrix
 reorder_alignment names a = builtin_reorder_alignment names' a where names' = toVector $ map pack_cpp_string names
 
-foreign import trcall "Bits:alignment_row_to_presence_bitvector" alignment_row_to_bitvector :: AlignmentMatrix -> Int -> U.Vector Bit
+foreign import trcall @U "Bits:alignment_row_to_presence_bitvector" alignment_row_to_bitvector :: AlignmentMatrix -> Int -> U.Vector Bit
 
 {-
   The idea behind getConnectedStates:

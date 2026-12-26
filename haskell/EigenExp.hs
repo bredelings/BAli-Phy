@@ -13,8 +13,8 @@ data NoDecompReason = NoDiagReason deriving Show
 
 data MatDecomp = NoDecomp (Maybe NoDecompReason) | RealEigenDecomp EigenSystem
 
-foreign import trcall "Matrix:getEigensystemRaw" getEigensystemNative :: Matrix Double -> Vector Double -> CMaybe EigenSystem
-foreign import trcall "Matrix:lExpRaw" lExpNative :: EigenSystem -> Vector Double -> Double -> Maybe (Matrix Double)
+foreign import trcall @U "Matrix:getEigensystemRaw" getEigensystemNative :: Matrix Double -> Vector Double -> CMaybe EigenSystem
+foreign import trcall @U "Matrix:lExpRaw" lExpNative :: EigenSystem -> Vector Double -> Double -> Maybe (Matrix Double)
 
 getEigensystem q pi = fromCMaybe $
     getEigensystemNative q pi

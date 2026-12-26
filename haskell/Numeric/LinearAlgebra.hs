@@ -114,12 +114,12 @@ dot = dotVector
 outer :: Element a => Vector a -> Vector a -> Matrix a
 outer = outerProduct
 
-foreign import trcall "Matrix:detNative" detNative :: Matrix Double -> Double
-foreign import trcall "Matrix:invNative" invNative :: Matrix Double -> Matrix Double
-foreign import trcall "Matrix:linearSolveNative" linearSolveNative :: Matrix Double -> Matrix Double -> Maybe (Matrix Double)
-foreign import trcall "Matrix:linearSolveLSNative" linearSolveLSNative :: Matrix Double -> Matrix Double -> Matrix Double
-foreign import trcall "Matrix:cholNative" cholNative :: Matrix Double -> Matrix Double
-foreign import trcall "Matrix:expmNative" expmNative :: Matrix Double -> Matrix Double
+foreign import trcall @U "Matrix:detNative" detNative :: Matrix Double -> Double
+foreign import trcall @U "Matrix:invNative" invNative :: Matrix Double -> Matrix Double
+foreign import trcall @U "Matrix:linearSolveNative" linearSolveNative :: Matrix Double -> Matrix Double -> Maybe (Matrix Double)
+foreign import trcall @U "Matrix:linearSolveLSNative" linearSolveLSNative :: Matrix Double -> Matrix Double -> Matrix Double
+foreign import trcall @U "Matrix:cholNative" cholNative :: Matrix Double -> Matrix Double
+foreign import trcall @U "Matrix:expmNative" expmNative :: Matrix Double -> Matrix Double
 
 det :: Matrix Double -> Double
 det = detNative
@@ -144,11 +144,11 @@ chol matrix = overrideMatrixDims (rows matrix) (cols matrix) (cholNative matrix)
 expm :: Matrix Double -> Matrix Double
 expm matrix = overrideMatrixDims (rows matrix) (cols matrix) (expmNative matrix)
 
-foreign import trcall "Matrix:eigSHNative" eigSHNative :: Matrix Double -> (Vector Double, Matrix Double)
-foreign import trcall "Matrix:eigenvaluesSHNative" eigenvaluesSHNative :: Matrix Double -> Vector Double
-foreign import trcall "Matrix:svdNative" svdNative :: Int -> Matrix Double -> (Matrix Double, (Vector Double, Matrix Double))
-foreign import trcall "Matrix:singularValuesNative" singularValuesNative :: Matrix Double -> Vector Double
-foreign import trcall "Matrix:qrNative" qrNative :: Int -> Matrix Double -> (Matrix Double, Matrix Double)
+foreign import trcall @U "Matrix:eigSHNative" eigSHNative :: Matrix Double -> (Vector Double, Matrix Double)
+foreign import trcall @U "Matrix:eigenvaluesSHNative" eigenvaluesSHNative :: Matrix Double -> Vector Double
+foreign import trcall @U "Matrix:svdNative" svdNative :: Int -> Matrix Double -> (Matrix Double, (Vector Double, Matrix Double))
+foreign import trcall @U "Matrix:singularValuesNative" singularValuesNative :: Matrix Double -> Vector Double
+foreign import trcall @U "Matrix:qrNative" qrNative :: Int -> Matrix Double -> (Matrix Double, Matrix Double)
 
 -- Wrap a symmetric eigendecomposition without reading native result sizes.
 eigSH :: Matrix Double -> (Vector Double, Matrix Double)

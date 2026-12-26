@@ -968,10 +968,10 @@ extern "C" closure value_function_repmatNative(const ValueArgs& args)
 }
 
 // Map a private unary Floating opcode over a native Double vector.
-extern "C" closure builtin_function_vectorFloatingUnary(OperationArgs& Args)
+extern "C" closure value_function_vectorFloatingUnary(const ValueArgs& args)
 {
-    int operation = Args.evaluate_slot_to_value(0).as_cpp_int();
-    auto value = Args.evaluate_slot_to_value(1);
+    int operation = args.value(0).as_cpp_int();
+    const auto& value = args.value(1);
     const auto& vector = value.as_<Box<DenseVector<double>>>();
     return map_vector(vector, [operation](double element) {
         return floating_unary(operation, element);
@@ -979,22 +979,22 @@ extern "C" closure builtin_function_vectorFloatingUnary(OperationArgs& Args)
 }
 
 // Apply a private binary Floating opcode with singleton vector broadcasting.
-extern "C" closure builtin_function_vectorFloatingBinary(OperationArgs& Args)
+extern "C" closure value_function_vectorFloatingBinary(const ValueArgs& args)
 {
-    int operation = Args.evaluate_slot_to_value(0).as_cpp_int();
-    auto left_value = Args.evaluate_slot_to_value(1);
+    int operation = args.value(0).as_cpp_int();
+    const auto& left_value = args.value(1);
     const auto& left = left_value.as_<Box<DenseVector<double>>>();
-    auto right_value = Args.evaluate_slot_to_value(2);
+    const auto& right_value = args.value(2);
     const auto& right = right_value.as_<Box<DenseVector<double>>>();
     return zip_vectors(left, right, "vector floating operation",
                        [operation](double x, double y) { return floating_binary(operation, x, y); });
 }
 
 // Map a private unary Floating opcode over a native Double matrix.
-extern "C" closure builtin_function_matrixFloatingUnary(OperationArgs& Args)
+extern "C" closure value_function_matrixFloatingUnary(const ValueArgs& args)
 {
-    int operation = Args.evaluate_slot_to_value(0).as_cpp_int();
-    auto value = Args.evaluate_slot_to_value(1);
+    int operation = args.value(0).as_cpp_int();
+    const auto& value = args.value(1);
     const auto& matrix = value.as_<Box<DenseMatrix<double>>>();
     return map_matrix(matrix, [operation](double element) {
         return floating_unary(operation, element);
@@ -1002,12 +1002,12 @@ extern "C" closure builtin_function_matrixFloatingUnary(OperationArgs& Args)
 }
 
 // Apply a private binary Floating opcode with independent matrix broadcasting.
-extern "C" closure builtin_function_matrixFloatingBinary(OperationArgs& Args)
+extern "C" closure value_function_matrixFloatingBinary(const ValueArgs& args)
 {
-    int operation = Args.evaluate_slot_to_value(0).as_cpp_int();
-    auto left_value = Args.evaluate_slot_to_value(1);
+    int operation = args.value(0).as_cpp_int();
+    const auto& left_value = args.value(1);
     const auto& left = left_value.as_<Box<DenseMatrix<double>>>();
-    auto right_value = Args.evaluate_slot_to_value(2);
+    const auto& right_value = args.value(2);
     const auto& right = right_value.as_<Box<DenseMatrix<double>>>();
     return zip_matrices(left, right, "matrix floating operation",
                         [operation](double x, double y) { return floating_binary(operation, x, y); });
@@ -1298,14 +1298,14 @@ extern "C" closure value_function_mat_signum(const ValueArgs& args)
 
 #include <unsupported/Eigen/MatrixFunctions>
 
-extern "C" closure builtin_function_MatrixExp(OperationArgs& Args)
+extern "C" closure value_function_MatrixExp(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& Q = arg0.as_<Box<DenseMatrix<double>>>();
     Eigen::Index n = Q.rows();
     assert(Q.cols() == n);
 
-    double t = Args.evaluate_slot_to_value(1).as_double();
+    double t = args.value(1).as_double();
 
     // A defective rate must reach likelihood accumulation as NaN without entering Eigen's matrix
     // exponential.
@@ -1335,9 +1335,9 @@ extern "C" closure builtin_function_MatrixExp(OperationArgs& Args)
 }
 
 // Compute the determinant of a square native Double matrix.
-extern "C" closure builtin_function_detNative(OperationArgs& Args)
+extern "C" closure value_function_detNative(const ValueArgs& args)
 {
-    auto value = Args.evaluate_slot_to_value(0);
+    const auto& value = args.value(0);
     const auto& matrix = value.as_<Box<DenseMatrix<double>>>();
     if (matrix.rows() != matrix.cols())
         throw myexception()<<"det: expected a square matrix, got ("
@@ -1346,9 +1346,9 @@ extern "C" closure builtin_function_detNative(OperationArgs& Args)
 }
 
 // Invert a nonsingular square Double matrix using full-pivoting LU.
-extern "C" closure builtin_function_invNative(OperationArgs& Args)
+extern "C" closure value_function_invNative(const ValueArgs& args)
 {
-    auto value = Args.evaluate_slot_to_value(0);
+    const auto& value = args.value(0);
     const auto& matrix = value.as_<Box<DenseMatrix<double>>>();
     if (matrix.rows() != matrix.cols())
         throw myexception()<<"inv: expected a square matrix";
@@ -1360,11 +1360,11 @@ extern "C" closure builtin_function_invNative(OperationArgs& Args)
 
 // Solve a square system, returning Nothing when the coefficient matrix is
 // singular and a native Matrix in Just otherwise.
-extern "C" closure builtin_function_linearSolveNative(OperationArgs& Args)
+extern "C" closure value_function_linearSolveNative(const ValueArgs& args)
 {
-    auto coefficient_value = Args.evaluate_slot_to_value(0);
+    const auto& coefficient_value = args.value(0);
     const auto& coefficients = coefficient_value.as_<Box<DenseMatrix<double>>>();
-    auto rhs_value = Args.evaluate_slot_to_value(1);
+    const auto& rhs_value = args.value(1);
     const auto& rhs = rhs_value.as_<Box<DenseMatrix<double>>>();
     if (coefficients.rows() != coefficients.cols() or coefficients.rows() != rhs.rows())
         throw myexception()<<"linearSolve: incompatible matrix dimensions";
@@ -1377,11 +1377,11 @@ extern "C" closure builtin_function_linearSolveNative(OperationArgs& Args)
 }
 
 // Solve a possibly rectangular least-squares system using rank-revealing QR.
-extern "C" closure builtin_function_linearSolveLSNative(OperationArgs& Args)
+extern "C" closure value_function_linearSolveLSNative(const ValueArgs& args)
 {
-    auto coefficient_value = Args.evaluate_slot_to_value(0);
+    const auto& coefficient_value = args.value(0);
     const auto& coefficients = coefficient_value.as_<Box<DenseMatrix<double>>>();
-    auto rhs_value = Args.evaluate_slot_to_value(1);
+    const auto& rhs_value = args.value(1);
     const auto& rhs = rhs_value.as_<Box<DenseMatrix<double>>>();
     if (coefficients.rows() != rhs.rows())
         throw myexception()<<"linearSolveLS: incompatible right-hand side rows";
@@ -1390,9 +1390,9 @@ extern "C" closure builtin_function_linearSolveLSNative(OperationArgs& Args)
 }
 
 // Return the upper Cholesky factor of a symmetric positive-definite matrix.
-extern "C" closure builtin_function_cholNative(OperationArgs& Args)
+extern "C" closure value_function_cholNative(const ValueArgs& args)
 {
-    auto value = Args.evaluate_slot_to_value(0);
+    const auto& value = args.value(0);
     const auto& matrix = value.as_<Box<DenseMatrix<double>>>();
     if (matrix.rows() != matrix.cols())
         throw myexception()<<"chol: expected a square matrix";
@@ -1404,9 +1404,9 @@ extern "C" closure builtin_function_cholNative(OperationArgs& Args)
 }
 
 // Evaluate the matrix exponential without Markov-specific renormalization.
-extern "C" closure builtin_function_expmNative(OperationArgs& Args)
+extern "C" closure value_function_expmNative(const ValueArgs& args)
 {
-    auto value = Args.evaluate_slot_to_value(0);
+    const auto& value = args.value(0);
     const auto& matrix = value.as_<Box<DenseMatrix<double>>>();
     if (matrix.rows() != matrix.cols())
         throw myexception()<<"expm: expected a square matrix";
@@ -1414,9 +1414,9 @@ extern "C" closure builtin_function_expmNative(OperationArgs& Args)
 }
 
 // Compute ordered eigenvalues and column eigenvectors of a symmetric matrix.
-extern "C" closure builtin_function_eigSHNative(OperationArgs& Args)
+extern "C" closure value_function_eigSHNative(const ValueArgs& args)
 {
-    auto value = Args.evaluate_slot_to_value(0);
+    const auto& value = args.value(0);
     const auto& matrix = value.as_<Box<DenseMatrix<double>>>();
     if (matrix.rows() != matrix.cols())
         throw myexception()<<"eigSH: expected a square matrix";
@@ -1431,9 +1431,9 @@ extern "C" closure builtin_function_eigSHNative(OperationArgs& Args)
 }
 
 // Compute only the ordered eigenvalues of a symmetric matrix.
-extern "C" closure builtin_function_eigenvaluesSHNative(OperationArgs& Args)
+extern "C" closure value_function_eigenvaluesSHNative(const ValueArgs& args)
 {
-    auto value = Args.evaluate_slot_to_value(0);
+    const auto& value = args.value(0);
     const auto& matrix = value.as_<Box<DenseMatrix<double>>>();
     if (matrix.rows() != matrix.cols())
         throw myexception()<<"eigenvaluesSH: expected a square matrix";
@@ -1445,10 +1445,10 @@ extern "C" closure builtin_function_eigenvaluesSHNative(OperationArgs& Args)
 
 // Compute full or thin singular vectors once and return the three native
 // results as a nested runtime pair.
-extern "C" closure builtin_function_svdNative(OperationArgs& Args)
+extern "C" closure value_function_svdNative(const ValueArgs& args)
 {
-    bool thin = Args.evaluate_slot_to_value(0).as_int();
-    auto value = Args.evaluate_slot_to_value(1);
+    bool thin = args.value(0).as_int();
+    const auto& value = args.value(1);
     const auto& matrix = value.as_<Box<DenseMatrix<double>>>();
     unsigned int options = thin ? Eigen::ComputeThinU | Eigen::ComputeThinV
                                 : Eigen::ComputeFullU | Eigen::ComputeFullV;
@@ -1462,9 +1462,9 @@ extern "C" closure builtin_function_svdNative(OperationArgs& Args)
 }
 
 // Compute singular values without allocating either singular-vector matrix.
-extern "C" closure builtin_function_singularValuesNative(OperationArgs& Args)
+extern "C" closure value_function_singularValuesNative(const ValueArgs& args)
 {
-    auto value = Args.evaluate_slot_to_value(0);
+    const auto& value = args.value(0);
     const auto& matrix = value.as_<Box<DenseMatrix<double>>>();
     Eigen::JacobiSVD<DenseMatrix<double>> solver(matrix);
     if (solver.info() != Eigen::Success)
@@ -1473,10 +1473,10 @@ extern "C" closure builtin_function_singularValuesNative(OperationArgs& Args)
 }
 
 // Compute a full or economy-size QR factorization with explicit Q and R.
-extern "C" closure builtin_function_qrNative(OperationArgs& Args)
+extern "C" closure value_function_qrNative(const ValueArgs& args)
 {
-    bool thin = Args.evaluate_slot_to_value(0).as_int();
-    auto value = Args.evaluate_slot_to_value(1);
+    bool thin = args.value(0).as_int();
+    const auto& value = args.value(1);
     const auto& matrix = value.as_<Box<DenseMatrix<double>>>();
     Eigen::HouseholderQR<DenseMatrix<double>> solver(matrix);
     Eigen::Index k = std::min(matrix.rows(), matrix.cols());
@@ -1501,14 +1501,14 @@ extern "C" closure builtin_function_qrNative(OperationArgs& Args)
  *           = pi^-1.2 * exp(S2) * pi^1/2
  */
 
-extern "C" closure builtin_function_getEigensystemRaw(OperationArgs& Args)
+extern "C" closure value_function_getEigensystemRaw(const ValueArgs& args)
 {
     using namespace Eigen;
 
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     const auto& Q = arg0.as_<Box<DenseMatrix<double>>>();
 
-    auto pi_value = Args.evaluate_slot_to_value(1);
+    const auto& pi_value = args.value(1);
     const auto& pi = pi_value.as_<Box<DenseVector<double>>>();
 
     const Eigen::Index n = Q.rows();
@@ -1576,12 +1576,12 @@ extern "C" closure builtin_function_getEigensystemRaw(OperationArgs& Args)
         return {R::RMaybe(eigensolver)};
 }
 
-extern "C" closure builtin_function_lExpRaw(OperationArgs& Args)
+extern "C" closure value_function_lExpRaw(const ValueArgs& args)
 {
-    auto L = Args.evaluate_slot_to_value(0);
-    auto pi_value = Args.evaluate_slot_to_value(1);
+    const auto& L = args.value(0);
+    const auto& pi_value = args.value(1);
     const auto& pi = pi_value.as_<Box<DenseVector<double>>>();
-    double t = Args.evaluate_slot_to_value(2).as_double();
+    double t = args.value(2).as_double();
 
     // Let qExp fall back to MatrixExp, which constructs a defective transition matrix without
     // numerical work.

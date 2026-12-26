@@ -12,7 +12,7 @@ foreign import trcall @U "SModel:gtr_sym" gtrSymNative :: Vector Double -> Int -
 foreign import trcall @U "SModel:non_rev_from_vec" nonRevNative :: Int -> Vector Double -> Matrix Double
 foreign import trcall @U "SModel:fixupDiagonalRates" fixupDiagonalNative :: Matrix Double -> Matrix Double
 foreign import trcall @U "SModel:plus_gwf_matrix" plusGwfNative :: Vector Double -> Double -> Matrix Double
-foreign import trcall "Matrix:MatrixExp" matrixExpNative :: Matrix Double -> Double -> Matrix Double
+foreign import trcall @U "Matrix:MatrixExp" matrixExpNative :: Matrix Double -> Double -> Matrix Double
 foreign import trcall @U "SModel:equilibriumLimit" equilibriumLimitNative :: Vector Double -> Matrix Double -> Vector Double
 foreign import trcall @U "SModel:checkReversible" checkReversibleNative :: Matrix Double -> Vector Double -> Bool
 foreign import trcall @U "SModel:checkStationary" checkStationaryNative :: Matrix Double -> Vector Double -> Bool

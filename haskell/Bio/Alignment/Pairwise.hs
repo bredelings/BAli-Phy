@@ -39,7 +39,7 @@ foreign import ecall "Alignment:" pairwise_alignment_length1 :: PairwiseAlignmen
 
 foreign import ecall "Alignment:" pairwise_alignment_length2 :: PairwiseAlignment -> Int
 
-foreign import trcall "Bits:pairwise_alignment_from_bits" pairwise_alignment_from_bits :: U.Vector Bit -> U.Vector Bit -> PairwiseAlignment
+foreign import trcall @U "Bits:pairwise_alignment_from_bits" pairwise_alignment_from_bits :: U.Vector Bit -> U.Vector Bit -> PairwiseAlignment
 
 foreign import vcall @U "Alignment:unaligned_pairwise_alignment" unaligned_pairwise_alignment :: Int -> Int -> PairwiseAlignment
 

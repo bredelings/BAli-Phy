@@ -250,11 +250,11 @@ extern "C" closure value_function_rotate(const ValueArgs& args)
     return result;
 }
 
-extern "C" closure builtin_function_alignment_row_to_presence_bitvector(OperationArgs& Args)
+extern "C" closure value_function_alignment_row_to_presence_bitvector(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& A = arg0.as_<Box<alignment>>().value();
-    int row = Args.evaluate_slot_to_value(1).as_cpp_int();
+    int row = args.value(1).as_cpp_int();
 
     bitvector v(A.length());
     for(int col=0; col<A.length(); col++)
@@ -263,11 +263,11 @@ extern "C" closure builtin_function_alignment_row_to_presence_bitvector(Operatio
     return { v };
 }
 
-extern "C" closure builtin_function_pairwise_alignment_from_bits(OperationArgs& Args)
+extern "C" closure value_function_pairwise_alignment_from_bits(const ValueArgs& args)
 {
-    auto arg0 =Args.evaluate_slot_to_value(0);
+    const auto& arg0 =args.value(0);
     auto& v1 = arg0.as_checked<bitvector>();
-    auto arg1 =Args.evaluate_slot_to_value(1);
+    const auto& arg1 =args.value(1);
     auto& v2 = arg1.as_checked<bitvector>();
 
     object_ptr<Box<pairwise_alignment_t>> a = new Box<pairwise_alignment_t>;

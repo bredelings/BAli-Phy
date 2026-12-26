@@ -91,9 +91,9 @@ extern "C" closure value_function_keys(const ValueArgs& args)
 }
 
 // Copy an IntSet into one native vector and sort the contiguous integers numerically.
-extern "C" closure builtin_function_toAscVector(OperationArgs& Args)
+extern "C" closure value_function_toAscVector(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& S = arg0.as_<IntSet>();
 
     if (S.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))

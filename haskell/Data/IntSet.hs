@@ -70,7 +70,7 @@ toList m = elems m
 
 toVector = intVectorFromNative . keysNative
 
-foreign import trcall "IntSet:" toAscVector :: IntSet -> U.Vector Int
+foreign import trcall @U "IntSet:" toAscVector :: IntSet -> U.Vector Int
 
 -- Reuse the native numeric ordering when exposing the ascending keys as a lazy list.
 toAscList = U.toList . toAscVector

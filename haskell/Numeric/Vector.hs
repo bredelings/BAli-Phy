@@ -3,8 +3,8 @@ module Numeric.Vector () where
 import Compiler.Floating
 import Numeric.LinearAlgebra.Data
 
-foreign import trcall "Matrix:vectorFloatingUnary" vectorFloatingUnaryNative :: Int -> Vector Double -> Vector Double
-foreign import trcall "Matrix:vectorFloatingBinary" vectorFloatingBinaryNative :: Int -> Vector Double -> Vector Double -> Vector Double
+foreign import trcall @U "Matrix:vectorFloatingUnary" vectorFloatingUnaryNative :: Int -> Vector Double -> Vector Double
+foreign import trcall @U "Matrix:vectorFloatingBinary" vectorFloatingBinaryNative :: Int -> Vector Double -> Vector Double -> Vector Double
 
 vectorFloatingUnary :: Int -> Vector Double -> Vector Double
 vectorFloatingUnary operation values =

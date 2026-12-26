@@ -6,8 +6,8 @@ import Data.List.NonEmpty
 import Data.Monoid
 import Numeric.LinearAlgebra.Data
 
-foreign import trcall "Matrix:matrixFloatingUnary" matrixFloatingUnaryNative :: Int -> Matrix Double -> Matrix Double
-foreign import trcall "Matrix:matrixFloatingBinary" matrixFloatingBinaryNative :: Int -> Matrix Double -> Matrix Double -> Matrix Double
+foreign import trcall @U "Matrix:matrixFloatingUnary" matrixFloatingUnaryNative :: Int -> Matrix Double -> Matrix Double
+foreign import trcall @U "Matrix:matrixFloatingBinary" matrixFloatingBinaryNative :: Int -> Matrix Double -> Matrix Double -> Matrix Double
 
 matrixFloatingUnary :: Int -> Matrix Double -> Matrix Double
 matrixFloatingUnary operation matrix = overrideMatrixDims (rows matrix) (cols matrix)
