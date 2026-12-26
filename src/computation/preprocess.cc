@@ -322,6 +322,16 @@ static void insert_use_force_blocks(FreshVarSource& source, Core::Exp<>& E)
                 insert_use_force_blocks(source, rhs);
         insert_use_force_blocks(source, let->body);
     }
+    else if (auto app = E.to_apply_modify())
+    {
+        // The whole application observes just the function. All arguments stay lazy.
+        while (auto inner = app->head.to_apply_modify())
+            app = inner;
+        auto f = source.get_fresh_core_var("function");
+        auto input = app->head;
+        app->head = f;
+        E = Core::UseForceBlock<>{{{use_force_mode::use, input}}, Core::Lambda<>{f, E}};
+    }
     else if (auto c = E.to_case_modify())
     {
         for (auto& alt: c->alts)

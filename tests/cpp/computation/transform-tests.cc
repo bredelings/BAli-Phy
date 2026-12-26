@@ -54,9 +54,14 @@ namespace
         auto call = make_apply(Core::Exp<>(f), std::vector<Core::Var<>>{x, y, z});
         FreshVarState fresh;
         auto code = prepare_for_translation(fresh, lambda_quantify({f, x, y, z}, call));
-        const auto& body = Runtime::peel_lambdas(code, 4);
+        auto application = Runtime::peel_lambdas(code, 4);
+        const auto& block = application.as<Runtime::UseForceBlock>();
         using Runtime::IndexVar;
-        require(body == Runtime::Exp(Runtime::FunctionApp(IndexVar(3), {IndexVar(2), IndexVar(1), IndexVar(0)})),
+        require(block.inputs.size() == 1 and block.inputs.front().first == use_force_mode::use and
+                    block.inputs.front().second == Runtime::Exp(IndexVar(3)),
+                "only the function should be observed");
+        const auto& body = block.continuation.as<Runtime::Lambda>().body;
+        require(body == Runtime::Exp(Runtime::FunctionApp(IndexVar(0), {IndexVar(3), IndexVar(2), IndexVar(1)})),
                 "one application should supply three arguments in source order");
     }
 
@@ -104,7 +109,7 @@ namespace
 void run_transform_tests()
 {
     check_inverse_preprocess_round_trip();
-    check_binder_after_trimming();
     check_multi_argument_application();
+    check_binder_after_trimming();
 }
 }
