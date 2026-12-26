@@ -11,7 +11,7 @@ import System.FilePath (takeFileName)
 
 type CombinePair = (String, String) -> String
 
-foreign import bpcall "File:combine"
+foreign import vcall @U "File:combine"
     combinePairRaw :: RawImport CombinePair
 
 combinePair :: CombinePair

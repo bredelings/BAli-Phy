@@ -14,22 +14,22 @@ module System.Directory
 
 import System.IO
 
-foreign import bpcall "File:" createDirectoryRaw :: CPPString -> IO ()
+foreign import vcall @U "File:" createDirectoryRaw :: CPPString -> IO ()
 
 createDirectory dirName = createDirectoryRaw (list_to_string dirName)
 
-foreign import bpcall "File:" createDirectoryIfMissingRaw :: Int -> CPPString -> IO ()
+foreign import vcall @U "File:" createDirectoryIfMissingRaw :: Int -> CPPString -> IO ()
 
 createDirectoryIfMissing :: Bool -> FilePath -> IO ()
 createDirectoryIfMissing createParents dirName =
   createDirectoryIfMissingRaw (if createParents then 1 else 0) (list_to_string dirName)
 
-foreign import bpcall "File:" doesPathExistRaw :: CPPString -> IO Bool
+foreign import vcall @U "File:" doesPathExistRaw :: CPPString -> IO Bool
 
 doesPathExist :: FilePath -> IO Bool
 doesPathExist path = doesPathExistRaw (list_to_string path)
 
-foreign import bpcall "File:" doesDirectoryExistRaw :: CPPString -> IO Bool
+foreign import vcall @U "File:" doesDirectoryExistRaw :: CPPString -> IO Bool
 
 doesDirectoryExist :: FilePath -> IO Bool
 doesDirectoryExist path = doesDirectoryExistRaw (list_to_string path)
@@ -42,7 +42,7 @@ doesDirectoryExist path = doesDirectoryExistRaw (list_to_string path)
 -- listDirectory :: FilePath -> IO [FilePath]
 -- getDirectoryContents :: FilePath -> IO [FilePath]
 
-foreign import bpcall "File:" getCurrentDirectoryRaw :: IO CPPString
+foreign import vcall @R "File:" getCurrentDirectoryRaw :: IO CPPString
 getCurrentDirectory = unpack_cpp_string <$> getCurrentDirectoryRaw
 
 foreign import bpcall "File:" withCurrentDirectoryRaw :: CPPString -> (RealWorld, a) -> (RealWorld, a)
@@ -52,19 +52,19 @@ withCurrentDirectory :: FilePath -> IO a -> IO a
 withCurrentDirectory dir action = IO (\s -> s `seq` withCurrentDirectoryRaw (list_to_string dir)
     (case runIO action s of (s', x) -> s' `seq` (s', x)))
 
-foreign import bpcall "File:" removeFileRaw :: CPPString -> IO ()
+foreign import vcall @U "File:" removeFileRaw :: CPPString -> IO ()
 removeFile :: FilePath -> IO ()
 removeFile path = removeFileRaw (list_to_string path)
 
-foreign import bpcall "File:" renameFileRaw :: CPPString -> CPPString -> IO ()
+foreign import vcall @U "File:" renameFileRaw :: CPPString -> CPPString -> IO ()
 renameFile :: FilePath -> FilePath -> IO ()
 renameFile fromPath toPath = renameFileRaw (list_to_string fromPath) (list_to_string toPath)              
 
-foreign import bpcall "File:" renamePathRaw :: CPPString -> CPPString -> IO ()
+foreign import vcall @U "File:" renamePathRaw :: CPPString -> CPPString -> IO ()
 renamePath :: FilePath -> FilePath -> IO ()
 renamePath fromPath toPath = renamePathRaw (list_to_string fromPath) (list_to_string toPath)              
 
-foreign import bpcall "File:" copyFileRaw :: CPPString -> CPPString -> IO ()
+foreign import vcall @U "File:" copyFileRaw :: CPPString -> CPPString -> IO ()
 copyFile :: FilePath -> FilePath -> IO ()
 copyFile fromPath toPath = copyFileRaw (list_to_string fromPath) (list_to_string toPath)
 

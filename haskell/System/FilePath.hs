@@ -83,7 +83,7 @@ hasExtension x = not (null (takeExtension x))
     
 type TakeFileName = FilePath -> FilePath
 
-foreign import bpcall "File:" takeFileNameRaw :: RawImport TakeFileName
+foreign import vcall @U "File:" takeFileNameRaw :: RawImport TakeFileName
 
 takeFileName :: FilePath -> FilePath
 takeFileName = fromCImport takeFileNameRaw
@@ -97,7 +97,7 @@ takeDirectory :: FilePath -> FilePath
 replaceDirectory :: FilePath -> String -> FilePath
 -}
 
-foreign import bpcall "File:combine" builtin_combine :: CPPString -> CPPString -> CPPString
+foreign import vcall @U "File:combine" builtin_combine :: CPPString -> CPPString -> CPPString
 combine path1 path2 = unpack_cpp_string (builtin_combine (pack_cpp_string path1) (pack_cpp_string path2))
 
 (</>) = combine

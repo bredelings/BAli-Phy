@@ -169,5 +169,5 @@ printInitialModel formats context = do
     verbosity <- getVerbosity
     when (verbosity > 0) $ writeTraceGraph context
 
-foreign import bpcall "Environment:"
+foreign import vcall @R "Environment:"
     getVerbosity :: IO Int

@@ -1,5 +1,6 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
 #include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include "computation/machine/error_exception.hh"
 #include "computation/machine/requested_exit.hh"
 #include "util/myexception.hh"
@@ -32,9 +33,9 @@ extern "C" closure builtin_function_getEnvRaw(OperationArgs& Args)
     return std::string(value);
 }
 
-extern "C" closure builtin_function_lookupEnvRaw(OperationArgs& Args)
+extern "C" closure value_function_lookupEnvRaw(const ValueArgs& args)
 {
-    auto name = Args.evaluate_slot_to_value(0).as_string();
+    auto name = args.value(0).as_string();
     const char* value = getenv(name.c_str());
     if (value)
         return R::RMaybe(std::string(value));
@@ -47,7 +48,7 @@ extern "C" closure builtin_function_getProgNameRaw(OperationArgs& Args)
     return Args.memory().prog_name;
 }
 
-extern "C" closure builtin_function_getVerbosity(OperationArgs&)
+extern "C" closure value_function_getVerbosity(const ValueArgs&)
 {
     return log_verbose;
 }

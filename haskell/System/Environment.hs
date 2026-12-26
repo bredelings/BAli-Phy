@@ -26,7 +26,7 @@ getEnv = fromCImport getEnvRaw
 
 type LookupEnv = String -> IO (Maybe String)
 
-foreign import bpcall "Environment:" lookupEnvRaw :: RawImport LookupEnv
+foreign import vcall @U "Environment:" lookupEnvRaw :: RawImport LookupEnv
 
 lookupEnv :: LookupEnv
 lookupEnv = fromCImport lookupEnvRaw

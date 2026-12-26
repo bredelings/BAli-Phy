@@ -24,17 +24,17 @@ appendFile path text = do handle <- openFile path AppendMode
                           hPutStr handle text
                           hClose handle
 
-foreign import bpcall "File:" hGetContentsRaw :: Handle -> IO CPPString
+foreign import vcall @U "File:" hGetContentsRaw :: Handle -> IO CPPString
 hGetContents :: Handle -> IO Text
 hGetContents h = fmap fromCppString $ hGetContentsRaw h
 
 -- hGetChunk :: Handle -> IO Text
 
-foreign import bpcall "File:" hGetLineRaw :: Handle -> IO CPPString
+foreign import vcall @U "File:" hGetLineRaw :: Handle -> IO CPPString
 hGetLine :: Handle -> IO Text
 hGetLine h = fmap fromCppString $ hGetLineRaw h
 
-foreign import bpcall "File:" hPutStrRaw :: Handle -> CPPString -> IO ()
+foreign import vcall @U "File:" hPutStrRaw :: Handle -> CPPString -> IO ()
 hPutStr :: Handle -> Text -> IO ()
 hPutStr h s = hPutStrRaw h (toCppString s)
 

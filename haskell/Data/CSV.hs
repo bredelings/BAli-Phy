@@ -7,7 +7,7 @@ import Data.Foldable
 
 mapToList f = map f . toList
 
-foreign import bpcall "Data:read_csv" builtin_read_csv :: CPPString -> Char -> IO (EVector (EVector CPPString))
+foreign import vcall @U "Data:read_csv" builtin_read_csv :: CPPString -> Char -> IO (EVector (EVector CPPString))
 
 -- This gives the csv file as a list of rows
 read_csv :: String -> IO [ [ String ] ]

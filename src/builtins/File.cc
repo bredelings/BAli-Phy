@@ -1,5 +1,6 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
 #include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include <cerrno>
 #include <cstdio>
 #include <filesystem>
@@ -152,10 +153,10 @@ static utf8_read_result read_utf8_char(std::iostream& handle)
 }
 
 // Open a named stream in the requested Haskell mode, optionally adding binary mode.
-static Handle open_file(OperationArgs& Args, std::ios_base::openmode extra_mode)
+static Handle open_file(const ValueArgs& args, std::ios_base::openmode extra_mode)
 {
-    fs::path filename = Args.evaluate_slot_to_value(0).as_string();
-    int io_mode = Args.evaluate_slot_to_value(1).as_cpp_int();
+    fs::path filename = args.value(0).as_string();
+    int io_mode = args.value(1).as_cpp_int();
 
     std::ios_base::openmode mode;
     if (io_mode == 0)
@@ -177,18 +178,18 @@ static Handle open_file(OperationArgs& Args, std::ios_base::openmode extra_mode)
 }
 
 // FilePath -> Int -> RealWorld -> Handle
-extern "C" closure builtin_function_openFileRaw(OperationArgs& Args)
+extern "C" closure value_function_openFileRaw(const ValueArgs& args)
 {
-    return open_file(Args, {});
+    return open_file(args, {});
 }
 
 // FilePath -> Int -> RealWorld -> Handle
-extern "C" closure builtin_function_openBinaryFileRaw(OperationArgs& Args)
+extern "C" closure value_function_openBinaryFileRaw(const ValueArgs& args)
 {
-    return open_file(Args, fstream::binary);
+    return open_file(args, fstream::binary);
 }
 
-extern "C" closure builtin_function_stdin(OperationArgs& /*Args*/)
+extern "C" closure value_function_stdin(const ValueArgs&)
 {
     Handle handle = std::make_shared<std::iostream>( std::cin.rdbuf() );
 
@@ -196,7 +197,7 @@ extern "C" closure builtin_function_stdin(OperationArgs& /*Args*/)
 }
 
 
-extern "C" closure builtin_function_stdout(OperationArgs& /*Args*/)
+extern "C" closure value_function_stdout(const ValueArgs&)
 {
     Handle handle = std::make_shared<std::iostream>( std::cout.rdbuf() );
 
@@ -204,7 +205,7 @@ extern "C" closure builtin_function_stdout(OperationArgs& /*Args*/)
 }
 
 
-extern "C" closure builtin_function_stderr(OperationArgs& /*Args*/)
+extern "C" closure value_function_stderr(const ValueArgs&)
 {
     Handle handle = std::make_shared<std::iostream>( std::cerr.rdbuf() );
 
@@ -213,9 +214,9 @@ extern "C" closure builtin_function_stderr(OperationArgs& /*Args*/)
 
 
 // Handle -> IO ()
-extern "C" closure builtin_function_hClose(OperationArgs& Args)
+extern "C" closure value_function_hClose(const ValueArgs& args)
 {
-    auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
+    auto handle = args.value(0).as_<Handle>();
     close_file(*handle);
 
     return closure(R::ConstructorApp("()", 0, {}));
@@ -223,9 +224,9 @@ extern "C" closure builtin_function_hClose(OperationArgs& Args)
 
 
 // Handle -> RealWorld -> Bool
-extern "C" closure builtin_function_hIsEOF(OperationArgs& Args)
+extern "C" closure value_function_hIsEOF(const ValueArgs& args)
 {
-    auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
+    auto handle = args.value(0).as_<Handle>();
 
     if (handle->eof())
         return true;
@@ -239,11 +240,11 @@ extern "C" closure builtin_function_hIsEOF(OperationArgs& Args)
 }
 
 // Handle -> Char -> RealWorld -> ()
-extern "C" closure builtin_function_hPutChar(OperationArgs& Args)
+extern "C" closure value_function_hPutChar(const ValueArgs& args)
 {
-    auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
+    auto handle = args.value(0).as_<Handle>();
 
-    auto c = Args.evaluate_slot_to_value(1).as_char();
+    auto c = args.value(1).as_char();
 
     write_bytes(*handle, utf8::encode(c));
 
@@ -251,11 +252,11 @@ extern "C" closure builtin_function_hPutChar(OperationArgs& Args)
 }
 
 // Handle -> CPPString -> RealWorld -> ()
-extern "C" closure builtin_function_hPutStrRaw(OperationArgs& Args)
+extern "C" closure value_function_hPutStrRaw(const ValueArgs& args)
 {
-    auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
+    auto handle = args.value(0).as_<Handle>();
 
-    auto data = Args.evaluate_slot_to_value(1).as_string();
+    auto data = args.value(1).as_string();
 
     write_bytes(*handle, data);
 
@@ -263,17 +264,17 @@ extern "C" closure builtin_function_hPutStrRaw(OperationArgs& Args)
 }
 
 // Handle -> RealWorld -> Char
-extern "C" closure builtin_function_hGetChar(OperationArgs& Args)
+extern "C" closure value_function_hGetChar(const ValueArgs& args)
 {
-    auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
+    auto handle = args.value(0).as_<Handle>();
 
     return read_utf8_char(*handle).code_point;
 }
 
 // Handle -> RealWorld -> CPPString
-extern "C" closure builtin_function_hGetLineRaw(OperationArgs& Args)
+extern "C" closure value_function_hGetLineRaw(const ValueArgs& args)
 {
-    auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
+    auto handle = args.value(0).as_<Handle>();
 
     if (not (open_mode(*handle) & fstream::in))
         file_error("read a line from", *handle, 0);
@@ -294,9 +295,9 @@ extern "C" closure builtin_function_hGetLineRaw(OperationArgs& Args)
 }
 
 // Handle -> RealWorld -> CPPString
-extern "C" closure builtin_function_hGetContentsRaw(OperationArgs& Args)
+extern "C" closure value_function_hGetContentsRaw(const ValueArgs& args)
 {
-    auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
+    auto handle = args.value(0).as_<Handle>();
     if (not (open_mode(*handle) & fstream::in))
         file_error("read from", *handle, 0);
 
@@ -316,9 +317,9 @@ extern "C" closure builtin_function_hGetContentsRaw(OperationArgs& Args)
 }
 
 // Handle -> RealWorld -> Integer
-extern "C" closure builtin_function_hFileSize(OperationArgs& Args)
+extern "C" closure value_function_hFileSize(const ValueArgs& args)
 {
-    auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
+    auto handle = args.value(0).as_<Handle>();
 
     auto mode = positioning_mode(*handle, true);
     auto old_pos = seek_file(*handle, 0, fstream::cur, mode);
@@ -330,9 +331,9 @@ extern "C" closure builtin_function_hFileSize(OperationArgs& Args)
 }
 
 // Handle -> RealWorld -> ()
-extern "C" closure builtin_function_hFlush(OperationArgs& Args)
+extern "C" closure value_function_hFlush(const ValueArgs& args)
 {
-    auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
+    auto handle = args.value(0).as_<Handle>();
 
     errno = 0;
     if (not handle->flush().good())
@@ -342,11 +343,11 @@ extern "C" closure builtin_function_hFlush(OperationArgs& Args)
 }
 
 // Handle -> Int -> Integer -> RealWorld -> ()
-extern "C" closure builtin_function_hSeekRaw(OperationArgs& Args)
+extern "C" closure value_function_hSeekRaw(const ValueArgs& args)
 {
-    auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
-    int seekmode = Args.evaluate_slot_to_value(1).as_cpp_int();
-    auto pos = Args.evaluate_slot_to_value(2).as_integer();
+    auto handle = args.value(0).as_<Handle>();
+    int seekmode = args.value(1).as_cpp_int();
+    auto pos = args.value(2).as_integer();
     using limits = std::numeric_limits<std::streamoff>;
     if (pos < limits::min() or pos > limits::max())
         throw myexception()<<"hSeek: offset is outside the supported range.";
@@ -362,18 +363,18 @@ extern "C" closure builtin_function_hSeekRaw(OperationArgs& Args)
 }
 
 // Handle -> RealWorld -> Integer
-extern "C" closure builtin_function_hTellRaw(OperationArgs& Args)
+extern "C" closure value_function_hTellRaw(const ValueArgs& args)
 {
-    auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
+    auto handle = args.value(0).as_<Handle>();
 
     auto pos = seek_file(*handle, 0, fstream::cur, positioning_mode(*handle));
     return integer(std::streamoff(pos));
 }
 
 // Handle -> RealWorld -> Bool
-extern "C" closure builtin_function_hIsOpen(OperationArgs& Args)
+extern "C" closure value_function_hIsOpen(const ValueArgs& args)
 {
-    auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
+    auto handle = args.value(0).as_<Handle>();
 
     if (auto fhandle = std::dynamic_pointer_cast<std::fstream>(handle))
     {
@@ -386,9 +387,9 @@ extern "C" closure builtin_function_hIsOpen(OperationArgs& Args)
         return true;
 }
 
-extern "C" closure builtin_function_hLookAhead(OperationArgs& Args)
+extern "C" closure value_function_hLookAhead(const ValueArgs& args)
 {
-    auto handle = Args.evaluate_slot_to_value(0).as_<Handle>();
+    auto handle = args.value(0).as_<Handle>();
 
     auto result = read_utf8_char(*handle);
     for(auto i = result.bytes.rbegin(); i != result.bytes.rend(); ++i)
@@ -400,10 +401,10 @@ extern "C" closure builtin_function_hLookAhead(OperationArgs& Args)
     return result.code_point;
 }
 
-extern "C" closure builtin_function_combine(OperationArgs& Args)
+extern "C" closure value_function_combine(const ValueArgs& args)
 {
-    fs::path path1 = Args.evaluate_slot_to_value(0).as_string();
-    fs::path path2 = Args.evaluate_slot_to_value(1).as_string();
+    fs::path path1 = args.value(0).as_string();
+    fs::path path2 = args.value(1).as_string();
 
     auto path3 = path1 / path2;
 
@@ -411,9 +412,9 @@ extern "C" closure builtin_function_combine(OperationArgs& Args)
 }
 
 // FilePath -> IO ()
-extern "C" closure builtin_function_createDirectoryRaw(OperationArgs& Args)
+extern "C" closure value_function_createDirectoryRaw(const ValueArgs& args)
 {
-    fs::path dirname = Args.evaluate_slot_to_value(0).as_string();
+    fs::path dirname = args.value(0).as_string();
 
     std::error_code ec;
     if (not fs::create_directory(dirname))
@@ -424,10 +425,10 @@ extern "C" closure builtin_function_createDirectoryRaw(OperationArgs& Args)
 
 // Create one directory or its full parent chain, while accepting an existing directory.
 // The first argument is the integer flag produced by the Haskell wrapper.
-extern "C" closure builtin_function_createDirectoryIfMissingRaw(OperationArgs& Args)
+extern "C" closure value_function_createDirectoryIfMissingRaw(const ValueArgs& args)
 {
-    bool create_parents = Args.evaluate_slot_to_value(0).as_int();
-    fs::path dirname = Args.evaluate_slot_to_value(1).as_string();
+    bool create_parents = args.value(0).as_int();
+    fs::path dirname = args.value(1).as_string();
 
     std::error_code ec;
     if (create_parents)
@@ -449,9 +450,9 @@ extern "C" closure builtin_function_createDirectoryIfMissingRaw(OperationArgs& A
 }
 
 // Report whether any filesystem object exists at the path, propagating inspection errors.
-extern "C" closure builtin_function_doesPathExistRaw(OperationArgs& Args)
+extern "C" closure value_function_doesPathExistRaw(const ValueArgs& args)
 {
-    fs::path path = Args.evaluate_slot_to_value(0).as_string();
+    fs::path path = args.value(0).as_string();
 
     std::error_code ec;
     bool exists = fs::exists(path, ec);
@@ -464,9 +465,9 @@ extern "C" closure builtin_function_doesPathExistRaw(OperationArgs& Args)
 }
 
 // Report whether the path names a directory, propagating filesystem inspection errors.
-extern "C" closure builtin_function_doesDirectoryExistRaw(OperationArgs& Args)
+extern "C" closure value_function_doesDirectoryExistRaw(const ValueArgs& args)
 {
-    fs::path path = Args.evaluate_slot_to_value(0).as_string();
+    fs::path path = args.value(0).as_string();
 
     std::error_code ec;
     bool is_directory = fs::is_directory(path, ec);
@@ -479,9 +480,9 @@ extern "C" closure builtin_function_doesDirectoryExistRaw(OperationArgs& Args)
 }
 
 // FilePath -> IO FilePath
-extern "C" closure builtin_function_createUniqueDirectoryRaw(OperationArgs& Args)
+extern "C" closure value_function_createUniqueDirectoryRaw(const ValueArgs& args)
 {
-    fs::path prefix = Args.evaluate_slot_to_value(0).as_string();
+    fs::path prefix = args.value(0).as_string();
 
     auto dir_path = create_unique_dir(prefix);
 
@@ -489,7 +490,7 @@ extern "C" closure builtin_function_createUniqueDirectoryRaw(OperationArgs& Args
 }
 
 // IO FilePath
-extern "C" closure builtin_function_getCurrentDirectoryRaw(OperationArgs& /*Args*/)
+extern "C" closure value_function_getCurrentDirectoryRaw(const ValueArgs&)
 {
     fs::path cwd = fs::current_path();
 
@@ -520,10 +521,10 @@ extern "C" closure builtin_function_withCurrentDirectoryRaw(OperationArgs& Args)
 }
 
 // FilePath -> FilePath -> IO ()
-extern "C" closure builtin_function_copyFileRaw(OperationArgs& Args)
+extern "C" closure value_function_copyFileRaw(const ValueArgs& args)
 {
-    fs::path from_path = Args.evaluate_slot_to_value(0).as_string();
-    fs::path to_path = Args.evaluate_slot_to_value(1).as_string();
+    fs::path from_path = args.value(0).as_string();
+    fs::path to_path = args.value(1).as_string();
 
     auto source = fs::status(from_path);
     if (not fs::is_regular_file(source))
@@ -593,9 +594,9 @@ extern "C" closure builtin_function_copyFileRaw(OperationArgs& Args)
 }
 
 // Remove the directory entry itself. The file unlink operation refuses directories.
-extern "C" closure builtin_function_removeFileRaw(OperationArgs& Args)
+extern "C" closure value_function_removeFileRaw(const ValueArgs& args)
 {
-    fs::path path = Args.evaluate_slot_to_value(0).as_string();
+    fs::path path = args.value(0).as_string();
 
 #ifdef _WIN32
     int result = _wunlink(path.c_str());
@@ -609,10 +610,10 @@ extern "C" closure builtin_function_removeFileRaw(OperationArgs& Args)
 }
 
 // FilePath -> FilePath -> IO ()
-extern "C" closure builtin_function_renameFileRaw(OperationArgs& Args)
+extern "C" closure value_function_renameFileRaw(const ValueArgs& args)
 {
-    fs::path from_path = Args.evaluate_slot_to_value(0).as_string();
-    fs::path to_path = Args.evaluate_slot_to_value(1).as_string();
+    fs::path from_path = args.value(0).as_string();
+    fs::path to_path = args.value(1).as_string();
 
     if (fs::exists(from_path) and fs::is_directory(from_path))
         throw myexception()<<"renameFile: can't rename "<<from_path<<" because it is a directory";
@@ -623,10 +624,10 @@ extern "C" closure builtin_function_renameFileRaw(OperationArgs& Args)
 }
 
 // FilePath -> FilePath -> IO ()
-extern "C" closure builtin_function_renamePathRaw(OperationArgs& Args)
+extern "C" closure value_function_renamePathRaw(const ValueArgs& args)
 {
-    fs::path from_path = Args.evaluate_slot_to_value(0).as_string();
-    fs::path to_path = Args.evaluate_slot_to_value(1).as_string();
+    fs::path from_path = args.value(0).as_string();
+    fs::path to_path = args.value(1).as_string();
 
     fs::rename(from_path, to_path);
 
@@ -634,9 +635,9 @@ extern "C" closure builtin_function_renamePathRaw(OperationArgs& Args)
 }
 
 // FilePath -> FilePath
-extern "C" closure builtin_function_takeFileNameRaw(OperationArgs& Args)
+extern "C" closure value_function_takeFileNameRaw(const ValueArgs& args)
 {
-    fs::path pathname = Args.evaluate_slot_to_value(0).as_string();
+    fs::path pathname = args.value(0).as_string();
 
     return pathname.filename().string();
 }

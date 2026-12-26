@@ -37,23 +37,23 @@ intFromIOMode WriteMode = 1
 intFromIOMode AppendMode = 2
 intFromIOMode ReadWriteMode = 3
 
-foreign import bpcall "File:" stdin :: Handle
+foreign import vcall @R "File:" stdin :: Handle
 
-foreign import bpcall "File:" stdout :: Handle
+foreign import vcall @R "File:" stdout :: Handle
 
-foreign import bpcall "File:" stderr :: Handle
+foreign import vcall @R "File:" stderr :: Handle
 
 withFile :: FilePath -> IOMode -> (Handle -> IO r) -> IO r
 withFile path mode action = do
   handle <- openFile path mode
   action handle
 
-foreign import bpcall "File:" openFileRaw :: CPPString -> Int -> IO Handle
+foreign import vcall @U "File:" openFileRaw :: CPPString -> Int -> IO Handle
 openFile :: FilePath -> IOMode -> IO Handle
 openFile path mode = openFileRaw (list_to_string path) (intFromIOMode mode)
 
 
-foreign import bpcall "File:" hClose :: Handle -> IO ()
+foreign import vcall @U "File:" hClose :: Handle -> IO ()
 
 readFile :: FilePath -> IO String
 readFile path = do handle <- openFile path ReadMode
@@ -79,13 +79,13 @@ appendFile path text = do handle <- openFile path AppendMode
 -- These are apparently for when we know the file that the handle is attached to.
 -- But what if the file has been unliked from the filesystem?
 -- Then we'd have to own the dentry or something...
-foreign import bpcall "File:" hFileSize :: Handle -> IO Integer
+foreign import vcall @U "File:" hFileSize :: Handle -> IO Integer
 
 {-
 hSetFileSize :: Handle -> Integer -> IO ()
 -}
 
-foreign import bpcall "File:" hIsEOF :: Handle -> IO Bool
+foreign import vcall @U "File:" hIsEOF :: Handle -> IO Bool
 
 isEOF :: IO Bool
 isEOF = hIsEOF stdin
@@ -96,7 +96,7 @@ data BufferMode = NoBuffering | LineBuffering | BlockBuffering (Maybe Int)
 hSetBuffering :: Handle -> BufferMode -> IO ()
 -}
 
-foreign import bpcall "File:" hFlush :: Handle -> IO ()
+foreign import vcall @U "File:" hFlush :: Handle -> IO ()
 
 {-
 hGetPosn :: Handle -> IO HandlePosn
@@ -111,13 +111,13 @@ intFromSeekMode AbsoluteSeek = 0
 intFromSeekMode RelativeSeek = 1
 intFromSeekMode SeekFromEnd  = 2
 
-foreign import bpcall "File:" hSeekRaw :: Handle -> Int -> Integer -> IO ()
+foreign import vcall @U "File:" hSeekRaw :: Handle -> Int -> Integer -> IO ()
 hSeek :: Handle -> SeekMode -> Integer -> IO ()
 hSeek h mode pos = hSeekRaw h (intFromSeekMode mode) pos
 
-foreign import bpcall "File:hTellRaw" hTell :: Handle -> IO Integer
+foreign import vcall @U "File:hTellRaw" hTell :: Handle -> IO Integer
 
-foreign import bpcall "File:" hIsOpen :: Handle -> IO Bool
+foreign import vcall @U "File:" hIsOpen :: Handle -> IO Bool
 
 hIsClosed :: Handle -> IO Bool
 hIsClosed h = fmap not $ hIsOpen h
@@ -144,15 +144,15 @@ hWaitForInput :: Handle -> Int -> IO Bool
 hReady :: Handle -> IO Bool
 -}
 
-foreign import bpcall "File:" hGetChar :: Handle -> IO Char
+foreign import vcall @U "File:" hGetChar :: Handle -> IO Char
 
-foreign import bpcall "File:" hGetLineRaw :: Handle -> IO CPPString
+foreign import vcall @U "File:" hGetLineRaw :: Handle -> IO CPPString
 hGetLine :: Handle -> IO String
 hGetLine h = fmap unpack_cpp_string $ hGetLineRaw h
 
-foreign import bpcall "File:" hLookAhead :: Handle -> IO Char
+foreign import vcall @U "File:" hLookAhead :: Handle -> IO Char
 
-foreign import bpcall "File:" hGetContentsRaw :: Handle -> IO CPPString
+foreign import vcall @U "File:" hGetContentsRaw :: Handle -> IO CPPString
 hGetContents :: Handle -> IO String
 hGetContents h = unsafeInterleaveIO $ hGetContents' h
 
@@ -160,9 +160,9 @@ hGetContents h = unsafeInterleaveIO $ hGetContents' h
 hGetContents' :: Handle -> IO String
 hGetContents' h = fmap unpack_cpp_string $ hGetContentsRaw h
 
-foreign import bpcall "File:" hPutChar :: Handle -> Char -> IO ()
+foreign import vcall @U "File:" hPutChar :: Handle -> Char -> IO ()
 
-foreign import bpcall "File:" hPutStrRaw :: Handle -> CPPString -> IO ()
+foreign import vcall @U "File:" hPutStrRaw :: Handle -> CPPString -> IO ()
 hPutStr :: Handle -> String -> IO ()
 hPutStr h s = hPutStrRaw h $ list_to_string s
 
@@ -214,7 +214,7 @@ withBinaryFile path mode action = do
   handle <- openBinaryFile path mode
   action handle
 
-foreign import bpcall "File:" openBinaryFileRaw :: CPPString -> Int -> IO Handle
+foreign import vcall @U "File:" openBinaryFileRaw :: CPPString -> Int -> IO Handle
 openBinaryFile :: FilePath -> IOMode -> IO Handle
 openBinaryFile path mode = openBinaryFileRaw (list_to_string path) (intFromIOMode mode)
 
