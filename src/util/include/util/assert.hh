@@ -1,4 +1,4 @@
-#define BOOST_ENABLE_ASSERT_HANDLER
+#define BOOST_ENABLE_ASSERT_DEBUG_HANDLER
 #include <boost/assert.hpp>
 #ifdef assert
 #undef assert
