@@ -39,9 +39,9 @@ foreign import bpcall "Vector:boxedGenerate" generate :: Int -> (Int -> a) -> Ve
 foreign import vcall UR "Vector:boxedReplicate" replicate :: Int -> a -> Vector a
 foreign import bpcall "Vector:boxedFromList" vectorFromList :: [a] -> Vector a
 foreign import bpcall "Vector:boxedLength" vectorLength :: Vector a -> Int
-foreign import bpcall "Vector:boxedIndex" (!) :: Vector a -> Int -> a
-foreign import bpcall "Vector:boxedSlice" slice :: Int -> Int -> Vector a -> Vector a
-foreign import bpcall "Vector:boxedAppend" (++) :: Vector a -> Vector a -> Vector a
+foreign import vcall @U "Vector:boxedIndex" (!) :: Vector a -> Int -> a
+foreign import vcall @U "Vector:boxedSlice" slice :: Int -> Int -> Vector a -> Vector a
+foreign import vcall @U "Vector:boxedAppend" (++) :: Vector a -> Vector a -> Vector a
 
 empty :: Vector a
 empty = fromList []

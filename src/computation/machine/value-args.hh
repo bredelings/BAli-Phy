@@ -17,13 +17,16 @@ public:
 
     // Each U or F slot names one of the block's fresh binders. The remaining indices
     // and direct references may be lazy, even if their registers happen to be in WHNF.
-    const Runtime::Exp& value(int slot) const
+    int value_reg(int slot) const
     {
         int i = app.args[slot].as<Runtime::IndexVar>().index;
         int r = lookup_in_env(env.bindings, i);
         assert(heap[r].get_code().is_whnf());
-        return heap[r].get_code();
+        return r;
     }
+
+    const closure& value_closure(int slot) const { return heap[value_reg(slot)]; }
+    const Runtime::Exp& value(int slot) const { return value_closure(slot).get_code(); }
 
     // An R slot still points into the enclosing environment or to a pinned register.
     int reg_for_slot(int slot) const

@@ -422,14 +422,13 @@ extern "C" closure builtin_function_boxedLength(OperationArgs& Args)
 }
 
 // Return one lazy boxed Vector element after validating its zero-based index.
-extern "C" closure builtin_function_boxedIndex(OperationArgs& Args)
+extern "C" closure value_function_boxedIndex(const ValueArgs& args)
 {
     extern long total_index_op;
     total_index_op++;
 
-    int index = Args.evaluate_slot_to_value(1).as_cpp_int();
-    const closure& value = Args.evaluate_reg_to_closure(Args.reg_for_slot(0));
-    const auto& elements = boxed_vector_element_regs(value);
+    int index = args.value(1).as_cpp_int();
+    const auto& elements = boxed_vector_element_regs(args.value_closure(0));
     int length = static_cast<int>(elements.size());
     if (index < 0 or index >= length)
         throw myexception()<<"Data.Vector.!: index "<<index
@@ -438,19 +437,17 @@ extern "C" closure builtin_function_boxedIndex(OperationArgs& Args)
 }
 
 // Copy a contiguous range of lazy element registers into a new boxed Vector.
-extern "C" closure builtin_function_boxedSlice(OperationArgs& Args)
+extern "C" closure value_function_boxedSlice(const ValueArgs& args)
 {
-    int start = Args.evaluate_slot_to_value(0).as_cpp_int();
-    int count = Args.evaluate_slot_to_value(1).as_cpp_int();
-    int value_reg = Args.evaluate_slot_use(2);
-    const closure& value = Args.memory().closure_at(value_reg);
-    const auto& value_elements = boxed_vector_element_regs(value);
+    int start = args.value(0).as_cpp_int();
+    int count = args.value(1).as_cpp_int();
+    const auto& value_elements = boxed_vector_element_regs(args.value_closure(2));
     int length = static_cast<int>(value_elements.size());
     if (start < 0 or count < 0 or start > length or count > length - start)
         throw myexception()<<"Data.Vector.slice: invalid slice ("<<start<<","<<count
                            <<") for vector length "<<length;
     if (start == 0 and count == length)
-        return closure(Runtime::IndexVar(0), {value_reg});
+        return closure(Runtime::IndexVar(0), {args.value_reg(2)});
 
     closure::Env_t elements(value_elements.begin() + start,
                             value_elements.begin() + start + count);
@@ -459,32 +456,20 @@ extern "C" closure builtin_function_boxedSlice(OperationArgs& Args)
 
 // Concatenate two boxed Vectors by copying their lazy element register
 // references into one result environment.
-extern "C" closure builtin_function_boxedAppend(OperationArgs& Args)
+extern "C" closure value_function_boxedAppend(const ValueArgs& args)
 {
-    int left_reg = Args.evaluate_slot_use(0);
-    std::size_t left_size = boxed_vector_element_regs(
-        Args.memory().closure_at(left_reg)).size();
+    const auto& left = boxed_vector_element_regs(args.value_closure(0));
+    const auto& right = boxed_vector_element_regs(args.value_closure(1));
 
-    int right_reg = Args.evaluate_slot_use(1);
-    std::size_t right_size = boxed_vector_element_regs(
-        Args.memory().closure_at(right_reg)).size();
-
-    if (right_size > static_cast<std::size_t>(std::numeric_limits<int>::max()) - left_size)
+    if (right.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()) - left.size())
         throw myexception()<<"Data.Vector.++: result length exceeds the native indexing limit";
-    if (left_size == 0)
-        return closure(Runtime::IndexVar(0), {right_reg});
-    if (right_size == 0)
-        return closure(Runtime::IndexVar(0), {left_reg});
-
-    // Reacquire both closures after the final evaluator call so heap growth
-    // cannot invalidate the references used while copying their environments.
-    const auto& left = boxed_vector_element_regs(
-        Args.memory().closure_at(left_reg));
-    const auto& right = boxed_vector_element_regs(
-        Args.memory().closure_at(right_reg));
+    if (left.empty())
+        return closure(Runtime::IndexVar(0), {args.value_reg(1)});
+    if (right.empty())
+        return closure(Runtime::IndexVar(0), {args.value_reg(0)});
 
     closure::Env_t elements;
-    elements.reserve(left_size + right_size);
+    elements.reserve(left.size() + right.size());
     elements.insert(elements.end(), left.begin(), left.end());
     elements.insert(elements.end(), right.begin(), right.end());
     return make_boxed_vector(std::move(elements));
