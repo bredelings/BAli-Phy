@@ -471,9 +471,9 @@ namespace Runtime
         return Runtime::print(*this);
     }
 
+#ifndef NDEBUG
     static void check_pattern_invariants(const Pattern& pattern)
     {
-#ifndef NDEBUG
         std::visit([](const auto& p)
         {
             using T = std::decay_t<decltype(p)>;
@@ -486,45 +486,35 @@ namespace Runtime
                 assert(p.head.n_args() >= 0);
             }
         }, pattern);
-#endif
     }
 
     static void check_app_invariants(const FunctionApp& app)
     {
-#ifndef NDEBUG
         assert(app.head);
         assert(app.args.size() >= 1);
-#endif
     }
 
     static void check_app_invariants(const ConstructorApp& app)
     {
-#ifndef NDEBUG
         assert(app.head.n_args() == app.args.size());
-#endif
     }
 
     static void check_app_invariants(const OperationApp& app)
     {
-#ifndef NDEBUG
         assert(app.head);
-#endif
     }
 
     // Checks a structural projection and then checks its dense expression body.
     static void check_trimmed_invariants(const TrimmedExp& E)
     {
-#ifndef NDEBUG
         assert(E.indices.empty() or E.indices.front() >= 0);
         for(int i = 1; i < E.indices.size(); i++)
             assert(E.indices[i - 1] < E.indices[i]);
         check_invariants(E.body);
-#endif
     }
 
     void check_invariants(const Exp& E)
     {
-#ifndef NDEBUG
         assert(E);
 
         E.visit([](const auto& e)
@@ -592,7 +582,6 @@ namespace Runtime
                     check_invariants(arg);
             }
         });
-#endif
     }
 
     // The structural check already traversed the tree. Check only the excluded node here.
@@ -605,17 +594,18 @@ namespace Runtime
 
     void check_no_reg_refs(const Exp& E)
     {
-#ifndef NDEBUG
         check_invariants(E);
         check_absent<RegRef>(E);
-#endif
     }
 
     void check_translated(const Exp& E)
     {
-#ifndef NDEBUG
         check_invariants(E);
         check_absent<GlobalVar>(E);
-#endif
     }
+#else
+    void check_invariants(const Exp&) {}
+    void check_no_reg_refs(const Exp&) {}
+    void check_translated(const Exp&) {}
+#endif
 }
