@@ -238,6 +238,8 @@ namespace Runtime
     {
         if (call_conv == "bpcall" or call_conv == "trcall")
             return new Operation((o_operation_fn)op, lib_name+":"+func_name);
+        else if (call_conv == "vcall")
+            return new Operation(reinterpret_cast<value_operation_fn>(op), lib_name+":"+func_name);
         else if (call_conv == "ecall")
             return new Operation((e_operation_fn)op, lib_name+":"+func_name);
         else

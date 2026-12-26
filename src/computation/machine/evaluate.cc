@@ -16,6 +16,7 @@ using std::set;
 using std::pair;
 
 #include "stacked-register-roots.hh"
+#include "value-args.hh"
 #include "args.hh"
 
 long total_reductions = 0;
@@ -367,6 +368,9 @@ namespace
             }));
         }
 
+        if (op and op->head->v_op)
+            return op->head->v_op(ValueArgs(M, *op, env));
+
         // Bodies returned as closures need a combined environment.
         closure result(code, Args.current_environment());
         for (int r: bindings)
@@ -385,8 +389,12 @@ namespace
         const auto& code = Args.current_expression();
         if (auto op = code.to<R::OperationApp>())
         {
-            assert(op->head and op->head->op);
-            return op->head->op(Args);
+            if (op->head->op) return op->head->op(Args);
+
+            // A vcall with only references (or no operands) has no demand block.
+            assert(op->head->v_op);
+            auto env = extend(Args.current_environment(), std::span<const int>{});
+            return op->head->v_op(ValueArgs(Args.memory(), *op, env));
         }
         if (auto block = code.ptr_to<R::UseForceBlock>()) return reduce_block(Args, roots, *block);
         if (code.is<R::Let>()) return let_op(Args);

@@ -172,6 +172,8 @@ struct ExtendedEnvironment
     T bindings;
 };
 
+using BlockEnvironment = ExtendedEnvironment<std::span<const int>, std::span<const int>>;
+
 // Copy spans and nested views by value so extend(extend(env, values), fields) also works.
 inline auto extend(const auto& env, const auto& bindings)
 {

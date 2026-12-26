@@ -432,6 +432,8 @@ Core::Exp<> deindexify(const Runtime::Exp& E, vector<Core::Var<>>& variables)
         void* op = nullptr;
         if (e->call_conv == "ecall")
             op = reinterpret_cast<void*>(e->head->e_op);
+        else if (e->call_conv == "vcall")
+            op = reinterpret_cast<void*>(e->head->v_op);
         else
             op = reinterpret_cast<void*>(e->head->op);
 

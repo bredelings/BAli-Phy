@@ -187,7 +187,6 @@ closure alts_op(const auto& env, const closure& object, const Runtime::Case& run
 
 // The block interpreter borrows the original environment and the results on the root stack.
 // Ordinary CASE and APPLY instantiate the same functions here with closure::Env_t.
-using BlockEnvironment = ExtendedEnvironment<std::span<const int>, std::span<const int>>;
 template closure apply_op(OperationArgs&, const closure&, const Runtime::Exp&, const BlockEnvironment&);
 template closure alts_op(const BlockEnvironment&, const closure&, const Runtime::Case&);
 

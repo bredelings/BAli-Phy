@@ -411,6 +411,8 @@ std::string builtin_function_prefix(const std::string& call_conv)
         return "builtin_function_";
     else if (call_conv == "trcall")
         return "builtin_function_";
+    else if (call_conv == "vcall")
+        return "value_function_";
     else if (call_conv == "ecall")
         return "simple_function_";
     else

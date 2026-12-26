@@ -8,6 +8,7 @@
 #include "type_constant.hh"
 
 class OperationArgs;
+class ValueArgs;
 struct closure;
 
 namespace Runtime
@@ -16,6 +17,7 @@ namespace Runtime
 }
 
 typedef closure (*o_operation_fn)(OperationArgs&);
+using value_operation_fn = closure (*)(const ValueArgs&);
 
 // An operation with unboxed arguments and unboxed result.
 //   #
@@ -38,8 +40,10 @@ struct Operation: public Object
 
     o_operation_fn op = nullptr;
 
-    e_operation_fn e_op = nullptr;
+    value_operation_fn v_op = nullptr;
 
+    e_operation_fn e_op = nullptr;
+    
     virtual Operation* clone() const {return new Operation(*this);}
 
     std::string name() const {return name_;}
@@ -51,7 +55,7 @@ struct Operation: public Object
 	const Operation* O = dynamic_cast<const Operation*>(&o);
 	if (not O) return false;
 
-	if (op != O->op) return false;
+	if (op != O->op or v_op != O->v_op) return false;
 
 	if (name() != O->name()) return false;
 
@@ -60,6 +64,7 @@ struct Operation: public Object
 
     type_constant type() const {return type_constant::operation_type;}
     Operation(o_operation_fn f, const std::string& s):name_(s),op(f) { }
+    Operation(value_operation_fn f, const std::string& s):name_(s),v_op(f) { }
     Operation(e_operation_fn f, const std::string& s):name_(s),op(evaluate_e_op_to_c),e_op(f) { }
 };
 
