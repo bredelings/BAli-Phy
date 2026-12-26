@@ -1,40 +1,50 @@
 #ifndef MACHINE_VALUE_ARGS_HH
 #define MACHINE_VALUE_ARGS_HH
 
-#include "computation/machine/graph_register.hh"
+#include "computation/machine/args.hh"
 
-// The interpreter has completed all demands before calling a vcall operation. The
-// operation can borrow its operands until it returns, without reentering the machine.
+// The interpreter has completed all demands before calling a vcall operation.
+// Allocation can move the register pool and GC can shorten references in the
+// environment. Borrow a closure or its code only until the next allocation.
 class ValueArgs
 {
-    const reg_heap& heap;
+    OperationArgs& reduction;
     const Runtime::OperationApp& app;
-    BlockEnvironment env;
+    std::size_t first, count;
+
+    // The block's rooted inputs occupy the same positions even if the stack grows.
+    std::span<const int> bindings() const
+    {
+        return std::span<const int>(reduction.memory().stack).subspan(first, count);
+    }
 
 public:
-    ValueArgs(const reg_heap& m, const Runtime::OperationApp& op, BlockEnvironment e)
-        :heap(m), app(op), env(e) {}
+    ValueArgs(OperationArgs& args, const Runtime::OperationApp& op, std::size_t n = 0)
+        :reduction(args), app(op), first(args.memory().stack.size() - n), count(n) {}
 
     // Each U or F slot names one of the block's fresh binders. The remaining indices
     // and direct references may be lazy, even if their registers happen to be in WHNF.
     int value_reg(int slot) const
     {
         int i = app.args[slot].as<Runtime::IndexVar>().index;
-        int r = lookup_in_env(env.bindings, i);
-        assert(heap[r].get_code().is_whnf());
+        int r = lookup_in_env(bindings(), i);
+        assert(reduction.memory()[r].get_code().is_whnf());
         return r;
     }
 
-    const closure& value_closure(int slot) const { return heap[value_reg(slot)]; }
+    const closure& value_closure(int slot) const { return reduction.memory()[value_reg(slot)]; }
     const Runtime::Exp& value(int slot) const { return value_closure(slot).get_code(); }
 
     // An R slot still points into the enclosing environment or to a pinned register.
     int reg_for_slot(int slot) const
     {
         const auto& arg = app.args[slot];
-        assert(not arg.is<Runtime::IndexVar>() or arg.as<Runtime::IndexVar>().index >= env.bindings.size());
-        return reg_for_ref(env, arg);
+        assert(not arg.is<Runtime::IndexVar>() or arg.as<Runtime::IndexVar>().index >= count);
+        return reg_for_ref(extend(reduction.current_environment(), bindings()), arg);
     }
+
+    // As for LET, new registers stay rooted until the reduction installs its result.
+    int allocate(closure&& c) const { return reduction.allocate(std::move(c)); }
 };
 
 #endif

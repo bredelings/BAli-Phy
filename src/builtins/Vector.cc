@@ -53,9 +53,9 @@ namespace
 
 // Generate a lazy boxed Vector by retaining one application of the supplied
 // function for every index from zero to the requested length minus one.
-extern "C" closure builtin_function_boxedGenerate(OperationArgs& Args)
+extern "C" closure value_function_boxedGenerate(const ValueArgs& args)
 {
-    int length = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int length = args.value(0).as_cpp_int();
     if (length < 0)
         throw myexception()<<"Data.Vector.generate: negative length "<<length;
 
@@ -63,10 +63,10 @@ extern "C" closure builtin_function_boxedGenerate(OperationArgs& Args)
     elements.reserve(length);
     for(int i = 0; i < length; i++)
     {
-        int index_reg = Args.allocate(i);
-        int element_reg = Args.allocate(
+        int index_reg = args.allocate(i);
+        int element_reg = args.allocate(
             closure(Runtime::apply(Runtime::IndexVar(1), {Runtime::IndexVar(0)}),
-                    {Args.reg_for_slot(1), index_reg}));
+                    {args.reg_for_slot(1), index_reg}));
         elements.push_back(element_reg);
     }
     return make_boxed_vector(std::move(elements));

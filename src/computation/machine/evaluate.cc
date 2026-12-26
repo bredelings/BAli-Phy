@@ -329,10 +329,10 @@ namespace
     }
 
     // Reduce the body once with the block's WHNF registers appended in input order.
-    closure reduce_block_body(OperationArgs& Args, const R::Exp& code, std::span<const int> bindings)
+    closure reduce_block_body(OperationArgs& args, const R::Exp& code, std::span<const int> bindings)
     {
-        const auto& M = Args.memory();
-        const auto& outer = Args.current_environment();
+        const auto& M = args.memory();
+        const auto& outer = args.current_environment();
         const auto env = extend(outer, bindings);
 
         if (auto c = code.to<R::Case>())
@@ -341,7 +341,7 @@ namespace
             return alts_op(env, M[reg_for_ref(env, c->object)], *c);
         }
         if (auto app = code.to<R::FunctionApp>())
-            return apply_op(Args, M[reg_for_ref(env, app->head)], code, env);
+            return apply_op(args, M[reg_for_ref(env, app->head)], code, env);
 
         auto op = code.to<R::OperationApp>();
         if (op and op->head->e_op)
@@ -354,7 +354,7 @@ namespace
         }
 
         if (op and op->head->v_op)
-            return op->head->v_op(ValueArgs(M, *op, env));
+            return op->head->v_op(ValueArgs(args, *op, bindings.size()));
 
         // Bodies returned as closures need a combined environment.
         closure result(code, outer);
@@ -377,8 +377,7 @@ namespace
 
             // A vcall with only references (or no operands) has no demand block.
             assert(op->head->v_op);
-            auto env = extend(Args.current_environment(), std::span<const int>{});
-            return op->head->v_op(ValueArgs(Args.memory(), *op, env));
+            return op->head->v_op(ValueArgs(Args, *op));
         }
         if (code.is<R::Let>()) return let_op(Args);
         if (code.is<R::Case>()) return case_op(Args);
