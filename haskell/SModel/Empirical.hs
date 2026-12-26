@@ -5,14 +5,14 @@ import qualified Data.Map as Map
 import SModel.ReversibleMarkov
 import Numeric.LinearAlgebra.Data
 
-foreign import trcall "SModel:empirical" empiricalNative :: Alphabet -> String -> Matrix Double
-foreign import trcall "SModel:pam" pamNative :: Alphabet -> Matrix Double
-foreign import trcall "SModel:jtt" jttNative :: Alphabet -> Matrix Double
-foreign import trcall "SModel:wag" wagNative :: Alphabet -> Matrix Double
+foreign import trcall @U "SModel:empirical" empiricalNative :: Alphabet -> String -> Matrix Double
+foreign import trcall @U "SModel:pam" pamNative :: Alphabet -> Matrix Double
+foreign import trcall @U "SModel:jtt" jttNative :: Alphabet -> Matrix Double
+foreign import trcall @U "SModel:wag" wagNative :: Alphabet -> Matrix Double
 foreign import vcall @U "SModel:wag_frequencies" wagFrequenciesNative :: Alphabet -> NativeVector Double
 foreign import vcall @U "SModel:lg_frequencies" lgFrequenciesNative :: Alphabet -> NativeVector Double
-foreign import trcall "SModel:lg" lgNative :: Alphabet -> Matrix Double
-foreign import trcall "SModel:symmetricMatrixFromLowerTriangle" symmetricNative :: Int -> Vector Double -> Matrix Double
+foreign import trcall @U "SModel:lg" lgNative :: Alphabet -> Matrix Double
+foreign import trcall @U "SModel:symmetricMatrixFromLowerTriangle" symmetricNative :: Int -> Vector Double -> Matrix Double
 
 empiricalMatrix operation alphabet = overrideMatrixDims dimension dimension (operation alphabet)
   where dimension = alphabetSize alphabet

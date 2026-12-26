@@ -55,7 +55,7 @@ class CheckReversible m => SimpleSModel t m where
 
 -- NOTE: Component frequencies stay raw because trcall does not translate
 -- EVector elements; remove this once collection-level translation exists.
-foreign import trcall "SModel:weightedFrequencyMatrixRaw" weightedFrequencyMatrixNative :: Vector Double -> EVector (NativeVector Double) -> Matrix Double
+foreign import trcall @U "SModel:weightedFrequencyMatrixRaw" weightedFrequencyMatrixNative :: Vector Double -> EVector (NativeVector Double) -> Matrix Double
 
 -- Build weighted frequency rows while retaining model and state counts as
 -- Haskell matrix dimensions.

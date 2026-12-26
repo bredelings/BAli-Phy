@@ -17,11 +17,11 @@ import Numeric.LinearAlgebra.Data
 
 -- NOTE: Component matrices stay raw because trcall does not translate EVector
 -- elements; remove this once collection-level translation exists.
-foreign import trcall "SModel:modulated_markov_rates" modulatedRatesNative
+foreign import trcall @U "SModel:modulated_markov_rates" modulatedRatesNative
     :: EVector (NativeMatrix Double) -> Matrix Double -> EVector (NativeVector Double) -> Matrix Double
 -- NOTE: Component frequencies stay raw because trcall does not translate
 -- EVector elements; remove this once collection-level translation exists.
-foreign import trcall "SModel:modulated_markov_pi" modulatedPiNative :: EVector (NativeVector Double) -> Vector Double -> Vector Double
+foreign import trcall @U "SModel:modulated_markov_pi" modulatedPiNative :: EVector (NativeVector Double) -> Vector Double -> Vector Double
 
 -- AlwaysSwitch leaves proposed switching rates unchanged; MetropolisSwitching adjusts them
 -- using component equilibrium frequencies, independently of their starting distributions.

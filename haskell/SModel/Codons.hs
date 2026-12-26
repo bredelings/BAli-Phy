@@ -13,11 +13,11 @@ import Numeric.LinearAlgebra.Data
 type TripletAlphabet = Alphabet
 type CodonAlphabet = TripletAlphabet
 
-foreign import trcall "SModel:singletToTripletSym" singletToTripletNative :: TripletAlphabet -> Matrix Double -> Matrix Double
-foreign import trcall "SModel:f3x4_frequencies" f3x4Native :: TripletAlphabet -> Vector Double -> Vector Double -> Vector Double -> Vector Double
-foreign import trcall "SModel:singlet_to_triplet_rates" tripletRatesNative :: TripletAlphabet -> Matrix Double -> Matrix Double -> Matrix Double -> Matrix Double
-foreign import trcall "SModel:multiNucleotideMutationRates" multiNucleotideNative :: TripletAlphabet -> Double -> Double -> Matrix Double -> Vector Double -> Matrix Double
-foreign import trcall "SModel:dNdS_matrix" dNdSNative :: CodonAlphabet -> Double -> Matrix Double
+foreign import trcall @U "SModel:singletToTripletSym" singletToTripletNative :: TripletAlphabet -> Matrix Double -> Matrix Double
+foreign import trcall @U "SModel:f3x4_frequencies" f3x4Native :: TripletAlphabet -> Vector Double -> Vector Double -> Vector Double -> Vector Double
+foreign import trcall @U "SModel:singlet_to_triplet_rates" tripletRatesNative :: TripletAlphabet -> Matrix Double -> Matrix Double -> Matrix Double -> Matrix Double
+foreign import trcall @U "SModel:multiNucleotideMutationRates" multiNucleotideNative :: TripletAlphabet -> Double -> Double -> Matrix Double -> Vector Double -> Matrix Double
+foreign import trcall @U "SModel:dNdS_matrix" dNdSNative :: CodonAlphabet -> Double -> Matrix Double
 
 singletToTripletSym alphabet rates = squareFor alphabet
     (singletToTripletNative alphabet rates)

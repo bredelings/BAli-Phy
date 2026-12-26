@@ -10,8 +10,8 @@ import Numeric.LinearAlgebra.Data
 
 type DoubletAlphabet = Alphabet
 
-foreign import trcall "SModel:f2x4_frequencies" f2x4Native :: DoubletAlphabet -> Vector Double -> Vector Double -> Vector Double
-foreign import trcall "SModel:singlet_to_doublet_rates" doubletRatesNative :: DoubletAlphabet -> Matrix Double -> Matrix Double -> Matrix Double
+foreign import trcall @U "SModel:f2x4_frequencies" f2x4Native :: DoubletAlphabet -> Vector Double -> Vector Double -> Vector Double
+foreign import trcall @U "SModel:singlet_to_doublet_rates" doubletRatesNative :: DoubletAlphabet -> Matrix Double -> Matrix Double -> Matrix Double
 
 f2x4_frequencies_builtin alphabet pi1 pi2 = overrideVectorSize (alphabetSize alphabet)
     (f2x4Native alphabet pi1 pi2)
@@ -31,7 +31,7 @@ x2x2 a m1 m2 = setReversibility rv $ markov a smap (getLettersVector a) q pi whe
 x2_sym a s = singlet_to_doublet_rates a s s
 x2 a q = x2x2 a q q
 
-foreign import trcall "SModel:rna_16a_exchange" rnaStemNative :: DoubletAlphabet -> Double -> Double -> Double -> Double -> Double -> Matrix Double
+foreign import trcall @U "SModel:rna_16a_exchange" rnaStemNative :: DoubletAlphabet -> Double -> Double -> Double -> Double -> Double -> Matrix Double
 
 rna_stem_16a_exchange alphabet aS aD b g e = overrideMatrixDims dimension dimension
     (rnaStemNative alphabet aS aD b g e)

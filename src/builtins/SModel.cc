@@ -36,12 +36,12 @@ extern "C" closure builtin_function_compute_stationary_freqs(OperationArgs& Args
     return new Box<DenseVector<double>>(compute_stationary_freqs(Q));
 }
 
-extern "C" closure builtin_function_equilibriumLimit(OperationArgs& Args)
+extern "C" closure value_function_equilibriumLimit(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     const auto& pi0 = arg0.as_<Box<DenseVector<double>>>();
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     auto& Q = arg1.as_<Box<DenseMatrix<double>>>();
 
     std::span<const double> pi0_view(pi0.data(),
@@ -123,23 +123,23 @@ extern "C" closure builtin_function_compute_check_stationary_freqs(OperationArgs
     return new Box<DenseVector<double>>(epi);
 }
 
-extern "C" closure builtin_function_checkStationary(OperationArgs& Args)
+extern "C" closure value_function_checkStationary(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& Q = arg0.as_<Box<DenseMatrix<double>>>();
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     const auto& pi = arg1.as_<Box<DenseVector<double>>>();
 
     return { checkStationary(Q,pi) };
 }
 
-extern "C" closure builtin_function_checkReversible(OperationArgs& Args)
+extern "C" closure value_function_checkReversible(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& Q = arg0.as_<Box<DenseMatrix<double>>>();
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     const auto& pi = arg1.as_<Box<DenseVector<double>>>();
 
     return { checkReversible(Q,pi) };
@@ -218,23 +218,23 @@ extern "C" closure builtin_function_getEquilibriumRate(OperationArgs& Args)
     return {scale/W};
 }
 
-extern "C" closure builtin_function_rna_16a_exchange(OperationArgs& Args)
+extern "C" closure value_function_rna_16a_exchange(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& D = *arg0.poly_cast<alphabet,Doublets>();
 
     // 2 changes: between matches/wobbles (both transitions)
-    double alpha_D = Args.evaluate_slot_to_value(2).as_double();
+    double alpha_D = args.value(2).as_double();
     // 2 changes: between matches/wobbles (both transversions)
-    double beta = Args.evaluate_slot_to_value(3).as_double();
+    double beta = args.value(3).as_double();
     // 2 changes: mismatch and anything: ZERO
 
     // 1 change: between matches (must be transition between match and wobble)
-    double alpha_S = Args.evaluate_slot_to_value(1).as_double();
+    double alpha_S = args.value(1).as_double();
     // 1 change: between match and mismatch
-    double gamma = Args.evaluate_slot_to_value(4).as_double();
+    double gamma = args.value(4).as_double();
     // 1 change: between mismatch and mismatch
-    double epsilon = Args.evaluate_slot_to_value(5).as_double();
+    double epsilon = args.value(5).as_double();
 
     const int n = D.size();
 
@@ -301,15 +301,15 @@ extern "C" closure builtin_function_rna_16a_exchange(OperationArgs& Args)
     return R;
 }
 
-extern "C" closure builtin_function_singlet_to_doublet_rates(OperationArgs& Args)
+extern "C" closure value_function_singlet_to_doublet_rates(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& D = *arg0.poly_cast<alphabet,Doublets>();
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     const DenseMatrix<double>& R1 = arg1.as_<Box<DenseMatrix<double>>>();
 
-    auto arg2 = Args.evaluate_slot_to_value(2);
+    const auto& arg2 = args.value(2);
     const DenseMatrix<double>& R2 = arg2.as_<Box<DenseMatrix<double>>>();
 
     // The way alphabet is currently implemented, doublets must be doublets of nucleotides.
@@ -361,18 +361,18 @@ extern "C" closure builtin_function_singlet_to_doublet_rates(OperationArgs& Args
 }
 
 
-extern "C" closure builtin_function_singlet_to_triplet_rates(OperationArgs& Args)
+extern "C" closure value_function_singlet_to_triplet_rates(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& T = *arg0.poly_cast<alphabet,Triplets>();
   
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     const DenseMatrix<double>& R1 = arg1.as_<Box<DenseMatrix<double>>>();
 
-    auto arg2 = Args.evaluate_slot_to_value(2);
+    const auto& arg2 = args.value(2);
     const DenseMatrix<double>& R2 = arg2.as_<Box<DenseMatrix<double>>>();
 
-    auto arg3 = Args.evaluate_slot_to_value(3);
+    const auto& arg3 = args.value(3);
     const DenseMatrix<double>& R3 = arg3.as_<Box<DenseMatrix<double>>>();
 
     // The way alphabet is currently implemented, triplets must be triplets of nucleotides.
@@ -427,18 +427,18 @@ extern "C" closure builtin_function_singlet_to_triplet_rates(OperationArgs& Args
 }
 
 // multiNucleotideMutationRates :: TripletAlphabet -> Double -> Double -> Matrix Double -> Vector Double -> Matrix Double
-extern "C" closure builtin_function_multiNucleotideMutationRates(OperationArgs& Args)
+extern "C" closure value_function_multiNucleotideMutationRates(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& T = *arg0.poly_cast<alphabet,Triplets>();
 
-    double v2 = Args.evaluate_slot_to_value(1).as_double();
-    double v3 = Args.evaluate_slot_to_value(2).as_double();
+    double v2 = args.value(1).as_double();
+    double v3 = args.value(2).as_double();
 
-    auto arg3 = Args.evaluate_slot_to_value(3);
+    const auto& arg3 = args.value(3);
     const DenseMatrix<double>& R1 = arg3.as_<Box<DenseMatrix<double>>>();
 
-    auto arg4 = Args.evaluate_slot_to_value(4);
+    const auto& arg4 = args.value(4);
     const auto& pi1 = arg4.as_<Box<DenseVector<double>>>();
 
     // The way alphabet is currently implemented, triplets must be triplets of nucleotides.
@@ -548,24 +548,24 @@ vector<int> make_edit_map(const R::RVector& edit_pairs, int n)
     return edit;
 }
 
-extern "C" closure builtin_function_rna_editting_rates(OperationArgs& Args)
+extern "C" closure value_function_rna_editting_rates(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& D = *arg0.poly_cast<alphabet,RNAEdits>();
     const int n = D.size();
     assert(D.getNucleotides().size() == 4);
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     const DenseMatrix<double>& Q_nuc = arg1.as_<Box<DenseMatrix<double>>>();
     // The way alphabet is currently implemented, doublets must be doublets of nucleotides.
     assert(Q_nuc.rows() == 4);
     assert(Q_nuc.cols() == 4);
 
-    auto arg2 = Args.evaluate_slot_to_value(2);
+    const auto& arg2 = args.value(2);
     const R::RVector& edit_pairs = arg2.as_<R::RVector>();
     vector<int> edit = make_edit_map(edit_pairs, 4);
 
-    double rnaRate = Args.evaluate_slot_to_value(3).as_double();
+    double rnaRate = args.value(3).as_double();
     assert(rnaRate >= 0);
 
     object_ptr<Box<DenseMatrix<double>>> Q( new Box<DenseMatrix<double>>(n,n) );
@@ -604,18 +604,18 @@ extern "C" closure builtin_function_rna_editting_rates(OperationArgs& Args)
 }
 
 
-extern "C" closure builtin_function_rna_editting_pi(OperationArgs& Args)
+extern "C" closure value_function_rna_editting_pi(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& D = *arg0.poly_cast<alphabet,RNAEdits>();
     const int n = D.size();
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     const auto& nuc_pi = arg1.as_<Box<DenseVector<double>>>();
     // The way alphabet is currently implemented, doublets must be doublets of nucleotides.
     assert(nuc_pi.size() == 4);
 
-    auto arg2 = Args.evaluate_slot_to_value(2);
+    const auto& arg2 = args.value(2);
     const R::RVector& edit_pairs = arg2.as_<R::RVector>();
     vector<int> edit = make_edit_map(edit_pairs, 4);
 
@@ -735,18 +735,18 @@ void inc_modulated_states_vec(int& r, int& level, int& state, const R::RVector& 
 // Empty frequencies select direct switching; otherwise they supply component equilibria for
 // pairwise Metropolis acceptance. With reversible regime switching, the product equilibrium is
 // preserved because the two switching flows share min(pi_i[x], pi_j[x]).
-extern "C" closure builtin_function_modulated_markov_rates(OperationArgs& Args)
+extern "C" closure value_function_modulated_markov_rates(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& Qs = arg0.as_<R::RVector>();
     int n_levels = Qs.size();
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     auto& rates_between = arg1.as_<Box<DenseMatrix<double>>>();
     if (n_levels == 0 or rates_between.rows() != n_levels or rates_between.cols() != n_levels)
         throw myexception() << "modulatedMarkov: switching matrix must have one state per component";
 
-    auto arg2 = Args.evaluate_slot_to_value(2);
+    const auto& arg2 = args.value(2);
     auto& frequencies = arg2.as_<R::RVector>();
     if (not frequencies.empty() and frequencies.size() != n_levels)
         throw myexception() << "modulatedMarkov: wrong number of component frequency vectors";
@@ -806,13 +806,13 @@ extern "C" closure builtin_function_modulated_markov_rates(OperationArgs& Args)
     return R;
 }
 
-extern "C" closure builtin_function_modulated_markov_pi(OperationArgs& Args)
+extern "C" closure value_function_modulated_markov_pi(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& pis = arg0.as_<R::RVector>();
     int n_levels = pis.size();
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     auto& level_probs = arg1.as_<Box<DenseVector<double>>>();
     assert(level_probs.size() == n_levels);
 
@@ -896,20 +896,20 @@ object_ptr<const Object> Empirical_Exchange_Function(const alphabet& a, const st
     return Empirical_Exchange_Function(a,ifile);
 }
 
-extern "C" closure builtin_function_empirical(OperationArgs& Args)
+extern "C" closure value_function_empirical(const ValueArgs& args)
 {
-    auto a = Args.evaluate_slot_to_value(0);
-    auto S = Args.evaluate_slot_to_value(1).as_string();
+    const auto& a = args.value(0);
+    auto S = args.value(1).as_string();
     return Empirical_Exchange_Function(*a.as_<Alphabet>(), S);
 }
 
-extern "C" closure builtin_function_symmetricMatrixFromLowerTriangle(OperationArgs& Args)
+extern "C" closure value_function_symmetricMatrixFromLowerTriangle(const ValueArgs& args)
 {
     // 1. Get the arguments
-    auto n = Args.evaluate_slot_to_value(0).as_cpp_int();
+    auto n = args.value(0).as_cpp_int();
     assert(n >= 0);
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     auto& xs = arg1.as_<Box<DenseVector<double>>>();
     
 
@@ -964,9 +964,9 @@ object_ptr<const Object> PAM_Exchange_Function(const alphabet& a)
     return Empirical_Exchange_Function(a, file);
 }
 
-extern "C" closure builtin_function_pam(OperationArgs& Args)
+extern "C" closure value_function_pam(const ValueArgs& args)
 {
-    auto a = Args.evaluate_slot_to_value(0);
+    const auto& a = args.value(0);
     return PAM_Exchange_Function(*a.as_<Alphabet>());
 }
 
@@ -996,9 +996,9 @@ object_ptr<const Object> JTT_Exchange_Function(const alphabet& a)
     return Empirical_Exchange_Function(a, file);
 }
 
-extern "C" closure builtin_function_jtt(OperationArgs& Args)
+extern "C" closure value_function_jtt(const ValueArgs& args)
 {
-    auto a = Args.evaluate_slot_to_value(0);
+    const auto& a = args.value(0);
     return JTT_Exchange_Function(*a.as_<Alphabet>());
 }
 
@@ -1027,9 +1027,9 @@ const char* wag_string =
 ";
 
 
-extern "C" closure builtin_function_wag(OperationArgs& Args)
+extern "C" closure value_function_wag(const ValueArgs& args)
 {
-    auto a = Args.evaluate_slot_to_value(0);
+    const auto& a = args.value(0);
     istringstream file(wag_string);
     return Empirical_Exchange_Function(*a.as_<Alphabet>(), file);
 }
@@ -1063,9 +1063,9 @@ const char* lg_string =	"0.425093 \
 2.547870 0.170887 0.083688 0.037967 1.959291 0.210332 0.245034 0.076701 0.119013 10.649107 1.702745 0.185202 1.898718 0.654683 0.296501 0.098369 2.188158 0.189510 0.249313 \
 0.079066 0.055941 0.041977 0.053052 0.012937 0.040767 0.071586 0.057337 0.022355 0.062157 0.099081 0.064600 0.022951 0.042302 0.044040 0.061197 0.053287 0.012066 0.034155 0.069147";
 
-extern "C" closure builtin_function_lg(OperationArgs& Args)
+extern "C" closure value_function_lg(const ValueArgs& args)
 {
-    auto a = Args.evaluate_slot_to_value(0);
+    const auto& a = args.value(0);
     istringstream file(lg_string);
     return Empirical_Exchange_Function(*a.as_<Alphabet>(), file);
 }
@@ -1077,13 +1077,13 @@ extern "C" closure value_function_lg_frequencies(const ValueArgs& args)
     return Empirical_Frequencies_Function(*a.as_<Alphabet>(), file);
 }
 
-extern "C" closure builtin_function_f3x4_frequencies(OperationArgs& Args)
+extern "C" closure value_function_f3x4_frequencies(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& T = *arg0.poly_cast<alphabet,Triplets>();
     // The way alphabet is currently implemented, triplets must be triplets of nucleotides.
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     const auto& pi1 = arg1.as_<Box<DenseVector<double>>>();
 
     int nuc_size = T.getNucleotides().size();
@@ -1091,13 +1091,13 @@ extern "C" closure builtin_function_f3x4_frequencies(OperationArgs& Args)
     if (pi1.size() != nuc_size)
 	throw myexception()<<"f3x4_frequencies:site 1:expected "<<nuc_size<<" frequencies, but got "<<pi1.size()<<"!";
 
-    auto arg2 = Args.evaluate_slot_to_value(2);
+    const auto& arg2 = args.value(2);
     const auto& pi2 = arg2.as_<Box<DenseVector<double>>>();
 
     if (pi2.size() != nuc_size)
 	throw myexception()<<"f3x4_frequencies:site 2:expected "<<nuc_size<<" frequencies, but got "<<pi2.size()<<"!";
 
-    auto arg3 = Args.evaluate_slot_to_value(3);
+    const auto& arg3 = args.value(3);
     const auto& pi3 = arg3.as_<Box<DenseVector<double>>>();
 
     if (pi3.size() != nuc_size)
@@ -1122,13 +1122,13 @@ extern "C" closure builtin_function_f3x4_frequencies(OperationArgs& Args)
     return pi;
 }
 
-extern "C" closure builtin_function_f2x4_frequencies(OperationArgs& Args)
+extern "C" closure value_function_f2x4_frequencies(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& D = *arg0.poly_cast<alphabet,Doublets>();
     // The way alphabet is currently implemented, triplets must be triplets of nucleotides.
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     const auto& pi1 = arg1.as_<Box<DenseVector<double>>>();
 
     int nuc_size = D.getNucleotides().size();
@@ -1136,7 +1136,7 @@ extern "C" closure builtin_function_f2x4_frequencies(OperationArgs& Args)
     if (pi1.size() != nuc_size)
 	throw myexception()<<"f2x4_frequencies:site 1:expected "<<nuc_size<<" frequencies, but got "<<pi1.size()<<"!";
 
-    auto arg2 = Args.evaluate_slot_to_value(2);
+    const auto& arg2 = args.value(2);
     const auto& pi2 = arg2.as_<Box<DenseVector<double>>>();
 
     if (pi2.size() != nuc_size)
@@ -1161,11 +1161,11 @@ extern "C" closure builtin_function_f2x4_frequencies(OperationArgs& Args)
     return pi;
 }
 
-extern "C" closure builtin_function_gtr_sym(OperationArgs& Args)
+extern "C" closure value_function_gtr_sym(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& S = arg0.as_<Box<DenseVector<double>>>();
-    int n = Args.evaluate_slot_to_value(1).as_cpp_int();
+    int n = args.value(1).as_cpp_int();
 
     auto R = new Box<DenseMatrix<double>>(n,n);
     if (S.size() != n*(n-1)/2)
@@ -1185,11 +1185,11 @@ extern "C" closure builtin_function_gtr_sym(OperationArgs& Args)
     return {R};
 }
 
-extern "C" closure builtin_function_non_rev_from_vec(OperationArgs& Args)
+extern "C" closure value_function_non_rev_from_vec(const ValueArgs& args)
 {
-    int n = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int n = args.value(0).as_cpp_int();
 
-    auto arg0 = Args.evaluate_slot_to_value(1);
+    const auto& arg0 = args.value(1);
     auto& S = arg0.as_<Box<DenseVector<double>>>();
 
     auto R = new Box<DenseMatrix<double>>(n,n);
@@ -1212,9 +1212,9 @@ extern "C" closure builtin_function_non_rev_from_vec(OperationArgs& Args)
 }
 
 // Currently we are assuming that one of these matrices is symmetric, so that we don't have to update the frequencies.
-extern "C" closure builtin_function_fixupDiagonalRates(OperationArgs& Args)
+extern "C" closure value_function_fixupDiagonalRates(const ValueArgs& args)
 {
-    auto arg1 = Args.evaluate_slot_to_value(0);
+    const auto& arg1 = args.value(0);
     const DenseMatrix<double>& m1 = arg1.as_<Box<DenseMatrix<double>>>();
 
     auto m2 = new Box<DenseMatrix<double>>(m1);
@@ -1236,12 +1236,12 @@ extern "C" closure builtin_function_fixupDiagonalRates(OperationArgs& Args)
     return m2;
 }
 
-extern "C" closure builtin_function_dNdS_matrix(OperationArgs& Args)
+extern "C" closure value_function_dNdS_matrix(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     const Codons& C = *arg0.poly_cast<alphabet,Codons>();
 
-    double omega = Args.evaluate_slot_to_value(1).as_double();
+    double omega = args.value(1).as_double();
 
     int n = C.size();
 
@@ -1254,12 +1254,12 @@ extern "C" closure builtin_function_dNdS_matrix(OperationArgs& Args)
     return R;
 }
 
-extern "C" closure builtin_function_singletToTripletSym(OperationArgs& Args)
+extern "C" closure value_function_singletToTripletSym(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& C = *arg0.poly_cast<alphabet,Triplets>();
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     const DenseMatrix<double>& S = arg1.as_<Box<DenseMatrix<double>>>();
 
     int n = C.size();
@@ -1299,11 +1299,11 @@ extern "C" closure builtin_function_singletToTripletSym(OperationArgs& Args)
     return R;
 }
 
-extern "C" closure builtin_function_plus_gwf_matrix(OperationArgs& Args)
+extern "C" closure value_function_plus_gwf_matrix(const ValueArgs& args)
 {
-    DenseVector<double> pi = Args.evaluate_slot_to_value(0).as_<Box<DenseVector<double>>>();
+    DenseVector<double> pi = args.value(0).as_<Box<DenseVector<double>>>();
 
-    double f = Args.evaluate_slot_to_value(1).as_double();
+    double f = args.value(1).as_double();
 
     int n = pi.size();
 
@@ -1348,14 +1348,14 @@ extern "C" closure builtin_function_plus_gwf_matrix(OperationArgs& Args)
 
 // Q0 w
 // Here S[I,J] = F[J] - F[I] = 2Nf[j] - 2NF[i] = 2N*s[i,j]
-extern "C" closure builtin_function_mut_sel_q(OperationArgs& Args)
+extern "C" closure value_function_mut_sel_q(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     const DenseMatrix<double>& Q0 = arg0.as_< Box<DenseMatrix<double>> >();
     assert(Q0.rows() == Q0.cols());
     int n = Q0.rows();
 
-    DenseVector<double> F = Args.evaluate_slot_to_value(1).as_<Box<DenseVector<double>>>();
+    DenseVector<double> F = args.value(1).as_<Box<DenseVector<double>>>();
 
     assert(F.size() == n);
 
@@ -1395,12 +1395,12 @@ extern "C" closure builtin_function_mut_sel_q(OperationArgs& Args)
 }
 
 // pi0 w
-extern "C" closure builtin_function_mut_sel_pi(OperationArgs& Args)
+extern "C" closure value_function_mut_sel_pi(const ValueArgs& args)
 {
-    auto pi0_value = Args.evaluate_slot_to_value(0);
+    const auto& pi0_value = args.value(0);
     const auto& pi0 = pi0_value.as_<Box<DenseVector<double>>>();
 
-    DenseVector<double> F = Args.evaluate_slot_to_value(1).as_<Box<DenseVector<double>>>();
+    DenseVector<double> F = args.value(1).as_<Box<DenseVector<double>>>();
 
     assert(pi0.size() == F.size());
 
@@ -1419,12 +1419,12 @@ extern "C" closure builtin_function_mut_sel_pi(OperationArgs& Args)
     return pi;
 }
 
-extern "C" closure builtin_function_weightedFrequencyMatrixRaw(OperationArgs& Args)
+extern "C" closure value_function_weightedFrequencyMatrixRaw(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     const auto& D = arg0.as_<Box<DenseVector<double>>>();
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     const auto& F = arg1.as_<R::RVector>();
     // cache matrix of frequencies
 
@@ -1444,14 +1444,14 @@ extern "C" closure builtin_function_weightedFrequencyMatrixRaw(OperationArgs& Ar
     return WF;
 }
 
-extern "C" closure builtin_function_flow(OperationArgs& Args)
+extern "C" closure value_function_flow(const ValueArgs& args)
 {
     // Equilibrium frequencies
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     const auto& pi = arg0.as_<Box<DenseVector<double>>>();
 
     // Rate matrix
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     const auto& Q = arg1.as_<Box<DenseMatrix<double>>>();
     assert(Q.rows() == Q.cols());
 

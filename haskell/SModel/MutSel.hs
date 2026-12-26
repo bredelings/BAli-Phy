@@ -12,8 +12,8 @@ import Markov (getQ, getStartFreqs)
 import Reversible    
 import Numeric.LinearAlgebra.Data
 
-foreign import trcall "SModel:mut_sel_q" mutSelQNative :: Matrix Double -> Vector Double -> Matrix Double
-foreign import trcall "SModel:mut_sel_pi" mutSelPiNative :: Vector Double -> Vector Double -> Vector Double
+foreign import trcall @U "SModel:mut_sel_q" mutSelQNative :: Matrix Double -> Vector Double -> Matrix Double
+foreign import trcall @U "SModel:mut_sel_pi" mutSelPiNative :: Vector Double -> Vector Double -> Vector Double
 
 -- Subtract the unweighted mean to choose a symmetric representative; the
 -- common shift cancels from every pairwise fitness difference.

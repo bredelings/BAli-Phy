@@ -13,8 +13,8 @@ import Numeric.LinearAlgebra.Data
 
 type RNAEditAlphabet = Alphabet
 
-foreign import trcall "SModel:rna_editting_rates" rnaEditingRatesNative :: RNAEditAlphabet -> Matrix Double -> EVector (EPair Int Int) -> Double -> Matrix Double
-foreign import trcall "SModel:rna_editting_pi" rnaEditingPiNative :: RNAEditAlphabet -> Vector Double -> EVector (EPair Int Int) -> Vector Double
+foreign import trcall @U "SModel:rna_editting_rates" rnaEditingRatesNative :: RNAEditAlphabet -> Matrix Double -> EVector (EPair Int Int) -> Double -> Matrix Double
+foreign import trcall @U "SModel:rna_editting_pi" rnaEditingPiNative :: RNAEditAlphabet -> Vector Double -> EVector (EPair Int Int) -> Vector Double
 
 rna_editting_rates alphabet rates edits rate = overrideMatrixDims dimension dimension
     (rnaEditingRatesNative alphabet rates edits rate)
