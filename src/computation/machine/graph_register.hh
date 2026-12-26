@@ -396,10 +396,6 @@ private:
     void note_step_in_root(int s);
 
     friend class OperationArgs;
-    friend class RegOperationArgs1Changeable;
-    friend class RegOperationArgs1Unevaluated;
-    friend class RegOperationArgs2Changeable;
-    friend class RegOperationArgs2Unevaluated;
 
     void _register_effect_at_reg(int r, int s);
 

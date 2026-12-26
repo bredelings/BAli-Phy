@@ -71,170 +71,6 @@ void annotate_reg_exception(reg_heap& M, int t, int R, myexception& e, bool chan
     e.prepend(o.str());
 }
 
-/// Evaluate regs when called from a changeable reg.
-/// Since the reg has already been marked changeable, dependencies have already been recorded.
-class RegOperationArgs1Changeable final: public OperationArgs
-{
-    bool evaluate_changeables() const override {return true;}
-
-    /// Evaluate the reg r2 without recording new dependencies.
-    /// Those dependencies should already have been recorded.
-    int evaluate_reg_force(int r2) override
-        {
-            return M.incremental_evaluate1(r2).value_reg;
-        }
-
-    /// Evaluate r2 as an edge-contingent FORCE discovered by this step.
-    /// The edge is recorded on the step because it was not a fixed operation input.
-    int evaluate_reg_contingent_force(int r2) override
-        {
-#ifdef DEBUG_DEPENDENT_REPLAY
-            int demand_begin = begin_dependent_demand();
-#endif
-            auto [r3, result] = M.incremental_evaluate1(r2);
-
-            if (M.reg_is_changeable_or_forcing(r3))
-                M.set_forced_reg_for_step(step, r3);
-
-#ifdef DEBUG_DEPENDENT_REPLAY
-            end_dependent_demand(use_force_mode::force, demand_begin);
-#endif
-            return result;
-        }
-
-    /// Evaluate a fixed USE without recording new dependencies.
-    /// Return whether its resolved dependency can change.
-    UseWithContingency evaluate_reg_use_with_contingency(int r2) override
-        {
-            auto [dep_reg, result] = M.incremental_evaluate1(r2);
-
-            auto contingency = M.reg_is_to_changeable(dep_reg) ? EdgeContingency::contingent : EdgeContingency::fixed;
-
-            return {result, contingency};
-        }
-
-    /// Evaluate r2 as an edge-contingent USE discovered by this step.
-    /// Non-USE changeable refs are recorded as step-owned FORCE edges.
-    UseWithContingency evaluate_reg_contingent_use_with_contingency(int r2) override
-        {
-#ifdef DEBUG_DEPENDENT_REPLAY
-            int demand_begin = begin_dependent_demand();
-#endif
-            auto contingency = EdgeContingency::fixed;
-            auto [r3, result] = M.incremental_evaluate1(r2);
-
-            if (M.reg_is_to_changeable(r3))
-            {
-                M.set_used_reg_for_step(step, r3);
-                contingency = EdgeContingency::contingent;
-            }
-            else if (M.reg_is_changeable_or_forcing(r3))
-                M.set_forced_reg_for_step(step, r3);
-
-#ifdef DEBUG_DEPENDENT_REPLAY
-            end_dependent_demand(use_force_mode::use, demand_begin);
-#endif
-            return {result, contingency};
-        }
-
-public:
-    RegOperationArgs1Changeable(int r_, int s_, reg_heap& m)
-        :OperationArgs(m, r_, s_)
-        {}
-};
-
-/// These are LAZY operation args! They don't evaluate arguments until they are evaluated by the operation (and then only once).
-class RegOperationArgs1Unevaluated final: public OperationArgs
-{
-    bool evaluate_changeables() const override {return true;}
-
-    /// Evaluate the reg r2, record dependencies, and return the reg following call chains.
-    int evaluate_reg_force(int r2) override
-        {
-            auto [r3, result] = M.incremental_evaluate1(r2);
-
-            if (M.reg_is_changeable_or_forcing(r3))
-                M.set_forced_reg(r, r3);
-
-            return result;
-        }
-
-    /// Evaluate an edge-contingent FORCE and record it on this operation's step.
-    int evaluate_reg_contingent_force(int r2) override
-        {
-#ifdef DEBUG_DEPENDENT_REPLAY
-            int demand_begin = begin_dependent_demand();
-#endif
-            assert(step > 0);
-            assert(creator_step and *creator_step == step);
-
-            auto [r3, result] = M.incremental_evaluate1(r2);
-
-            if (M.reg_is_changeable_or_forcing(r3))
-                M.set_forced_reg_for_step(step, r3);
-
-#ifdef DEBUG_DEPENDENT_REPLAY
-            end_dependent_demand(use_force_mode::force, demand_begin);
-#endif
-            return result;
-        }
-
-    /// Evaluate a fixed USE, record its dependency, and return its output contingency.
-    UseWithContingency evaluate_reg_use_with_contingency(int r2) override
-        {
-            auto contingency = EdgeContingency::fixed;
-
-            // Compute the value, and follow register-reference chains (which are not changeable).
-            auto [r3, result] = M.incremental_evaluate1(r2);
-
-            // Note that although r2 is newly used, r3 might be already used if it was 
-            // found from r2 through a non-changeable register-reference chain.
-            if (M.reg_is_to_changeable(r3))
-            {
-                make_changeable();
-                M.set_used_reg(r, r3);
-                contingency = EdgeContingency::contingent;
-            }
-            else if (M.reg_is_changeable_or_forcing(r3))
-                M.set_forced_reg(r, r3);
-
-            return {result, contingency};
-        }
-
-    /// Evaluate an edge-contingent USE and record it on this operation's step.
-    UseWithContingency evaluate_reg_contingent_use_with_contingency(int r2) override
-    {
-#ifdef DEBUG_DEPENDENT_REPLAY
-            int demand_begin = begin_dependent_demand();
-#endif
-            assert(step > 0);
-            assert(creator_step and *creator_step == step);
-
-            auto contingency = EdgeContingency::fixed;
-            auto [r3, result] = M.incremental_evaluate1(r2);
-
-            if (M.reg_is_to_changeable(r3))
-            {
-                M.set_used_reg_for_step(step, r3);
-                contingency = EdgeContingency::contingent;
-            }
-            else if (M.reg_is_changeable_or_forcing(r3))
-                M.set_forced_reg_for_step(step, r3);
-
-#ifdef DEBUG_DEPENDENT_REPLAY
-            end_dependent_demand(use_force_mode::use, demand_begin);
-#endif
-            return {result, contingency};
-    }
-
-public:
-    RegOperationArgs1Unevaluated(int r_, reg_heap& m)
-        :OperationArgs(m, r_)
-        {
-            assert(M.reg_is_unevaluated(r));
-        }
-};
-
 class reg_heap::evaluation_stack_guard
 {
     reg_heap& M;
@@ -492,13 +328,26 @@ namespace
         return reduce_block_body(Args, block->body, roots.registers());
     }
 
-    // First evaluation records each fixed edge. Unchangeable evaluation uses the same
-    // interface to reject demands that need a changeable context.
-    closure reduce_once(OperationArgs& Args, stacked_register_roots& roots)
+    // First evaluation installs the fixed edges. A USE of a constant reached
+    // through a forcing reference still needs the FORCE, but no value dependency.
+    // Only evaluate2 maintains counts, including counts transferred through wrappers.
+    template<bool counted>
+    int record_input(OperationArgs& args, use_force_mode mode, EvalResult input)
     {
-        return reduce_once(Args, roots, [&](use_force_mode mode, int r) {
-            return mode == use_force_mode::use ? Args.evaluate_reg_use(r) : Args.evaluate_reg_force(r);
-        });
+        auto& M = args.memory();
+        int r = input.dep_reg;
+        if (mode == use_force_mode::use and M.reg_is_to_changeable(r))
+        {
+            args.make_changeable();
+            if constexpr (counted) M.inc_count(r);
+            M.set_used_reg(args.current_reg(), r);
+        }
+        else if (M.reg_is_changeable_or_forcing(r))
+        {
+            int target = M.set_forced_reg(args.current_reg(), r);
+            if constexpr (counted) M.count_new_force_edge(r, target, false);
+        }
+        return input.value_reg;
     }
 
     // After force_regs_check_same_inputs, every fixed input already has a current value.
@@ -600,8 +449,8 @@ EvalResult reg_heap::incremental_evaluate1_changeable_(int r)
 
     try
     {
-        RegOperationArgs1Changeable Args(r, s, *this);
-        stacked_register_roots roots(Args.memory());
+        OperationArgs Args(*this, r, true, s);
+        stacked_register_roots roots(*this);
         // Both kinds of fixed edge are already recorded. Only their values are needed.
         closure value = reduce_once(Args, roots, [this](use_force_mode, int input) {
             return incremental_evaluate1(input).value_reg;
@@ -755,9 +604,12 @@ EvalResult reg_heap::incremental_evaluate1_unevaluated_(int r)
 
             try
             {
-                RegOperationArgs1Unevaluated Args(r, *this);
-                stacked_register_roots roots(Args.memory());
-                closure value = reduce_once(Args, roots);
+                assert(reg_is_unevaluated(r));
+                OperationArgs Args(*this, r, true);
+                stacked_register_roots roots(*this);
+                closure value = reduce_once(Args, roots, [&](use_force_mode mode, int input) {
+                    return record_input<false>(Args, mode, incremental_evaluate1(input));
+                });
                 total_reductions++;
 
                 int s = Args.current_step();
@@ -852,275 +704,6 @@ EvalResult reg_heap::incremental_evaluate1_(int r)
     else
         return incremental_evaluate1_unevaluated_(r);
 }
-
-/// Reexecute a changeable reg after validating its fixed inputs and a dependent prefix.
-/// Fixed dependencies are already up to date. Dependent edges belong to the new step;
-/// their replayed prefix may already supply counts that must not be incremented again.
-class RegOperationArgs2Changeable final: public OperationArgs
-{
-    // If old counts are still live, count every replacement edge normally; unsharing removes
-    // the old demands later. Otherwise, replay has already restored this prefix's counts.
-    const int restored_prefix;
-#ifdef DEBUG_DEPENDENT_REPLAY
-    const int old_step;
-    const int checked_prefix;
-#endif
-
-    // The new edge's position identifies a replayed demand, including repeated destinations.
-    // Its back-reference is new, but a restored prefix count transfers without another increment.
-    bool count_already_restored() const
-    {
-        assert(not M.steps[step].used_forced_regs.empty());
-        int position = M.steps[step].used_forced_regs.size() - 1;
-#ifdef DEBUG_DEPENDENT_REPLAY
-        if (position < checked_prefix)
-        {
-            const auto& expected = M.steps[old_step].used_forced_regs[position];
-            const auto& actual = M.steps[step].used_forced_regs[position];
-            if (expected.reg != actual.reg or expected.target != actual.target or expected.mode != actual.mode)
-                throw myexception() << "dependent replay edge mismatch: source=" << r
-                                    << " old_step=" << old_step << " new_step=" << step << " edge=" << position
-                                    << " expected=" << expected.reg << "/" << expected.target << "/" << int(expected.mode)
-                                    << " actual=" << actual.reg << "/" << actual.target << "/" << int(actual.mode);
-            if (trace_dependent_replay())
-                std::cerr << "replay replace source=" << r << " old_step=" << old_step << " new_step=" << step
-                          << " edge=" << position << " transferred=" << (position < restored_prefix) << "\n";
-        }
-#endif
-        return position < restored_prefix;
-    }
-
-
-    bool evaluate_changeables() const override {return true;}
-
-    /// We don't need to evaluate r2 or record dependencies -- this should already have happened.
-    int evaluate_reg_force(int r2) override
-        {
-            return replayed_input_value(M, r2);
-        }
-
-    /// Evaluate r2 as an edge-contingent FORCE discovered by this step.
-    /// Record the new edge, transferring a replayed count or supplying a new one.
-    int evaluate_reg_contingent_force(int r2) override
-        {
-#ifdef DEBUG_DEPENDENT_REPLAY
-            int demand_begin = begin_dependent_demand();
-#endif
-            // Count after recording the edge, because ref-with-force flattening can
-            // change which reg actually owns the dynamic FORCE demand.
-            auto [r3, result] = M.incremental_evaluate2(r2, false);
-
-            if (M.reg_is_changeable_or_forcing(r3))
-            {
-                int r4 = M.set_forced_reg_for_step(step, r3);
-
-                M.count_new_force_edge(r3, r4, count_already_restored());
-            }
-
-#ifdef DEBUG_DEPENDENT_REPLAY
-            end_dependent_demand(use_force_mode::force, demand_begin);
-#endif
-            return result;
-        }
-
-    /// Evaluate a fixed USE without recording dependencies and return its contingency.
-    UseWithContingency evaluate_reg_use_with_contingency(int r2) override
-        {
-            r2 = M.follow_reg_ref_no_force(r2);
-
-            auto contingency = M.reg_is_to_changeable(r2) ? EdgeContingency::contingent : EdgeContingency::fixed;
-
-            assert(M.reg_is_constant(M.follow_reg_ref_target(r2)) or M.has_result2(M.follow_reg_ref_target(r2)));
-
-            int result = M.value_for_reg(r2);
-
-            return {result, contingency};
-        }
-
-    /// Evaluate r2 as an edge-contingent USE discovered by this step.
-    /// Non-USE changeable refs are recorded as step-owned FORCE edges.
-    UseWithContingency evaluate_reg_contingent_use_with_contingency(int r2) override
-        {
-#ifdef DEBUG_DEPENDENT_REPLAY
-            int demand_begin = begin_dependent_demand();
-#endif
-            auto contingency = EdgeContingency::fixed;
-
-            // Evaluate without an incoming count first; the dynamic edge below
-            // determines which reg receives the restored force count.
-            auto [r3, result] = M.incremental_evaluate2(r2, false);
-
-            if (M.reg_is_to_changeable(r3))
-            {
-                M.set_used_reg_for_step(step, r3);
-                if (not count_already_restored())
-                    M.inc_count(r3);
-                contingency = EdgeContingency::contingent;
-            }
-            else if (M.reg_is_changeable_or_forcing(r3))
-            {
-                int r4 = M.set_forced_reg_for_step(step, r3);
-
-                M.count_new_force_edge(r3, r4, count_already_restored());
-            }
-
-#ifdef DEBUG_DEPENDENT_REPLAY
-            end_dependent_demand(use_force_mode::use, demand_begin);
-#endif
-            return {result, contingency};
-        }
-
-public:
-#ifdef DEBUG_DEPENDENT_REPLAY
-    // Check request/edge correspondence through the validated prefix, including requests with
-    // no edge. Ignore the suffix: after the first changed USE, a different path is legitimate.
-    void check_replay_complete() const
-    {
-        if (M.steps[step].used_forced_regs.size() < checked_prefix)
-            throw myexception() << "dependent replay prefix incomplete: source=" << r
-                                << " old_step=" << old_step << " new_step=" << step
-                                << " expected=" << checked_prefix
-                                << " actual=" << M.steps[step].used_forced_regs.size();
-        if (checked_prefix == 0) return;
-        const auto& old_requests = M.steps[old_step].dependent_observations;
-        const auto& new_requests = M.steps[step].dependent_observations;
-        for(int i=0; i < old_requests.size(); ++i)
-        {
-            const auto& expected = old_requests[i];
-            if (i >= new_requests.size() or expected.mode != new_requests[i].mode or
-                expected.edge_index != new_requests[i].edge_index)
-                throw myexception() << "dependent replay request mismatch: source=" << r
-                                    << " old_step=" << old_step << " new_step=" << step << " request=" << i;
-            if (expected.edge_index == checked_prefix - 1) return;
-        }
-        throw myexception() << "dependent replay prefix missing from request observations: source=" << r;
-    }
-#endif
-
-    // The old step and its uncounted flag remain installed until this replacement finishes.
-    RegOperationArgs2Changeable(int r_, int s_, reg_heap& m, int replayed_prefix)
-        :OperationArgs(m, r_, s_),
-         restored_prefix(m.prog_unshare[r_].test(step_edges_uncounted_bit) ? replayed_prefix : 0)
-#ifdef DEBUG_DEPENDENT_REPLAY
-        ,old_step(m.step_index_for_reg(r_)), checked_prefix(replayed_prefix)
-#endif
-        {}
-};
-
-/// These are LAZY operation args! They don't evaluate arguments until they are evaluated by the operation (and then only once).
-class RegOperationArgs2Unevaluated final: public OperationArgs
-{
-    bool evaluate_changeables() const override {return true;}
-
-    /// Evaluate the reg r2, record dependencies, and return the reg following call chains.
-    int evaluate_reg_force(int r2) override
-        {
-            auto [r3, result] = M.incremental_evaluate2(r2, false);
-
-            if (M.reg_is_changeable_or_forcing(r3))
-	    {
-                int r4 = M.set_forced_reg(r, r3);
-
-                M.count_new_force_edge(r3, r4, false);
-	    }
-
-            return result;
-        }
-
-    /// Evaluate an edge-contingent FORCE and restore its step-owned count.
-    int evaluate_reg_contingent_force(int r2) override
-        {
-#ifdef DEBUG_DEPENDENT_REPLAY
-            int demand_begin = begin_dependent_demand();
-#endif
-            assert(step > 0);
-            assert(creator_step and *creator_step == step);
-
-            // Count after recording the edge, because ref-with-force flattening can
-            // change which reg actually owns the dynamic FORCE demand.
-            auto [r3, result] = M.incremental_evaluate2(r2, false);
-
-            if (M.reg_is_changeable_or_forcing(r3))
-            {
-                int r4 = M.set_forced_reg_for_step(step, r3);
-
-                M.count_new_force_edge(r3, r4, false);
-            }
-
-#ifdef DEBUG_DEPENDENT_REPLAY
-            end_dependent_demand(use_force_mode::force, demand_begin);
-#endif
-            return result;
-        }
-
-    /// Evaluate a fixed USE, record its dependency, and return its output contingency.
-    UseWithContingency evaluate_reg_use_with_contingency(int r2) override
-        {
-            auto contingency = EdgeContingency::fixed;
-
-            // Compute the value, and follow register-reference chains (which are not changeable).
-            auto [r3, result] = M.incremental_evaluate2(r2, false);
-
-            // Note that although r2 is newly used, r3 might be already used if it was 
-            // found from r2 through a non-changeable register-reference chain.
-            if (M.reg_is_to_changeable(r3))
-            {
-                make_changeable();
-                M.inc_count(r3);
-                M.set_used_reg(r, r3);
-                contingency = EdgeContingency::contingent;
-            }
-            else if (M.reg_is_changeable_or_forcing(r3))
-	    {
-                int r4 = M.set_forced_reg(r, r3);
-
-                M.count_new_force_edge(r3, r4, false);
-	    }
-
-            return {result, contingency};
-        }
-
-    /// Evaluate an edge-contingent USE and restore its step-owned count.
-    UseWithContingency evaluate_reg_contingent_use_with_contingency(int r2) override
-        {
-#ifdef DEBUG_DEPENDENT_REPLAY
-            int demand_begin = begin_dependent_demand();
-#endif
-            assert(step > 0);
-            assert(creator_step and *creator_step == step);
-
-            auto contingency = EdgeContingency::fixed;
-
-            // Evaluate without an incoming count first; the dynamic edge below
-            // determines which reg receives the restored force count.
-            auto [r3, result] = M.incremental_evaluate2(r2, false);
-
-            if (M.reg_is_to_changeable(r3))
-            {
-                M.inc_count(r3);
-                M.set_used_reg_for_step(step, r3);
-                contingency = EdgeContingency::contingent;
-            }
-            else if (M.reg_is_changeable_or_forcing(r3))
-            {
-                int r4 = M.set_forced_reg_for_step(step, r3);
-
-                M.count_new_force_edge(r3, r4, false);
-            }
-
-#ifdef DEBUG_DEPENDENT_REPLAY
-            end_dependent_demand(use_force_mode::use, demand_begin);
-#endif
-            return {result, contingency};
-        }
-
-public:
-    RegOperationArgs2Unevaluated(int r_, reg_heap& m)
-        :OperationArgs(m, r_)
-        {
-            assert(not M.reg_is_forced(r));
-        }
-};
 
 int reg_heap::inc_count(int r)
 {
@@ -1319,9 +902,12 @@ EvalResult reg_heap::incremental_evaluate2_unevaluated_(int r)
 
             try
             {
-                RegOperationArgs2Unevaluated Args(r, *this);
-                stacked_register_roots roots(Args.memory());
-                closure value = reduce_once(Args, roots);
+                assert(not reg_is_forced(r));
+                OperationArgs Args(*this, r, true);
+                stacked_register_roots roots(*this);
+                closure value = reduce_once(Args, roots, [&](use_force_mode mode, int input) {
+                    return record_input<true>(Args, mode, incremental_evaluate2(input, false));
+                });
                 total_reductions2++;
 
                 int s = Args.current_step();
@@ -1516,15 +1102,12 @@ EvalResult reg_heap::incremental_evaluate2_changeable_(int r)
     int s = get_shared_step(r);
     try
     {
-        RegOperationArgs2Changeable Args(r, s, *this, replayed_prefix);
-        stacked_register_roots roots(Args.memory());
+        OperationArgs Args(*this, r, true, s);
+        stacked_register_roots roots(*this);
         // The fixed edges were evaluated above, even when a USE changed its result.
         closure value = reduce_once(Args, roots, [this](use_force_mode, int input) {
             return replayed_input_value(*this, input);
         });
-#ifdef DEBUG_DEPENDENT_REPLAY
-        Args.check_replay_complete();
-#endif
         total_reductions2++;
         total_changeable_reductions2++;
 
@@ -1576,53 +1159,6 @@ EvalResult reg_heap::incremental_evaluate2_changeable_(int r)
 
     std::abort();
 }
-
-/// These are LAZY operation args! They don't evaluate arguments until they are evaluated by the operation (and then only once).
-class RegOperationArgsUnchangeable final: public OperationArgs
-{
-    bool evaluate_changeables() const override {return false;}
-
-    // common worker called when either using or forcing.
-    int evaluate_reg(int r2)
-        {
-            int r3 = memory().incremental_evaluate_unchangeable(r2);
-            if (M.reg_is_changeable_or_forcing(r3) or M.reg_is_unevaluated(r3))
-                throw no_context();
-            return r3;
-        }
-
-    /// Evaluate the reg r2, record dependencies, and return the reg following call chains.
-    int evaluate_reg_force(int r2) override
-        {
-            return evaluate_reg(r2);
-        }
-
-    /// Reject an edge-contingent FORCE in the statically unchangeable interpreter.
-    int evaluate_reg_contingent_force(int /*r2*/) override
-        {
-            throw no_context();
-        }
-
-    /// Evaluate a fixed USE and report its necessarily fixed output contingency.
-    UseWithContingency evaluate_reg_use_with_contingency(int r2) override
-        {
-            int result = evaluate_reg(r2);
-            return {result, EdgeContingency::fixed};
-        }
-
-    /// Reject an edge-contingent USE in the statically unchangeable interpreter.
-    UseWithContingency evaluate_reg_contingent_use_with_contingency(int /*r2*/) override
-        {
-            throw no_context();
-        }
-
-public:
-
-    RegOperationArgsUnchangeable(int r_, reg_heap& m)
-        :OperationArgs(m, r_)
-        {
-	}
-};
 
 int reg_heap::incremental_evaluate_unchangeable(int r)
 {
@@ -1697,9 +1233,15 @@ int reg_heap::incremental_evaluate_unchangeable_(int r)
 
             try
             {
-                RegOperationArgsUnchangeable Args(r, *this);
-                stacked_register_roots roots(Args.memory());
-                closure value = reduce_once(Args, roots);
+                OperationArgs Args(*this, r, false);
+                stacked_register_roots roots(*this);
+                // Partial evaluation stops at the first input that needs a context.
+                closure value = reduce_once(Args, roots, [this](use_force_mode, int input) {
+                    int result = incremental_evaluate_unchangeable(input);
+                    if (reg_is_changeable_or_forcing(result) or reg_is_unevaluated(result))
+                        throw no_context();
+                    return result;
+                });
                 total_reductions++;
         
                 set_C(r, std::move(value) );
