@@ -1,7 +1,6 @@
 #ifndef MODELS_MODEL_TYPE_H
 #define MODELS_MODEL_TYPE_H
 
-#include <cassert>
 #include <optional>
 #include <set>
 #include <string>
@@ -11,6 +10,7 @@
 #include <vector>
 
 #include "models/model-box.hh"
+#include "util/assert.hh"
 
 namespace CmdModel
 {

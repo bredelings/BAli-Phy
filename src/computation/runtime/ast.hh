@@ -1,7 +1,6 @@
 #ifndef RUNTIME_AST_H
 #define RUNTIME_AST_H
 
-#include <cassert>
 #include <cstdlib>
 #include <cstdint>
 #include <map>
@@ -31,6 +30,7 @@
 #include "util/OrderedDouble.hh"
 #include "util/cereal/intrusive_ptr.hh"
 #include "util/intrusive-counted.hh"
+#include "util/assert.hh"
 
 namespace Runtime
 {

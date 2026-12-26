@@ -3,12 +3,12 @@
 
 #include "util/math/ProbDensity.hh"
 
-#include <cassert>
 #include <cmath>
 #include <compare>
 #include <limits>
 #include <ostream>
 #include <vector>
+#include "util/assert.hh"
 
 // Rank a density first by MH pathologies and then by its asymptotic order of zero.
 // A smaller rank is preferred: fewer NaNs, then fewer positive infinities, then

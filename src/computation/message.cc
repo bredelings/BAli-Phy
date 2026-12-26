@@ -1,12 +1,12 @@
 #include "message.hh"
 #include "util/utf8.hh"
 #include <algorithm>
-#include <cassert>
 #include <sstream>
 #include <string_view>
 #include "util/text.hh"
 #include "util/string/join.hh"
 #include <ranges>
+#include "util/assert.hh"
 
 using std::string;
 using std::vector;

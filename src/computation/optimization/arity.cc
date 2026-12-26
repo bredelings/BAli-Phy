@@ -1,7 +1,6 @@
 #include "arity.hh"
 
 #include <algorithm>
-#include <cassert>
 #include <cstdlib>
 #include <map>
 

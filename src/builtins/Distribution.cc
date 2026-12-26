@@ -11,6 +11,7 @@
 #include "computation/machine/args.hh"
 #include "computation/module.hh"
 #include "probability/probability.hh"
+#include "probability/choose.hh"
 #include "util/bounds.hh"
 #include "util/rng.hh"
 #include "util/log-level.hh"
@@ -23,12 +24,12 @@
 #include <Eigen/SVD>
 
 #include <cmath>
-#include <cassert>
 #include <algorithm>
 #include <array>
 #include <limits>
 #include <optional>
 #include <stdexcept>
+#include "util/assert.hh"
 
 using std::vector;
 using std::string;
@@ -1121,8 +1122,6 @@ extern "C" closure builtin_function_CRP_density(OperationArgs& Args)
 
     return { ::CRP_pdf(alpha,N,D,z.view()) };
 }
-
-#include "probability/choose.hh"
 
 extern "C" closure builtin_function_sample_CRP(OperationArgs& Args)
 {

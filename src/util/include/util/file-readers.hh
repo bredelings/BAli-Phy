@@ -1,7 +1,6 @@
 #ifndef FILE_READERS_H
 #define FILE_READERS_H
 
-#include <cassert>
 #include <vector>
 #include <optional>
 #include <string>
@@ -16,6 +15,7 @@
 
 
 #include <ranges>
+#include "util/assert.hh"
 
 struct CompleteLine {    // Line Proxy for the input Iterator
     friend std::istream& operator>>(std::istream& is, CompleteLine& cl);

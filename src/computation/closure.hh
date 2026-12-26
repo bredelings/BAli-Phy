@@ -1,7 +1,6 @@
 #ifndef CLOSURE_H
 #define CLOSURE_H
 
-#include <cassert>
 #include <cstdlib>
 #include <optional>
 #include <ranges>
@@ -12,6 +11,7 @@
 #include "computation/object.hh"
 #include "computation/haskell/ids.hh"  // for bool_true_name, bool_false_name
 #include "computation/runtime/ast.hh"
+#include "util/assert.hh"
 
 struct closure
 {

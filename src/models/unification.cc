@@ -1,10 +1,10 @@
 #include "unification.hh"
 #include <set>
 #include <regex>
-#include <cassert>
 #include "util/set.hh"
 #include "util/string/join.hh"
 #include "util/string/convert.hh"
+#include "util/assert.hh"
 
 using std::list;
 using std::vector;

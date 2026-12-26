@@ -1,7 +1,6 @@
 #ifndef RECORD_UTILS_H
 #define RECORD_UTILS_H
 
-#include <cassert>
 #include <map>
 #include <optional>
 #include <set>
@@ -9,6 +8,7 @@
 #include <vector>
 
 #include "computation/haskell/haskell.hh"
+#include "util/assert.hh"
 
 namespace record_utils
 {

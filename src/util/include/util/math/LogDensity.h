@@ -5,8 +5,8 @@
 
 #include <limits>
 #include <cmath>
-#include <cassert>
 #include <iostream>
+#include "util/assert.hh"
 
 
 // This class differs from IEEE arithmetic in a few ways.

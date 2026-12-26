@@ -21,7 +21,6 @@ along with BAli-Phy; see the file COPYING.  If not see
 #include <string>
 #include <array>
 #include <algorithm>
-#include <cassert>
 #include <cstdlib>
 #include <vector>
 #include "util/myexception.hh"
@@ -29,6 +28,7 @@ along with BAli-Phy; see the file COPYING.  If not see
 #include "alignment/alignment.hh"
 #include "alignment/alignment-util.hh"
 #include <CLI/CLI.hpp>
+#include "util/assert.hh"
 
 using std::cout;
 using std::cerr;

@@ -1,7 +1,6 @@
 #ifndef MODELS_MODEL_EXPR_H
 #define MODELS_MODEL_EXPR_H
 
-#include <cassert>
 #include <cstdlib>
 #include <optional>
 #include <set>
@@ -17,6 +16,7 @@
 #include "computation/parser/located.hh"
 #include "models/model-box.hh"
 #include "models/model-type.hh"
+#include "util/assert.hh"
 
 namespace CmdModel
 {

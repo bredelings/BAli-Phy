@@ -1,8 +1,8 @@
 #ifndef MODELS_MODEL_BOX_H
 #define MODELS_MODEL_BOX_H
 
-#include <cassert>
 #include <utility>
+#include "util/assert.hh"
 
 namespace CmdModel
 {

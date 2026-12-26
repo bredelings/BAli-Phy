@@ -1,6 +1,5 @@
 #include "ast.hh"
 #include "trim.hh"
-#include <cassert>
 #include <cstdlib>
 #include <ostream>
 #include "computation/haskell/Integer.hh"
@@ -10,6 +9,7 @@
 #include "util/string/join.hh"
 #include "util/string/convert.hh"
 #include "util/utf8.hh"
+#include "util/assert.hh"
 
 using std::vector;
 

@@ -1,13 +1,13 @@
 #include "ids.hh"
 
 #include <algorithm>
-#include <cassert>
 #include <optional>
 #include <string_view>
 #include "util/myexception.hh"
 #include "util/string/join.hh"
 #include "util/unicode.hh"
 #include "util/utf8.hh"
+#include "util/assert.hh"
 
 using std::string;
 using std::string_view;

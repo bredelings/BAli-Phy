@@ -1,8 +1,8 @@
-#include <cassert>
 #include "driver.hh"
 #include "parser.hh"
 #include "util/myexception.hh"
 #include "util/io.hh"
+#include "util/assert.hh"
 
 using std::string;
 using std::set;

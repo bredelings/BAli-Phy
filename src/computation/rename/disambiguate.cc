@@ -1,4 +1,3 @@
-#include <cassert>
 #include <cstdlib>
 #include <map>
 #include <optional>
@@ -9,6 +8,7 @@
 
 #include "rename.hh"
 #include "computation/record_utils.hh"
+#include "util/assert.hh"
 
 using std::map;
 using std::optional;

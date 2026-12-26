@@ -2,10 +2,10 @@
 
 #include <algorithm>
 #include <array>
-#include <cassert>
 #include <cmath>
 
 #include "util/myexception.hh"
+#include "util/assert.hh"
 
 namespace character_properties
 {

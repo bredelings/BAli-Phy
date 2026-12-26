@@ -24,7 +24,6 @@ along with BAli-Phy; see the file COPYING.  If not see
 ///
 
 #include "4way.hh"
-#include <cassert>                                  // for assert
 #include <cmath>                                    // for pow
 #include <cstdlib>                                  // for abort
 #include <boost/dynamic_bitset/dynamic_bitset.hpp>  // for dynamic_bitset
@@ -33,6 +32,7 @@ along with BAli-Phy; see the file COPYING.  If not see
 #include "dp/hmm.hh"                                 // for HMM, Glue, Glue_A
 #include "models/parameters.hh"                      // for data_partition
 #include "util/rng.hh"                               // for uniform
+#include "util/assert.hh"                           // for assert
 
 using boost::dynamic_bitset;
 using std::vector;
