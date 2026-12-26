@@ -948,7 +948,8 @@ extern "C" closure builtin_function_binomial_density_from_logs(OperationArgs& Ar
     return { ::binomial_pdf_from_logs(n, log_p, log_q, k) };
 }
 
-extern "C" closure builtin_function_multinomial_density(OperationArgs& Args)
+// Read the same probabilities and counts for the collapsed and uncollapsed densities.
+static ProbDensity multinomial_probability(OperationArgs& Args)
 {
     auto n = Args.evaluate_slot_to_value(0).as_int();
     auto probabilities = read_boxed_log_probabilities(Args, 1);
@@ -957,20 +958,18 @@ extern "C" closure builtin_function_multinomial_density(OperationArgs& Args)
 
     if (probabilities.size() != counts.view().size())
         throw myexception()<<"multinomial_density: |ps| != |ks|";
-    return log_double_t(::multinomial_pdf(n, probabilities, counts.view()));
+    return ::multinomial_pdf(n, probabilities, counts.view());
+}
+
+extern "C" closure builtin_function_multinomial_density(OperationArgs& Args)
+{
+    return log_double_t(multinomial_probability(Args));
 }
 
 // Return the uncollapsed multinomial density for MCMC prior and likelihood registration.
 extern "C" closure builtin_function_multinomial_prob_density(OperationArgs& Args)
 {
-    auto n = Args.evaluate_slot_to_value(0).as_int();
-    auto probabilities = read_boxed_log_probabilities(Args, 1);
-    auto counts = read_native_vector_input<haskell_int, ForeignDemand::use>(
-        Args, 2, "multinomial counts");
-
-    if (probabilities.size() != counts.view().size())
-        throw myexception()<<"multinomial_prob_density: |ps| != |ks|";
-    return new Box<ProbDensity>(::multinomial_pdf(n, probabilities, counts.view()));
+    return new Box<ProbDensity>(multinomial_probability(Args));
 }
 
 extern "C" closure builtin_function_sample_binomial_from_logs(OperationArgs& Args)
