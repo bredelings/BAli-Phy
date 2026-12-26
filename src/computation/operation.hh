@@ -39,9 +39,6 @@ struct Operation: public Object
     o_operation_fn op = nullptr;
 
     e_operation_fn e_op = nullptr;
-    
-    // If we have an e_operation_op, then are arguments used or forced?
-    bool force_only = false;
 
     virtual Operation* clone() const {return new Operation(*this);}
 
