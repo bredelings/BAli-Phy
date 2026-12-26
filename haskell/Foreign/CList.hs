@@ -4,6 +4,7 @@ module Foreign.CList
     , c_cons
     , c_nil
     , listToCList
+    , reverseValues
     , mapFrom
     , increment_int
     , equals_int
@@ -11,6 +12,7 @@ module Foreign.CList
 
 import Compiler.FFI.Runtime (RuntimeValue)
 import Data.Bool
+import Compiler.Prim (seq)
 
 data CList a
 
@@ -38,6 +40,16 @@ c_nil = c_nil_raw
 listToCList :: RuntimeValue a => [a] -> CList a
 listToCList (x:xs) = c_cons x (listToCList xs)
 listToCList _ = c_nil
+
+-- Both fields of the new list cell point directly to WHNF. A strict left fold avoids
+-- nesting calls to the evaluator, and the GC can reclaim the list iteratively.
+foreign import vcall @U "Vector:consValue" consValue :: a -> [a] -> [a]
+
+reverseValues :: [a] -> [a]
+reverseValues xs = go [] xs
+  where
+    go acc [] = acc
+    go acc (x:xs) = let acc' = consValue x acc in acc' `seq` go acc' xs
 
 -- This is an attempt to avoid importing anything.
 -- If we import something, that something might already reference Foreign.String.unpack_cpp_string

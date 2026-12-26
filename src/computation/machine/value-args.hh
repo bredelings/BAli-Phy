@@ -18,10 +18,6 @@ class ValueArgs
         return std::span<const int>(reduction.memory().stack).subspan(first, count);
     }
 
-public:
-    ValueArgs(OperationArgs& args, const Runtime::OperationApp& op, std::size_t n = 0)
-        :reduction(args), app(op), first(args.memory().stack.size() - n), count(n) {}
-
     // Each U or F slot names one of the block's fresh binders. The remaining indices
     // and direct references may be lazy, even if their registers happen to be in WHNF.
     int value_reg(int slot) const
@@ -32,7 +28,31 @@ public:
         return r;
     }
 
-    const closure& value_closure(int slot) const { return reduction.memory()[value_reg(slot)]; }
+public:
+    ValueArgs(OperationArgs& args, const Runtime::OperationApp& op, std::size_t n = 0)
+        :reduction(args), app(op), first(args.memory().stack.size() - n), count(n) {}
+
+    // A USE can outlive the step that supplied its Int. regs_maybe_different_value
+    // permits reuse across equal Ints in different registers, so retain an owned copy
+    // in that case. A FORCE never justifies retaining the value it observes.
+    int retain_used_value(int slot) const
+    {
+        int r = value_reg(slot);
+        const auto& code = reduction.memory()[r].get_code();
+        if (code.is_int() and reduction.memory().reg_is_contingent(r))
+            return allocate(code);
+        return r;
+    }
+
+    // Some constructors already hold WHNF registers in their fields, e.g. consValue.
+    const closure& value_at(int r) const
+    {
+        const auto& c = reduction.memory()[r];
+        assert(c.get_code().is_whnf());
+        return c;
+    }
+
+    const closure& value_closure(int slot) const { return value_at(value_reg(slot)); }
     const Runtime::Exp& value(int slot) const { return value_closure(slot).get_code(); }
 
     // An R slot still points into the enclosing environment or to a pinned register.

@@ -1,4 +1,5 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
+#include <algorithm>
 #include <vector>
 #include <limits>
 #include "Vector.hh"
@@ -447,7 +448,7 @@ extern "C" closure value_function_boxedSlice(const ValueArgs& args)
         throw myexception()<<"Data.Vector.slice: invalid slice ("<<start<<","<<count
                            <<") for vector length "<<length;
     if (start == 0 and count == length)
-        return closure(Runtime::IndexVar(0), {args.value_reg(2)});
+        return closure(Runtime::IndexVar(0), {args.retain_used_value(2)});
 
     closure::Env_t elements(value_elements.begin() + start,
                             value_elements.begin() + start + count);
@@ -464,9 +465,9 @@ extern "C" closure value_function_boxedAppend(const ValueArgs& args)
     if (right.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()) - left.size())
         throw myexception()<<"Data.Vector.++: result length exceeds the native indexing limit";
     if (left.empty())
-        return closure(Runtime::IndexVar(0), {args.value_reg(1)});
+        return closure(Runtime::IndexVar(0), {args.retain_used_value(1)});
     if (right.empty())
-        return closure(Runtime::IndexVar(0), {args.value_reg(0)});
+        return closure(Runtime::IndexVar(0), {args.retain_used_value(0)});
 
     closure::Env_t elements;
     elements.reserve(left.size() + right.size());
@@ -588,39 +589,26 @@ extern "C" closure value_function_clist_to_vector(const ValueArgs& args)
     return v;
 }
 
-// Convert a Haskell list directly to an EVector while keeping element and tail
-// USEs as siblings controlled by the current spine observation.
-extern "C" closure builtin_function_list_to_vector(OperationArgs& Args)
+// Store the values observed by the USE block so a consumer can read the list
+// directly, even if a head or tail was computed by a changeable reduction.
+extern "C" closure value_function_consValue(const ValueArgs& args)
 {
-    object_ptr<R::RVector> v (new R::RVector);
+    static const R::Exp cons = R::ConstructorApp(":", 2, {R::IndexVar(1), R::IndexVar(0)});
+    return {cons, {args.retain_used_value(0), args.retain_used_value(1)}};
+}
 
-    auto xs = Args.evaluate_slot_use_with_contingency(0);
-
-    while(true)
+// Recover source order from the strict left fold in Foreign.CList.
+extern "C" closure value_function_reverseListToVector(const ValueArgs& args)
+{
+    object_ptr<R::RVector> v(new R::RVector);
+    auto xs = &args.value_closure(0);
+    while (xs->n_constructor_slots())
     {
-        const closure& xs_closure = Args.memory().closure_at(xs.value_reg);
-        auto list_cell = xs_closure.get_code().to<Runtime::ConstructorApp>();
-        if (not list_cell)
-            throw myexception()<<"list_to_vector: expected a list constructor, but got "
-                               <<xs_closure.get_code().print();
-
-        const auto& tag = list_cell->head;
-        if (tag.name() == "[]" and tag.n_args() == 0)
-            return v;
-
-        if (tag.name() != ":" or tag.n_args() != 2)
-            throw myexception()<<"list_to_vector: expected ':' or '[]', but got "
-                               <<tag.print();
-
-        int x = xs_closure.reg_for_constructor_slot(0);
-        int xs_tail = xs_closure.reg_for_constructor_slot(1);
-
-        int value_reg = Args.evaluate_reg_use(x, xs.edge_contingency);
-        v->push_back(Args.memory().closure_at(value_reg).get_code());
-
-        xs = Args.evaluate_reg_use_with_contingency(
-            xs_tail, xs.edge_contingency);
+        v->push_back(args.value_at(xs->reg_for_constructor_slot(0)).get_code());
+        xs = &args.value_at(xs->reg_for_constructor_slot(1));
     }
+    std::reverse(v->begin(), v->end());
+    return v;
 }
 
 // Convert a Haskell [Char] directly to a CPPString while keeping character and

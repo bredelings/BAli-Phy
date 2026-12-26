@@ -32,8 +32,6 @@ foreign import ecall "Vector:" vector_size :: EVector a -> Int
 
 foreign import vcall @U "Vector:clist_to_vector"
     clist_to_vector_raw :: CList a -> EVector a
-foreign import bpcall "Vector:list_to_vector"
-    list_to_vector_raw :: [a] -> EVector a
 
 clist_to_vector :: CList a -> EVector a
 clist_to_vector = clist_to_vector_raw
@@ -45,7 +43,10 @@ vectorToList :: EVector a -> [a]
 vectorToList vec = sizedVectorToList vec (vector_size vec)
 
 listToVector :: RuntimeValue a => [a] -> EVector a
-listToVector = list_to_vector_raw
+listToVector xs = reverse_list_to_vector (reverseValues xs)
+
+foreign import vcall @U "Vector:reverseListToVector"
+    reverse_list_to_vector :: [a] -> EVector a
 
 instance Foldable EVector where
     toList = vectorToList
