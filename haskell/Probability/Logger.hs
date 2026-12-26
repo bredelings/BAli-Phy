@@ -114,7 +114,7 @@ writeTree file tree = plainLogger $ \_ -> do
   T.hPutStrLn file $ writeNewick tree
   hFlush file
 
-foreign import bpcall "Foreign:tsvHeaderAndMapping" builtinTsvHeaderAndMapping
+foreign import vcall @U "Foreign:tsvHeaderAndMapping" builtinTsvHeaderAndMapping
   :: EVector CPPString -> J.CJSON -> EPair CPPString (EPair CPPString ColumnNames)
 tsvHeaderAndMapping firstFields csample =
   let (cstring, namesAndMapping) = pair_from_c $ builtinTsvHeaderAndMapping cFirstFields csample
@@ -122,10 +122,10 @@ tsvHeaderAndMapping firstFields csample =
       cFirstFields = FV.toVector [ FS.pack_cpp_string field | field <- firstFields ]
   in (T.fromCppString cstring, T.fromCppString cnames, mapping)
 
-foreign import bpcall "Foreign:getTsvLine" builtinGetTsvLine :: ColumnNames -> J.CJSON -> CPPString
+foreign import vcall @U "Foreign:getTsvLine" builtinGetTsvLine :: ColumnNames -> J.CJSON -> CPPString
 getTsvLine mapping sample = T.fromCppString $ builtinGetTsvLine mapping sample
 
-foreign import bpcall "Foreign:makeScalarLogRecord" makeScalarLogRecord
+foreign import vcall @U "Foreign:makeScalarLogRecord" makeScalarLogRecord
   :: Int -> J.CJSON -> J.CJSON -> J.CJSON
 
 -- Combine the context and parameter phases of a TSV logger.

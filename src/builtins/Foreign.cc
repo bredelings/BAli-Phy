@@ -1,6 +1,7 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
 #include "builtins/native-vector-input.hh"
 #include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include "computation/haskell/ids.hh"
 #include "util/myexception.hh"
 #include <algorithm>
@@ -111,69 +112,66 @@ json::value c_json(const R::Exp& E)
 }
 
 
-extern "C" closure builtin_function_c_json(OperationArgs& Args)
+extern "C" closure value_function_c_json(const ValueArgs& args)
 {
-    auto j = Args.evaluate_slot_to_value(0);
+    const auto& j = args.value(0);
 
     Box<json::value> J = c_json(j);
 
     return (const Object&)J;
 }
 
-extern "C" closure builtin_function_ejson_array(OperationArgs& Args)
+extern "C" closure value_function_ejson_array(const ValueArgs& args)
 {
-    auto j = Args.evaluate_slot_to_value(0);
-    return json_node(0, std::move(j));
+    return json_node(0, args.value(0));
 }
 
-extern "C" closure builtin_function_ejson_object(OperationArgs& Args)
+extern "C" closure value_function_ejson_object(const ValueArgs& args)
 {
-    auto j = Args.evaluate_slot_to_value(0);
-    return json_node(1, std::move(j));
+    return json_node(1, args.value(0));
 }
 
-extern "C" closure builtin_function_ejson_inumber(OperationArgs& Args)
+extern "C" closure value_function_ejson_inumber(const ValueArgs& args)
 {
-    auto j = Args.evaluate_slot_to_value(0).as_int();
+    auto j = args.value(0).as_int();
     return json_node(2, R::Int(j));
 }
 
-extern "C" closure builtin_function_ejson_fnumber(OperationArgs& Args)
+extern "C" closure value_function_ejson_fnumber(const ValueArgs& args)
 {
-    auto j = Args.evaluate_slot_to_value(0).as_double();
+    auto j = args.value(0).as_double();
     return json_node(3, R::Double(j));
 }
 
-extern "C" closure builtin_function_ejson_bool(OperationArgs& Args)
+extern "C" closure value_function_ejson_bool(const ValueArgs& args)
 {
-    auto j = Args.evaluate_slot_to_value(0);
-    return json_node(4, std::move(j));
+    return json_node(4, args.value(0));
 }
 
-extern "C" closure builtin_function_ejson_string(OperationArgs& Args)
+extern "C" closure value_function_ejson_string(const ValueArgs& args)
 {
-    auto j = Args.evaluate_slot_to_value(0).as_string();
+    auto j = args.value(0).as_string();
     return json_node(5, R::String(j));
 }
 
-extern "C" closure builtin_function_ejson_null(OperationArgs&)
+extern "C" closure value_function_ejson_null(const ValueArgs&)
 {
     return json_node(6, R::Int(0));
 }
 
-extern "C" closure builtin_function_cjson_to_bytestring(OperationArgs& Args)
+extern "C" closure value_function_cjson_to_bytestring(const ValueArgs& args)
 {
     // Serialize no long works with classes DERIVED from json::value.
-    json::value j = Args.evaluate_slot_to_value(0).as_<Box<json::value>>();
+    json::value j = args.value(0).as_<Box<json::value>>();
     return json::serialize(j,{.allow_infinity_and_nan=true});
 }
 
 // Assemble the fixed physical MCON record used by scalar TSV loggers.
-extern "C" closure builtin_function_makeScalarLogRecord(OperationArgs& Args)
+extern "C" closure value_function_makeScalarLogRecord(const ValueArgs& args)
 {
-    auto iteration = Args.evaluate_slot_to_value(0).as_int();
-    auto statistics_arg = Args.evaluate_slot_to_value(1);
-    auto parameters_arg = Args.evaluate_slot_to_value(2);
+    auto iteration = args.value(0).as_int();
+    const auto& statistics_arg = args.value(1);
+    const auto& parameters_arg = args.value(2);
 
     json::object record;
     record["iter"] = iteration;
@@ -184,14 +182,14 @@ extern "C" closure builtin_function_makeScalarLogRecord(OperationArgs& Args)
     return (const Object&)result;
 }
 
-extern "C" closure builtin_function_tsvHeaderAndMapping(OperationArgs& Args)
+extern "C" closure value_function_tsvHeaderAndMapping(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     vector<string> firstFields;
     for(auto& e: arg0.as_<R::RVector>())
 	firstFields.push_back(e.as_string());
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     auto& sample = arg1.as_<Box<json::value>>().as_object();
 
     vector<string> out_fields = MCON::tsv_fields(firstFields, sample, true);
@@ -211,12 +209,12 @@ extern "C" closure builtin_function_tsvHeaderAndMapping(OperationArgs& Args)
                                      R::ObjectValue(mapping)));
 }
 
-extern "C" closure builtin_function_getTsvLine(OperationArgs& Args)
+extern "C" closure value_function_getTsvLine(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& mapping = arg0.as_<Box<std::map<string,int>>>();
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     auto& sample = arg1.as_<Box<json::value>>().as_object();
 
     auto sample2 = MCON::atomize(MCON::unnest(sample), true);

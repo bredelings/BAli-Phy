@@ -14,20 +14,20 @@ data EJSON
 
 instance RuntimeValue EJSON
 
-foreign import bpcall "Foreign:c_json" builtin_c_json :: EJSON -> CJSON
+foreign import vcall @U "Foreign:c_json" builtin_c_json :: EJSON -> CJSON
 
 toCJSON :: ToJSON v => v -> CJSON
 toCJSON = builtin_c_json . deep_eval_json . toJSON
 
-foreign import bpcall "Foreign:" ejson_array   :: EVector EJSON -> EJSON
-foreign import bpcall "Foreign:" ejson_object  :: EVector (EPair CPPString EJSON) -> EJSON
-foreign import bpcall "Foreign:" ejson_inumber :: Int -> EJSON
-foreign import bpcall "Foreign:" ejson_fnumber :: Double -> EJSON
-foreign import bpcall "Foreign:" ejson_string  :: CPPString -> EJSON
-foreign import bpcall "Foreign:" ejson_bool    :: Bool -> EJSON
-foreign import bpcall "Foreign:" ejson_null    :: EJSON
+foreign import vcall @U "Foreign:" ejson_array   :: EVector EJSON -> EJSON
+foreign import vcall @U "Foreign:" ejson_object  :: EVector (EPair CPPString EJSON) -> EJSON
+foreign import vcall @U "Foreign:" ejson_inumber :: Int -> EJSON
+foreign import vcall @U "Foreign:" ejson_fnumber :: Double -> EJSON
+foreign import vcall @U "Foreign:" ejson_string  :: CPPString -> EJSON
+foreign import vcall @U "Foreign:" ejson_bool    :: Bool -> EJSON
+foreign import vcall @R "Foreign:" ejson_null    :: EJSON
 
-foreign import bpcall "Foreign:" cjson_to_bytestring :: CJSON -> CPPString
+foreign import vcall @U "Foreign:" cjson_to_bytestring :: CJSON -> CPPString
 
 cjsonToText :: CJSON -> Text
 cjsonToText = T.fromCppString . cjson_to_bytestring
