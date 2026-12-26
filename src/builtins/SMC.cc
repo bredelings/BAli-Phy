@@ -1898,20 +1898,20 @@ matrix<log_double_t> emission_pr(const vector<int>& K, const R::RVector& reads, 
 // FIXME -- should we really be taking a context index here?
 // FIXME -- how are we going to call this from the proposal function?
 
-extern "C" closure builtin_function_emission_pr_for_reads01(OperationArgs& Args)
+extern "C" closure value_function_emission_pr_for_reads01(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
+    assert(not args.evaluate_changeables());
 
-    auto evaluate_slot = [&](context_ref& C, int slot) -> const Runtime::Exp& {return C.evaluate_reg(Args.reg_for_slot(slot));};
+    auto evaluate_slot = [&](context_ref& C, int slot) -> const Runtime::Exp& {return C.evaluate_reg(args.reg_for_slot(slot));};
 
-    reg_heap& M = Args.memory();
+    reg_heap& M = args.memory();
 
     // 0. context index = int
-    int context_index = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int context_index = args.value(0).as_cpp_int();
     context_ref C0(M,context_index);
 
     // 1. Get haplotype indices
-    context_ptr hap_indices(C0, Args.reg_for_slot(1));
+    context_ptr hap_indices(C0, args.reg_for_slot(1));
     vector<int> K = (vector<int>) hap_indices.list_to_vector();
 
     // 2. reads = R::RVector (RPair Int Int)
@@ -1919,7 +1919,7 @@ extern "C" closure builtin_function_emission_pr_for_reads01(OperationArgs& Args)
     auto& reads = arg2.as_<R::RVector>();
 
     // 3. haplotypes = R::RVector (R::RVector Int)
-    context_ptr haplotypes_ptr(C0, Args.reg_for_slot(3));
+    context_ptr haplotypes_ptr(C0, args.reg_for_slot(3));
     R::RVector haplotypes = haplotypes_ptr.list_to_vector();
 
     // 4. weights = R::RVector Double
@@ -2023,20 +2023,20 @@ int get_state_from_haplotypes(const R::RVector& haplotypes, const vector<int>& K
 
 // Therefore, we need(x[i], x[j], h[i], h[j], i, j, plaf, reads, h, w, error_rate, c)
 
-extern "C" closure builtin_function_propose_haplotypes_from_plaf(OperationArgs& Args)
+extern "C" closure value_function_propose_haplotypes_from_plaf(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
+    assert(not args.evaluate_changeables());
 
-    auto evaluate_slot = [&](context_ref& C, int slot) -> const Runtime::Exp& {return C.evaluate_reg(Args.reg_for_slot(slot));};
+    auto evaluate_slot = [&](context_ref& C, int slot) -> const Runtime::Exp& {return C.evaluate_reg(args.reg_for_slot(slot));};
 
-    reg_heap& M = Args.memory();
+    reg_heap& M = args.memory();
 
     // 0. context index = int
-    int context_index = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int context_index = args.value(0).as_cpp_int();
     context_ref C(M,context_index);
 
     // 1. Get haplotype indices
-    context_ptr hap_indices(C, Args.reg_for_slot(1));
+    context_ptr hap_indices(C, args.reg_for_slot(1));
     vector<int> K = (vector<int>) hap_indices.list_to_vector();
 
     int N = K.size();
@@ -2046,7 +2046,7 @@ extern "C" closure builtin_function_propose_haplotypes_from_plaf(OperationArgs& 
     // 2. Get h[i]
     vector<int> haplotype_regs(N);
 
-    context_ptr haplotypes_ptr(C, Args.reg_for_slot(2));
+    context_ptr haplotypes_ptr(C, args.reg_for_slot(2));
     for(int i=0; i<N; i++)
     {
         if (auto haplotype_mod = haplotypes_ptr.list_element(K[i]).modifiable())
@@ -2126,20 +2126,20 @@ extern "C" closure builtin_function_propose_haplotypes_from_plaf(OperationArgs& 
 
 // Therefore, we need(x[i], x[j], h[i], h[j], i, j, plaf, reads, h, w, error_rate, c)
 
-extern "C" closure builtin_function_propose_weights_and_haplotypes_from_plaf(OperationArgs& Args)
+extern "C" closure value_function_propose_weights_and_haplotypes_from_plaf(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
+    assert(not args.evaluate_changeables());
 
-    auto evaluate_slot = [&](context_ref& C, int slot) -> const Runtime::Exp& {return C.evaluate_reg(Args.reg_for_slot(slot));};
+    auto evaluate_slot = [&](context_ref& C, int slot) -> const Runtime::Exp& {return C.evaluate_reg(args.reg_for_slot(slot));};
 
-    reg_heap& M = Args.memory();
+    reg_heap& M = args.memory();
 
     // 0. context index = int
-    int context_index = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int context_index = args.value(0).as_cpp_int();
     context_ref C0(M,context_index);
 
     // 1. Get haplotype indices
-    context_ptr hap_indices(C0, Args.reg_for_slot(1));
+    context_ptr hap_indices(C0, args.reg_for_slot(1));
     vector<int> K = (vector<int>) hap_indices.list_to_vector();
 
     int N = K.size();
@@ -2149,7 +2149,7 @@ extern "C" closure builtin_function_propose_weights_and_haplotypes_from_plaf(Ope
     // 2. Get x[i]
     vector<int> titre_regs(N);
 
-    context_ptr titres_ptr(C0, Args.reg_for_slot(2));
+    context_ptr titres_ptr(C0, args.reg_for_slot(2));
 
     for(int i=0; i<N; i++)
     {
@@ -2162,7 +2162,7 @@ extern "C" closure builtin_function_propose_weights_and_haplotypes_from_plaf(Ope
     // 3. Get h[i]
     vector<int> haplotype_regs(N);
 
-    context_ptr haplotypes_ptr(C0, Args.reg_for_slot(3));
+    context_ptr haplotypes_ptr(C0, args.reg_for_slot(3));
     for(int i=0; i<N; i++)
     {
         if (auto haplotype_mod = haplotypes_ptr.list_element(K[i]).modifiable())
@@ -2588,26 +2588,26 @@ log_double_t resample_haps_from_panel(context_ref& C,
 
 // Therefore, we need(indices, haplotypes, panel, switch_rate, miscopy_prob, reads, w, error_rate, c)
 
-extern "C" closure builtin_function_resample_haplotypes_from_panel(OperationArgs& Args)
+extern "C" closure value_function_resample_haplotypes_from_panel(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
+    assert(not args.evaluate_changeables());
 
-    auto evaluate_slot = [&](context_ref& C, int slot) -> const Runtime::Exp& {return C.evaluate_reg(Args.reg_for_slot(slot));};
+    auto evaluate_slot = [&](context_ref& C, int slot) -> const Runtime::Exp& {return C.evaluate_reg(args.reg_for_slot(slot));};
 
-    reg_heap& M = Args.memory();
+    reg_heap& M = args.memory();
 
     // 0. context index = int
-    int context_index = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int context_index = args.value(0).as_cpp_int();
     context_ref C(M,context_index);
 
     // 1. Get haplotype indices ([])
-    context_ptr hap_indices(C, Args.reg_for_slot(1));
+    context_ptr hap_indices(C, args.reg_for_slot(1));
     vector<int> K = (vector<int>) hap_indices.list_to_vector();
 
     // 2. Get haplotypes ([])
     vector<int> haplotype_regs(K.size());
 
-    context_ptr haplotypes_ptr(C, Args.reg_for_slot(2));
+    context_ptr haplotypes_ptr(C, args.reg_for_slot(2));
     for(int i=0; i<K.size(); i++)
     {
         if (auto haplotype_mod = haplotypes_ptr.list_element(K[i]).modifiable())
@@ -2619,7 +2619,7 @@ extern "C" closure builtin_function_resample_haplotypes_from_panel(OperationArgs
     R::RVector haplotypes = haplotypes_ptr.list_to_vector();
 
     // 3. Get panel ([])
-    context_ptr panel_ptr(C, Args.reg_for_slot(3));
+    context_ptr panel_ptr(C, args.reg_for_slot(3));
     R::RVector panel = panel_ptr.list_to_vector();
 
     // 4. Get sites (R::RVector)
@@ -2658,20 +2658,20 @@ extern "C" closure builtin_function_resample_haplotypes_from_panel(OperationArgs
 }
 
 
-extern "C" closure builtin_function_resample_weights_and_haplotypes_from_panel(OperationArgs& Args)
+extern "C" closure value_function_resample_weights_and_haplotypes_from_panel(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
+    assert(not args.evaluate_changeables());
 
-    auto evaluate_slot = [&](context_ref& C, int slot) -> const Runtime::Exp& {return C.evaluate_reg(Args.reg_for_slot(slot));};
+    auto evaluate_slot = [&](context_ref& C, int slot) -> const Runtime::Exp& {return C.evaluate_reg(args.reg_for_slot(slot));};
 
-    reg_heap& M = Args.memory();
+    reg_heap& M = args.memory();
 
     // 0. context index = int
-    int context_index = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int context_index = args.value(0).as_cpp_int();
     context_ref C0(M,context_index);
 
     // 1. Get haplotype indices
-    context_ptr hap_indices(C0, Args.reg_for_slot(1));
+    context_ptr hap_indices(C0, args.reg_for_slot(1));
     vector<int> K = (vector<int>) hap_indices.list_to_vector();
 
     int N = K.size();
@@ -2679,7 +2679,7 @@ extern "C" closure builtin_function_resample_weights_and_haplotypes_from_panel(O
     // 2. Get x[i]
     vector<int> titre_regs(N);
 
-    context_ptr titres_ptr(C0, Args.reg_for_slot(2));
+    context_ptr titres_ptr(C0, args.reg_for_slot(2));
 
     for(int i=0; i<N; i++)
     {
@@ -2692,7 +2692,7 @@ extern "C" closure builtin_function_resample_weights_and_haplotypes_from_panel(O
     // 3. Get h[i]
     vector<int> haplotype_regs(N);
 
-    context_ptr haplotypes_ptr(C0, Args.reg_for_slot(3));
+    context_ptr haplotypes_ptr(C0, args.reg_for_slot(3));
     for(int i=0; i<N; i++)
     {
         if (auto haplotype_mod = haplotypes_ptr.list_element(K[i]).modifiable())
@@ -2704,11 +2704,11 @@ extern "C" closure builtin_function_resample_weights_and_haplotypes_from_panel(O
     R::RVector haplotypes = haplotypes_ptr.list_to_vector();
 
     // 4. Get panel ([])
-    context_ptr panel_ptr(C0, Args.reg_for_slot(4));
+    context_ptr panel_ptr(C0, args.reg_for_slot(4));
     R::RVector panel = panel_ptr.list_to_vector();
 
     // 5. Get sites (R::RVector)
-    context_ptr sites_ptr(C0, Args.reg_for_slot(5));
+    context_ptr sites_ptr(C0, args.reg_for_slot(5));
     R::RVector sites = sites_ptr.list_to_vector();
 
     // 6. Get switching rate
