@@ -208,7 +208,7 @@ Core::Decls<> graph_normalize(FreshVarSource& source, Core::Decls<> decls)
     return decls;
 }
 
-// A case with a single wildcard forces its scrutinee without inspecting its value.
+// Both normalization and block insertion distinguish sequencing from a match on the value.
 static bool is_seq(const Core::Case<>& c)
 {
     return c.alts.size() == 1 and c.alts.front().pat.is_wildcard_pat();
@@ -306,6 +306,38 @@ Core::Exp<> graph_normalize(FreshVarSource& source, const Core::Exp<>& E)
         std::abort();
 }
 
+// Graph normalization has already lifted the operands of APPLY and constructor fields
+// into variables. Only expressions at reduction boundaries receive blocks. In particular,
+// an e-op inside a scrutinee or another e-op still belongs to the enclosing reduction.
+static void insert_use_force_blocks(FreshVarSource& source, Core::Exp<>& E)
+{
+    if (auto lambda = E.to_lambda_modify())
+        insert_use_force_blocks(source, lambda->body);
+    else if (auto let = E.to_let_modify())
+    {
+        if (auto nonrec = std::get_if<Core::NonRec<>>(&let->bind))
+            insert_use_force_blocks(source, nonrec->decl.body);
+        else
+            for (auto& [_, rhs]: std::get<Core::Rec<>>(let->bind).decls)
+                insert_use_force_blocks(source, rhs);
+        insert_use_force_blocks(source, let->body);
+    }
+    else if (auto c = E.to_case_modify())
+    {
+        for (auto& alt: c->alts)
+            insert_use_force_blocks(source, alt.body);
+        if (not c->object.to_var()) return;
+
+        // A wildcard sequences the scrutinee without depending on its value. Keeping the
+        // CASE returns the trimmed alternative before any operation in it can run.
+        auto mode = is_seq(*c) ? use_force_mode::force : use_force_mode::use;
+        auto v = source.get_fresh_core_var("scrutinee");
+        auto input = c->object;
+        c->object = v;
+        E = Core::UseForceBlock<>{{{mode, input}}, Core::Lambda<>{v, E}};
+    }
+}
+
 // Deleted: Fun_normalize( ).  Perhaps reintroduce later.
 // Translate from language Basic to language Fun by introducing letrec expressions.  (arguments are already vars)
 // See "From Natural Semantics to C: A Formal Derivation of two STG machines."
@@ -314,6 +346,7 @@ Core::Exp<> graph_normalize(FreshVarSource& source, const Core::Exp<>& E)
 Runtime::Exp prepare_for_translation(FreshVarSource& source, const Core::Exp<>& E)
 {
     auto E2 = graph_normalize(source, E);
+    insert_use_force_blocks(source, E2);
     auto R = indexify(E2);
     Runtime::check_invariants(R);
     return R;
