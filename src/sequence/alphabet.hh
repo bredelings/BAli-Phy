@@ -176,9 +176,9 @@ class Nucleotides: public alphabet {
 public:
     using alphabet::lookup;
 
-    virtual Nucleotides* clone() const=0;
+    Nucleotides* clone() const override = 0;
 
-    virtual std::string letter_name() const {return "nucleotide";};
+    std::string letter_name() const override {return "nucleotide";};
 
     /// Is the letter a purine?
     bool purine(int i) const {return i==A() or i==G();}
@@ -243,9 +243,9 @@ protected:
 public:
     using alphabet::lookup;
 
-    virtual std::string letter_name() const {return "amino acid";};
+    std::string letter_name() const override {return "amino acid";};
 
-    virtual AminoAcids* clone() const {return new AminoAcids(*this);}
+    AminoAcids* clone() const override {return new AminoAcids(*this);}
 
     bool is_stop(int i) const;
 

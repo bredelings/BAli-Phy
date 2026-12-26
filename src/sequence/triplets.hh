@@ -21,9 +21,9 @@ protected:
 public:
     using alphabet::lookup;
 
-    virtual Triplets* clone() const {return new Triplets(*this);}
+    Triplets* clone() const override {return new Triplets(*this);}
 
-    virtual std::string letter_name() const {return "triplet";};
+    std::string letter_name() const override {return "triplet";};
 
     /// The alphabet of nucleotides that we construct triplets from
     const Nucleotides& getNucleotides() const {return *N;}
@@ -34,7 +34,7 @@ public:
     /// Return the exact triplet state made from three exact nucleotide states, if present.
     std::optional<int> get_triplet(int n1, int n2, int n3) const;
 
-    std::valarray<double> get_frequencies_from_counts(const std::valarray<double>&,double=1.0) const;
+    std::valarray<double> get_frequencies_from_counts(const std::valarray<double>&,double=1.0) const override;
 
     std::optional<bitmask_t> mask_for_symbol(const std::string& symbol) const override;
 
