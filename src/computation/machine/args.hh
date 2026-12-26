@@ -86,12 +86,6 @@ public:
 
     int reg_for_slot(int slot) const;
 
-    // APPLY binds a function argument to its register without evaluating it.
-    int reg_for_function_arg(int i) const
-    {
-        return reg_for_ref(current_environment(), current_expression().function_arg(i));
-    }
-
     // evaluating a changeable-or-forcing reg unchangeably will return the
     // reg instead of throwing a no_context() exception.
     int evaluate_reg_unchangeable(int r);

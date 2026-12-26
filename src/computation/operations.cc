@@ -62,9 +62,9 @@ using boost::dynamic_pointer_cast;
 */
 
 // Peel as many lambdas as the application supplies arguments for. The arguments stay lazy.
-// Return the number consumed so an overapplication can defer the remaining arguments.
-static int bind_function_args(closure& C, const Runtime::Exp& app, const closure::Env_t& env)
+closure apply_op(OperationArgs& args, const closure& function, const Runtime::Exp& app, const auto& env)
 {
+    closure C = function;
     int n_args_given = app.num_function_args();
     assert(C.has_code());
     assert(n_args_given >= 1);
@@ -83,41 +83,30 @@ static int bind_function_args(closure& C, const Runtime::Exp& app, const closure
         throw myexception()<<"Trying to apply non-lambda '"<<C.get_code()<<"'";
 
     C.set_code(*body);
-    return n_args_applied;
+    if (n_args_applied == n_args_given)
+        return C;
+
+    // Finish reading the borrowed environment before allocation can move it. The new
+    // APPLY will observe the intermediate function when the interpreter enters it.
+    int remaining = n_args_given - n_args_applied;
+    closure::Env_t refs = {0};
+    vector<Runtime::Exp> arguments;
+    for (int i = n_args_applied; i < n_args_given; ++i)
+    {
+        refs.push_back(reg_for_ref(env, app.function_arg(i)));
+        arguments.push_back(Runtime::IndexVar(n_args_given - i - 1));
+    }
+    refs[0] = args.allocate(std::move(C));
+    return {Runtime::apply(Runtime::IndexVar(remaining), std::move(arguments)), std::move(refs)};
 }
 
-// An application may supply more arguments than the function accepts.
+// Evaluate the function first, then borrow the application from the current register.
 closure apply_op(OperationArgs& Args)
 {
-    int n_args_given = Args.current_expression().num_function_args();
-    auto head_reg = Args.reg_for_code(Args.current_expression().function_head());
-    assert(head_reg);
-    closure C = Args.evaluate_reg_to_closure(*head_reg);
-    int n_args_applied = bind_function_args(C, Args.current_expression(), Args.current_environment());
-
-    // 1. We can apply all the args
-    if (n_args_given == n_args_applied)
-	return C;
-
-    // 2. We can only apply some of the args
-    else
-    {
-	int new_head_ref = Args.allocate(std::move(C));
-	closure::Env_t Env = {new_head_ref};
-	for(int i=n_args_applied;i<n_args_given;i++)
-	{
-	    int arg = Args.reg_for_function_arg(i);
-	    Env.push_back(arg);
-	}
-
-        vector<Runtime::Exp> runtime_args;
-        for(int i=n_args_applied;i<n_args_given;i++)
-            runtime_args.push_back(Runtime::IndexVar(n_args_given - i - 1));
-
-        return closure(Runtime::apply(Runtime::IndexVar(n_args_given - n_args_applied),
-                                      std::move(runtime_args)),
-                       Env);
-    }
+    auto head = Args.reg_for_code(Args.current_expression().function_head());
+    assert(head);
+    const auto& function = Args.evaluate_reg_to_closure(*head);
+    return apply_op(Args, function, Args.current_expression(), Args.current_environment());
 }
 
 static const Runtime::ConstructorTag* constructor_value(const Runtime::Exp& E)
@@ -157,10 +146,19 @@ namespace
     };
 }
 
+bool is_seq(const Runtime::Case& C)
+{
+    return C.alts.size() == 1 and std::holds_alternative<Runtime::WildcardPattern>(C.alts[0].pattern);
+}
+
 // Pattern-matchable constructor fields already refer to registers. Matching therefore
 // allocates no machine registers and can borrow the evaluated scrutinee throughout.
-static closure alts_op(const closure::Env_t& env, const closure& object, const Runtime::Case& runtime_case)
+closure alts_op(const auto& env, const closure& object, const Runtime::Case& runtime_case)
 {
+    // A wildcard also accepts functions. A block has already performed the FORCE.
+    if (is_seq(runtime_case))
+        return get_trimmed(runtime_case.alts[0].body, env);
+
 #ifndef NDEBUG
     if (object.get_code().to<Runtime::Lambda>())
 	throw myexception()<<"Case argument is a lambda in '"<<Runtime::print(Runtime::Exp(runtime_case))<<"'";
@@ -187,10 +185,11 @@ static closure alts_op(const closure::Env_t& env, const closure& object, const R
 #endif
 }
 
-bool is_seq(const Runtime::Case& C)
-{
-    return C.alts.size() == 1 and std::holds_alternative<Runtime::WildcardPattern>(C.alts[0].pattern);
-}
+// The block interpreter borrows the original environment and the results on the root stack.
+// Ordinary CASE and APPLY instantiate the same functions here with closure::Env_t.
+using BlockEnvironment = ExtendedEnvironment<std::span<const int>, std::span<const int>>;
+template closure apply_op(OperationArgs&, const closure&, const Runtime::Exp&, const BlockEnvironment&);
+template closure alts_op(const BlockEnvironment&, const closure&, const Runtime::Case&);
 
 // Should we do this transformation before runtime?
 closure seq_op(OperationArgs& Args, const Runtime::ExpPtr<Runtime::Case>& runtime_case)

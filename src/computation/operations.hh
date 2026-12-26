@@ -1,13 +1,14 @@
 #ifndef OPERATIONS_H
 #define OPERATIONS_H
 
+#include "closure.hh"
 #include "operation.hh"
 
 class OperationArgs;
 
-// In general, these operations simply ask for the value of each input
-// from the OperationArgs object.  They therefore need have no knowledge of
-// how these values are arrived at.
+// CASE and APPLY can use the results of a block or the current closure's environment.
+closure apply_op(OperationArgs&, const closure&, const Runtime::Exp&, const auto&);
+closure alts_op(const auto&, const closure&, const Runtime::Case&);
 
 closure apply_op(OperationArgs&);
 
