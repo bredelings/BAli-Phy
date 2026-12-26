@@ -1,64 +1,41 @@
 % Adding a C++ function
 
-To add a "builtin" C++ operation to bali-phy's Haskell code, you need to do two things:
-1. *write* the code for function in a C++ file.
-2. *declare* the C++ builtin function in a Haskell module.
-The second step is necessary to make the C++ function visible in Haskell.
+A builtin is a C++ operation declared in a Haskell module. The declaration specifies which
+arguments the interpreter evaluates and which values the result depends on.
 
 ## Declaring a C++ builtin in Haskell
 
-Use `bpcall` when the C++ function decides which arguments to evaluate. If the demands are
-fixed, [`vcall`](#declaring-which-arguments-to-evaluate) lets the interpreter evaluate them first.
-
-A `bpcall` declaration has the form
-
-``` Haskell
-foreign import bpcall "module_name:cpp_func_name" haskell_name :: Type
-```
-
-For example, the Haskell function `poisson_density` is declared with the following line from [haskell/Probability/Distribution/Poisson.hs](https://github.com/bredelings/BAli-Phy/blob/master/haskell/Probability/Distribution/Poisson.hs):
+A `vcall` declaration tells the interpreter [which arguments to evaluate](#declaring-which-arguments-to-evaluate)
+before calling C++. For example, [Poisson.hs](../../haskell/Probability/Distribution/Poisson.hs)
+declares the Poisson density as
 
 ``` Haskell
-foreign import bpcall "Distribution:" poisson_density :: Double -> Int -> Log Double
+foreign import vcall @U "Distribution:" poisson_density :: Double -> Int -> Log Double
 ```
 
-The quoted string gives the module and symbol name. An empty symbol after the colon uses
-the Haskell name.
-Since this function is in the module "Distribution", its source code goes in [src/builtins/Distribution.cc](https://github.com/bredelings/BAli-Phy/blob/master/src/builtins/Distribution.cc).
+Here `@U` means that the density uses the values of both arguments. The quoted string gives the
+module and symbol name. An empty symbol after the colon uses the Haskell name, here `poisson_density`.
 
-The C++ function name is obtained by adding `builtin_function_` in front of `poisson_density`.
-So the C++ function will be called `builtin_function_poisson_density`.
+## Writing a `vcall` builtin in C++
 
-The rest of the declaration specifies the Haskell name (`poisson_density`) and the type
-(`Double -> Int -> Log Double`).
-
-## Writing a `bpcall` builtin in C++
-
-The C++ function for a `bpcall` builtin must be defined in one of the C++ files in the [src/builtins](https://github.com/bredelings/BAli-Phy/blob/master/src/builtins) directory, and the function name must begin with `builtin_function_`.  The function must also be declared `extern "C"` (to avoid name mangling).
-
-For example, the poisson density function is written in [src/builtins/Distribution.cc](https://github.com/bredelings/BAli-Phy/blob/master/src/builtins/Distribution.cc) as follows:
+In the corresponding module under [src/builtins](../../src/builtins), include
+`computation/machine/value-args.hh` and prefix the symbol name with `value_function_`.
+Declare the function `extern "C"` to avoid name mangling. For example,
+[Distribution.cc](../../src/builtins/Distribution.cc) defines
 
 ``` C++
-extern "C" closure builtin_function_poisson_density(OperationArgs& Args)
+extern "C" closure value_function_poisson_density(const ValueArgs& args)
 {
-    double mu = Args.evaluate_slot_to_value(0).as_double();
-    auto n = Args.evaluate_slot_to_value(1).as_int();
-  
+    double mu = args.value(0).as_double();
+    auto n = args.value(1).as_int();
+
     return { poisson_pdf(mu,n) };
 }
 ```
 
-Input:
-
-* The function takes a single `OperationArgs& Args` argument.
-* The `n`th argument is fetched by calling `Args.evaluate_slot_to_value(n)`, and is of type `Runtime::Exp`.
-* The `Runtime::Exp` can be converted to `int`, `double`, or `log_double_t` using the methods `.as_int()`, `.as_double()` and `.as_log_double()`.
-
-Output:
-
-* The function returns a `closure` object ([src/computation/closure.hh](https://github.com/bredelings/BAli-Phy/blob/master/src/computation/closure.hh))
-* A closure can be created from a `double`, `int`, or `log_double_t`. Here an explicit conversion is
-  invoked by surrounding a `log_double_t` with curly braces.
+`args.value(i)` gives the `Runtime::Exp` for an evaluated argument. Read a number with
+`.as_int()`, `.as_double()` or `.as_log_double()`. The function returns a `closure`.
+Here the braces construct a closure from the `log_double_t` returned by `poisson_pdf`.
 
 ## Declaring which arguments to evaluate
 
@@ -80,16 +57,17 @@ Both `U` and `F` supply a value through `args.value(i)`. Slots start at zero and
 an `IO` action. For instance, [normal sampling](distribution.md#c-sample) uses `@F` so changes to
 the distribution parameters do not trigger a new draw.
 
-Include `computation/machine/value-args.hh` and use the prefix `value_function_` for the C++ symbol.
-The declaration above calls
+A `trcall` declaration can also specify modes. These apply to the arguments after the generated
+Haskell wrapper has translated them. For example, [Multinomial.hs](../../haskell/Probability/Distribution/Multinomial.hs)
+uses `RURRR` for three Haskell arguments because the last one, an unboxed vector, supplies three
+slots for its offset, length and underlying storage.
 
-``` C++
-extern "C" closure value_function_findWithDefault(const ValueArgs& args);
-```
+If the builtin allocates a machine register, the register pool may move. Read any borrowed
+values again through `args` after an allocation.
 
-The C++ function borrows the values until it returns. It cannot use `ValueArgs` to evaluate another
-register or allocate a machine register. The declaration and the C++ function must agree on which
-slots supply values and which supply references.
+When the choice of arguments depends on a value, make that choice in Haskell or return a
+closure for the interpreter to evaluate. For example, [IntMap.cc](../../src/builtins/IntMap.cc)
+selects the registers for a set of keys and returns a USE block to evaluate their contents.
 
 # Types
 
@@ -101,7 +79,7 @@ FFI boundary as a `Runtime::Double`; converting a runtime value with `.as_log_do
 C++ `log_double_t` view.
 
 ## `Object`
-All C++ objects are accessed from Haskell inherit from this type.
+C++ objects exposed to Haskell as object pointers inherit from this type.
 
 ## `Runtime::Exp`
 A runtime expression value is represented by the variant AST in [src/computation/runtime/ast.hh](https://github.com/bredelings/BAli-Phy/blob/master/src/computation/runtime/ast.hh).

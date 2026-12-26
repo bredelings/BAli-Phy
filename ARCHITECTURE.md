@@ -37,13 +37,14 @@ For alignment runs, it also creates the output directory, records run metadata, 
 
 BAli-Phy does not use GHC. It ships its own Haskell-like standard library in `haskell/` and compiles/interprets it through `src/computation/`.
 
-C++ functions are exposed to this language using declarations like:
+A [builtin declaration](doc/developer/builtin.md) specifies how to call a C++ function. For example,
 
 ```haskell
-foreign import bpcall "module_name:cpp_func_name" haskell_name :: Type
+foreign import vcall @U "Distribution:" poisson_density :: Double -> Int -> Log Double
 ```
 
-The implementation lives in a corresponding C++ builtin module under `src/builtins/`, with exported C functions named with the `builtin_function_` prefix.
+The interpreter evaluates both arguments before calling `value_function_poisson_density`
+in `src/builtins/Distribution.cc`.
 
 Command-line-visible models and functions are registered through JSON files under `bindings/`. These bindings describe the CLI name, Haskell call expression, imports, result type, constraints, arguments, defaults, citations, and descriptions.
 
