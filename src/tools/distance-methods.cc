@@ -406,32 +406,6 @@ Matrix C(const Matrix& M) {
     return I;
 }
 
-double sum_1(const Matrix& D, int x)
-{
-    int N = D.size1();
-    assert(N = D.size2());
-
-    double total = 0;
-
-    for(int i=0;i<N;i++)
-        total += D(i,x);
-
-    return total;
-}
-
-double sum_2(const Matrix& D, int x)
-{
-    int N = D.size1();
-    assert(N = D.size2());
-
-    double total = 0;
-
-    for(int i=0;i<N;i++)
-        total += D(x,i);
-
-    return total;
-}
-
 std::pair<int,int> arg_min_dist(const Matrix& D)
 {
     assert(D.size1() >= 2);
