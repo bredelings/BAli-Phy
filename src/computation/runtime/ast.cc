@@ -434,7 +434,10 @@ namespace Runtime
                 std::string text;
                 for (const auto& [mode, input]: e.inputs)
                     text += (mode == use_force_mode::use ? "use " : "force ") + print(input) + " ";
-                return text + "(" + print(e.continuation) + ")";
+                text += "(";
+                for (int i = 0; i < e.inputs.size(); i++)
+                    text += "\\ -> ";
+                return text + print(e.body) + ")";
             }
             else if constexpr (std::is_same_v<T, FunctionApp>)
             {
@@ -583,13 +586,12 @@ namespace Runtime
             else if constexpr (std::is_same_v<T, UseForceBlock>)
             {
                 assert(not e.inputs.empty());
-                assert(peel_lambdas(e.continuation, e.inputs.size()));
                 for (const auto& [_, input]: e.inputs)
                 {
                     assert(input.template to<IndexVar>() or input.template to<GlobalVar>() or input.template to<RegRef>());
                     check_invariants(input);
                 }
-                check_invariants(e.continuation);
+                check_invariants(e.body);
             }
             else if constexpr (std::is_same_v<T, FunctionApp> or
                                std::is_same_v<T, ConstructorApp> or

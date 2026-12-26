@@ -172,7 +172,19 @@ Runtime::Exp indexify(const Core::Exp<>& E, vector<Core::Var<>>& variables)
         result.inputs.reserve(block->inputs.size());
         for (const auto& [mode, input]: block->inputs)
             result.inputs.emplace_back(mode, indexify(input, variables));
-        result.continuation = indexify(block->continuation, variables);
+
+        // The block binds one result per input. Any further lambdas belong to the result.
+        auto outer_size = variables.size();
+        const auto* body = &block->continuation;
+        for (int i = 0; i < block->inputs.size(); i++)
+        {
+            auto lambda = body->to_lambda();
+            assert(lambda);
+            variables.push_back(lambda->x);
+            body = &lambda->body;
+        }
+        result.body = indexify(*body, variables);
+        variables.resize(outer_size);
         return result;
     }
     else if (auto B = E.to_builtinOp())
@@ -411,7 +423,17 @@ Core::Exp<> deindexify(const Runtime::Exp& E, vector<Core::Var<>>& variables)
         Core::UseForceBlock<> result;
         for (const auto& [mode, input]: block->inputs)
             result.inputs.emplace_back(mode, deindexify(input, variables));
-        result.continuation = deindexify(block->continuation, variables);
+
+        // Restore the implicit binders as Core lambdas, innermost first.
+        auto outer_size = variables.size();
+        for (int i = 0; i < block->inputs.size(); i++)
+            variables.push_back(fresh_core_binder(variables));
+        result.continuation = deindexify(block->body, variables);
+        while (variables.size() > outer_size)
+        {
+            result.continuation = Core::Lambda<>{variables.back(), std::move(result.continuation)};
+            variables.pop_back();
+        }
         return result;
     }
     else if (auto e = E.to<Runtime::OperationApp>())

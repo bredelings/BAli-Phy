@@ -335,18 +335,16 @@ namespace
         // Each operand refers to the original environment. A nested demand can move the
         // register pool and GC can redirect entries there. Only keep WHNF registers between
         // demands. They cannot be bypassed as indirections and the stack keeps them live.
-        const R::Exp* body = &block.continuation;
         for (const auto& [mode, input]: block.inputs)
         {
             int r = reg_for_ref(Args.current_environment(), input);
             int value = mode == use_force_mode::use ? Args.evaluate_reg_use(r) : Args.evaluate_reg_force(r);
             roots.add(value);
-            body = &body->as<R::Lambda>().body;
         }
 
         // The block owns the body and the stack already contains the bindings in order.
         const auto bindings = roots.registers();
-        const auto& code = *body;
+        const auto& code = block.body;
         const auto& M = Args.memory();
         const auto env = extend(Args.current_environment(), bindings);
 

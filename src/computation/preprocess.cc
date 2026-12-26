@@ -82,7 +82,7 @@ namespace Runtime
                 auto block = e;
                 for (auto& [_, input]: block.inputs)
                     input = untranslate_vars(input, ids);
-                block.continuation = untranslate_vars(e.continuation, ids);
+                block.body = untranslate_vars(e.body, ids);
                 return block;
             }
             else if constexpr (std::is_same_v<T, FunctionApp>)

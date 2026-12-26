@@ -337,11 +337,10 @@ static Runtime::Exp graph_expression(const Runtime::Exp& code)
     if (not block) return code;
 
     int n = block->inputs.size();
-    auto body = Runtime::peel_lambdas(block->continuation, n);
-    auto op = body.to<Runtime::OperationApp>();
+    auto op = block->body.to<Runtime::OperationApp>();
     if (not op) return code;
 
-    // Undo the n lambda bindings. Index zero names the last input. Larger indices
+    // Undo the n block bindings. Index zero names the last input. Larger indices
     // can refer to outer variables, e.g. the lazy default in findWithDefault.
     auto app = *op;
     for (auto& arg: app.args)

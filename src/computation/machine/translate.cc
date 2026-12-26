@@ -77,7 +77,7 @@ Runtime::Exp reg_heap::translate_refs(const Runtime::Exp& E)
             auto block = e;
             for (auto& [_, input]: block.inputs)
                 input = translate_refs(input);
-            block.continuation = translate_refs(e.continuation);
+            block.body = translate_refs(e.body);
             return block;
         }
         else if constexpr (std::is_same_v<T, Runtime::FunctionApp>)

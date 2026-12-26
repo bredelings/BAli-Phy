@@ -772,16 +772,17 @@ namespace Runtime
         void serialize(Archive& ar) { ar(pattern, body); }
     };
 
-    // The first n lambdas bind the value registers of the n inputs in order.
+    // Inputs refer to the outer environment. They bind their value registers in the
+    // body in input order, so index zero refers to the last input.
     struct UseForceBlock: intrusive_counted<UseForceBlock>
     {
         std::vector<std::pair<use_force_mode, Exp>> inputs;
-        Exp continuation;
+        Exp body;
 
         bool operator==(const UseForceBlock&) const = default;
 
         template <class Archive>
-        void serialize(Archive& ar) { ar(inputs, continuation); }
+        void serialize(Archive& ar) { ar(inputs, body); }
     };
 
     struct Case: intrusive_counted<Case>
@@ -991,7 +992,7 @@ namespace Runtime
             {
                 for (const auto& [_, input]: e.inputs)
                     f(input);
-                f(e.continuation);
+                f(e.body);
             }
             else if constexpr (std::is_same_v<T, Case>)
             {

@@ -142,7 +142,7 @@ namespace
             }
             else if constexpr (std::is_same_v<T, UseForceBlock>)
             {
-                auto vars = get_free_index_vars(e.continuation);
+                auto vars = pop_vars(e.inputs.size(), get_free_index_vars(e.body));
                 for (const auto& [_, input]: e.inputs)
                     vars = merge_vars(vars, get_free_index_vars(input));
                 return vars;
@@ -258,7 +258,7 @@ namespace
                 auto block = e;
                 for (auto& [_, input]: block.inputs)
                     input = remap_free_indices(input, mapping, depth);
-                block.continuation = remap_free_indices(e.continuation, mapping, depth);
+                block.body = remap_free_indices(e.body, mapping, depth + e.inputs.size());
                 return block;
             }
             else if constexpr (std::is_same_v<T, Case>)

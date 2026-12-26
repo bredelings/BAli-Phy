@@ -80,20 +80,34 @@ namespace
         require(block.inputs.size() == 1 and block.inputs.front().first == use_force_mode::use and
                     block.inputs.front().second == Runtime::Exp(IndexVar(3)),
                 "only the function should be observed");
-        const auto& body = block.continuation.as<Runtime::Lambda>().body;
+        const auto& body = block.body;
         require(body == Runtime::Exp(Runtime::FunctionApp(IndexVar(0), {IndexVar(3), IndexVar(2), IndexVar(1)})),
                 "one application should supply three arguments in source order");
     }
 
-    // After trimming away x, the name of y can be reused for z. The existing round trip
-    // has no lambda inside a trimmed right-hand side to detect that capture.
-    void check_binder_after_trimming()
+    // While Runtime blocks bind inputs implicitly, check both trimming and reconstruction.
+    // Keeping outer binders 1, 2 and 4 shifts every index, and deindexify could then reuse
+    // the fourth binder's name. Checking the indices alone would miss that capture.
+    void check_block_trimming()
     {
-        Core::Var<> x("x"), y("y"), z("z"), f("f");
-        Core::Exp<> rhs = Core::Lambda<>{z, Core::ConApp<>{"Pair", {y, z}}};
-        Core::Exp<> let = Core::Let<>{Core::NonRec<>{{f, rhs}}, f};
-        auto code = indexify(lambda_quantify({x, y}, let));
-        require(indexify(deindexify(code)) == code, "an inner binder captured a retained outer variable");
+        using enum use_force_mode;
+        Core::Var<> x("x"), y("y"), w("w"), a("a"), b("b"), z("z"), f("f");
+        Core::Exp<> tuple = Core::ConApp<>{"Tuple4", {a, b, z, w}};
+        Core::UseForceBlock<> block{{{use, x}, {use, y}}, lambda_quantify({a, b, z}, tuple)};
+        Core::Exp<> let = Core::Let<>{Core::NonRec<>{{f, block}}, f};
+        auto code = indexify(lambda_quantify({x, y, Core::Var<>("unused"), w, Core::Var<>("extra")}, let));
+
+        auto binding = Runtime::peel_lambdas(code, 5);
+        const auto& rhs = std::get<Runtime::NonRec>(binding.as<Runtime::Let>().binds.at(0)).rhs;
+        require(rhs.indices == std::vector<int>{1, 3, 4}, "the block should drop only the unused variables");
+        const auto& trimmed = rhs.body.as<Runtime::UseForceBlock>();
+        using Runtime::IndexVar;
+        require(trimmed.inputs.at(0).second == IndexVar(2) and trimmed.inputs.at(1).second == IndexVar(1),
+                "block inputs must refer to the trimmed outer environment");
+        const auto& body = trimmed.body.as<Runtime::Lambda>().body;
+        require(body.constructor_args() == std::vector<Runtime::Exp>{IndexVar(2), IndexVar(1), IndexVar(0), IndexVar(3)},
+                "the returned lambda must bind z after the block binds a and b");
+        require(indexify(deindexify(code)) == code, "block binders should survive conversion back to Core");
     }
 
     // Checks inverse preprocessing against nested Core scopes and Runtime trimming.
@@ -131,6 +145,6 @@ void run_transform_tests()
     check_inverse_preprocess_round_trip();
     check_multi_argument_application();
     check_vcall_round_trip();
-    check_binder_after_trimming();
+    check_block_trimming();
 }
 }
