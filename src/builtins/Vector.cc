@@ -280,14 +280,13 @@ extern "C" R::Exp simple_function_vector_size(vector<R::Exp>& args)
     return vector_value_size(arg0);
 }
 
-extern "C" closure builtin_function_set_vector_index(OperationArgs& Args)
+extern "C" closure value_function_set_vector_index(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    int i = Args.evaluate_slot_to_value(1).as_cpp_int();
-    auto x = Args.evaluate_slot_to_value(2);
+    const auto& arg0 = args.value(0);
+    int i = args.value(1).as_cpp_int();
 
     auto& v = const_cast<R::RVector&>(arg0.as_<R::RVector>());
-    v[i] = std::move(x);
+    v[i] = args.value(2);
 
     return closure(R::ConstructorApp("()", 0, {}));
 }
@@ -347,7 +346,7 @@ extern "C" closure value_function_reversedCharsToString(const ValueArgs& args)
     return s;
 }
 
-extern "C" closure builtin_function_emptyString(OperationArgs& /*Args*/)
+extern "C" closure value_function_emptyString(const ValueArgs&)
 {
     std::string s;
 

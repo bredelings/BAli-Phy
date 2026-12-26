@@ -8,7 +8,6 @@
 #include "builtins/native-vector-input.hh"
 #include "Vector.hh"
 #include "computation/operation.hh"
-#include "computation/machine/args.hh"
 #include "computation/machine/value-args.hh"
 #include "computation/module.hh"
 #include "probability/probability.hh"
@@ -1036,11 +1035,11 @@ extern "C" closure value_function_negative_binomial_cdf_from_logs(const ValueArg
     return { ::negative_binomial_cdf_from_logs(r, log_p, log_q, x) };
 }
 
-extern "C" closure builtin_function_geometric_density(OperationArgs& Args)
+extern "C" closure value_function_geometric_density(const ValueArgs& args)
 {
-    double p_fail = Args.evaluate_slot_to_value(0).as_double();
-    double p_success = Args.evaluate_slot_to_value(1).as_double();
-    auto n = Args.evaluate_slot_to_value(2).as_int();
+    double p_fail = args.value(0).as_double();
+    double p_success = args.value(1).as_double();
+    auto n = args.value(2).as_int();
   
     return { ::geometric_pdf(p_fail, p_success, n) };
 }

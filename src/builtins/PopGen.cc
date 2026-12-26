@@ -5,7 +5,6 @@
 #include <unordered_map>
 #include <optional>
 #include "builtins/native-vector-input.hh"
-#include "computation/machine/args.hh"
 #include "computation/machine/value-args.hh"
 #include "util/io.hh"
 #include "util/string/convert.hh"
@@ -523,21 +522,21 @@ double process_allele(int& count, int& total, int& n_theta_pow, double theta)
     return Pr;
 }
 
-extern "C" closure builtin_function_ewens_diploid_probability(OperationArgs& Args)
+extern "C" closure value_function_ewens_diploid_probability(const ValueArgs& args)
 {
     // 0. This is the theta = 2*N*mu
-    const double theta = Args.evaluate_slot_to_value(0).as_double();
+    const double theta = args.value(0).as_double();
 
     const int missing = 0;
 
     assert(theta > 0);
 
     // 1. These are indicators of coalescence
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     const R::RVector& I = arg1.as_<R::RVector>();
 
     // 2. These are the alleles
-    auto arg2 = Args.evaluate_slot_to_value(2);
+    const auto& arg2 = args.value(2);
     const R::RVector& alleles = arg2.as_<R::RVector>();
 
     // How many times has each allele been seen?

@@ -1,7 +1,6 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
 //#define DEBUG_RATE_MATRIX
 #include "builtins/native-vector-input.hh"
-#include "computation/machine/args.hh"
 #include "computation/machine/value-args.hh"
 #include "math/exponential.hh"
 #include "sequence/alphabet.hh"
@@ -28,9 +27,9 @@ using std::abs;
 
 using Alphabet = PtrBox<alphabet>;
 
-extern "C" closure builtin_function_compute_stationary_freqs(OperationArgs& Args)
+extern "C" closure value_function_compute_stationary_freqs(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& Q = arg0.as_<Box<DenseMatrix<double>>>();
 
     return new Box<DenseVector<double>>(compute_stationary_freqs(Q));
@@ -49,11 +48,11 @@ extern "C" closure value_function_equilibriumLimit(const ValueArgs& args)
     return new Box<DenseVector<double>>(equilibriumLimit(pi0_view, Q));
 }
 
-extern "C" closure builtin_function_compute_check_stationary_freqs(OperationArgs& Args)
+extern "C" closure value_function_compute_check_stationary_freqs(const ValueArgs& args)
 {
     constexpr double tol = 1.0e-7;
 
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& Q = arg0.as_<Box<DenseMatrix<double>>>();
 
     assert(Q.rows() == Q.cols() );
@@ -110,7 +109,7 @@ extern "C" closure builtin_function_compute_check_stationary_freqs(OperationArgs
 
     // Compare with known pi
 
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     const auto& epi0 = arg1.as_<Box<DenseVector<double>>>();
 
     double err2 = (QQ * epi0 - b).cwiseAbs().sum();
@@ -663,9 +662,9 @@ object_ptr<const Object> EQU_Exchange_Function(int n)
     return R;
 }
 
-extern "C" closure builtin_function_equ(OperationArgs& Args)
+extern "C" closure value_function_equ(const ValueArgs& args)
 {
-    int n = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int n = args.value(0).as_cpp_int();
     
     return EQU_Exchange_Function(n);
 }
