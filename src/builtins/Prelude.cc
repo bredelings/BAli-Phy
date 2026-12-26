@@ -564,10 +564,10 @@ extern "C" closure builtin_function_newIORef(OperationArgs& Args)
     return closure(Runtime::IndexVar(0), {r_ioref});
 }
 
-extern "C" closure builtin_function_readIORef(OperationArgs& Args)
+extern "C" closure value_function_readIORef(const ValueArgs& args)
 {
     // 1. IORef
-    const closure& C = Args.evaluate_reg_to_closure(Args.reg_for_slot(0));
+    const closure& C = args.value_closure(0);
     assert(Runtime::has_constructor(C.get_code(),"Data.IORef.IORef"));
     assert(C.Env.size() == 1);
 

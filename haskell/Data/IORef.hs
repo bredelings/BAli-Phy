@@ -17,7 +17,7 @@ data IORef a
 
 foreign import bpcall "Prelude:" newIORef :: a -> IO (IORef a)
 
-foreign import bpcall "Prelude:" readIORef :: IORef a -> IO a
+foreign import vcall @U "Prelude:" readIORef :: IORef a -> IO a
 -- We need to use the builtin here in order to avoid inlining IORefs.
 -- IORefs can change value, which breaks the assumptions of inlining.
 
