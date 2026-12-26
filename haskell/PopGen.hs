@@ -55,7 +55,7 @@ instance HasAnnotatedPdf AFSGroup
 afsGroup args = AFSGroup args
 
 ---------------------------------
-foreign import trcall "PopGen:ewens_sampling_mixture_probability" ewensSamplingMixtureNative :: Vector Double -> Vector Double -> VVI -> Log Double
+foreign import trcall @U "PopGen:ewens_sampling_mixture_probability" ewensSamplingMixtureNative :: Vector Double -> Vector Double -> VVI -> Log Double
 ewens_sampling_mixture_probability thetas ps x = ewensSamplingMixtureNative
     (fromList thetas) (fromList ps) x
 

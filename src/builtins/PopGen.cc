@@ -457,13 +457,13 @@ extern "C" closure value_function_ewens_sampling_probability(const ValueArgs& ar
     return {Pr};
 }
 
-extern "C" closure builtin_function_ewens_sampling_mixture_probability(OperationArgs& Args)
+extern "C" closure value_function_ewens_sampling_mixture_probability(const ValueArgs& args)
 {
-    auto thetas_value = Args.evaluate_slot_to_value(0);
+    const auto& thetas_value = args.value(0);
     const auto& thetas = thetas_value.as_<Box<DenseVector<double>>>();
-    auto ps_value = Args.evaluate_slot_to_value(1);
+    const auto& ps_value = args.value(1);
     const auto& ps = ps_value.as_<Box<DenseVector<double>>>();
-    auto arg2 = Args.evaluate_slot_to_value(2);
+    const auto& arg2 = args.value(2);
     const vector<Vector<int>>& afs = arg2.as_<Vector<Vector<int>>>();
 
 #ifndef NDEBUG
