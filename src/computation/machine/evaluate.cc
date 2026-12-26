@@ -328,25 +328,12 @@ namespace
         }
     }
 
-    // Interpret the fixed demands of one reduction. The evaluator still owns the step,
-    // including the decision whether to install the result in the source or to call it.
-    closure reduce_block(OperationArgs& Args, stacked_register_roots& roots, const R::UseForceBlock& block)
+    // Reduce the body once with the block's WHNF registers appended in input order.
+    closure reduce_block_body(OperationArgs& Args, const R::Exp& code, std::span<const int> bindings)
     {
-        // Each operand refers to the original environment. A nested demand can move the
-        // register pool and GC can redirect entries there. Only keep WHNF registers between
-        // demands. They cannot be bypassed as indirections and the stack keeps them live.
-        for (const auto& [mode, input]: block.inputs)
-        {
-            int r = reg_for_ref(Args.current_environment(), input);
-            int value = mode == use_force_mode::use ? Args.evaluate_reg_use(r) : Args.evaluate_reg_force(r);
-            roots.add(value);
-        }
-
-        // The block owns the body and the stack already contains the bindings in order.
-        const auto bindings = roots.registers();
-        const auto& code = block.body;
         const auto& M = Args.memory();
-        const auto env = extend(Args.current_environment(), bindings);
+        const auto& outer = Args.current_environment();
+        const auto env = extend(outer, bindings);
 
         if (auto c = code.to<R::Case>())
         {
@@ -370,7 +357,7 @@ namespace
             return op->head->v_op(ValueArgs(M, *op, env));
 
         // Bodies returned as closures need a combined environment.
-        closure result(code, Args.current_environment());
+        closure result(code, outer);
         for (int r: bindings)
             result.Env.push_back(r);
 
@@ -380,9 +367,8 @@ namespace
         throw myexception()<<"Unexpected body of USE/FORCE block: "<<code;
     }
 
-    // Ordinary operations can run directly. Keep the block alive across nested demands
-    // since the closure holding its pointer can move when the register pool grows.
-    closure reduce_once(OperationArgs& Args, stacked_register_roots& roots)
+    // Expressions without an explicit block still obtain their arguments through OperationArgs.
+    closure reduce_operation(OperationArgs& Args)
     {
         const auto& code = Args.current_expression();
         if (auto op = code.to<R::OperationApp>())
@@ -394,11 +380,45 @@ namespace
             auto env = extend(Args.current_environment(), std::span<const int>{});
             return op->head->v_op(ValueArgs(Args.memory(), *op, env));
         }
-        if (auto block = code.ptr_to<R::UseForceBlock>()) return reduce_block(Args, roots, *block);
         if (code.is<R::Let>()) return let_op(Args);
         if (code.is<R::Case>()) return case_op(Args);
         if (code.is<R::FunctionApp>()) return apply_op(Args);
         std::abort();
+    }
+
+    // Only the way we obtain fixed inputs varies between interpreters. The evaluator
+    // still decides whether to install the resulting closure here or call it.
+    closure reduce_once(OperationArgs& Args, stacked_register_roots& roots, const auto& read_input)
+    {
+        // Keep the block alive across nested evaluation, which can move the register pool.
+        auto block = Args.current_expression().ptr_to<R::UseForceBlock>();
+        if (not block) return reduce_operation(Args);
+
+        // GC may redirect entries in the outer environment at each demand. Only retain
+        // rooted WHNF registers between demands, and borrow the stack after the last push.
+        for (const auto& [mode, input]: block->inputs)
+        {
+            int r = reg_for_ref(Args.current_environment(), input);
+            roots.add(read_input(mode, r));
+        }
+        return reduce_block_body(Args, block->body, roots.registers());
+    }
+
+    // First evaluation records each fixed edge. Unchangeable evaluation uses the same
+    // interface to reject demands that need a changeable context.
+    closure reduce_once(OperationArgs& Args, stacked_register_roots& roots)
+    {
+        return reduce_once(Args, roots, [&](use_force_mode mode, int r) {
+            return mode == use_force_mode::use ? Args.evaluate_reg_use(r) : Args.evaluate_reg_force(r);
+        });
+    }
+
+    // After force_regs_check_same_inputs, every fixed input already has a current value.
+    int replayed_input_value(const reg_heap& M, int r)
+    {
+        r = M.follow_reg_ref_no_force(r);
+        assert(M.reg_is_constant(M.follow_reg_ref_target(r)) or M.has_result2(M.follow_reg_ref_target(r)));
+        return M.value_for_reg(r);
     }
 
     // A changeable reduction calls an existing reference directly. Any other result
@@ -519,7 +539,10 @@ EvalResult reg_heap::incremental_evaluate1_changeable_(int r)
     {
         RegOperationArgs1Changeable Args(r, s, *this);
         stacked_register_roots roots(Args.memory());
-        closure value = reduce_once(Args, roots);
+        // Both kinds of fixed edge are already recorded. Only their values are needed.
+        closure value = reduce_once(Args, roots, [this](use_force_mode, int input) {
+            return incremental_evaluate1(input).value_reg;
+        });
         total_reductions++;
 
         total_changeable_reductions++;
@@ -810,11 +833,7 @@ class RegOperationArgs2Changeable final: public OperationArgs
     /// We don't need to evaluate r2 or record dependencies -- this should already have happened.
     int evaluate_reg_force(int r2) override
         {
-            r2 = M.follow_reg_ref_no_force(r2);
-
-            assert(M.reg_is_constant(M.follow_reg_ref_target(r2)) or M.has_result2(M.follow_reg_ref_target(r2)));
-
-            return M.value_for_reg(r2);
+            return replayed_input_value(M, r2);
         }
 
     /// Evaluate r2 as an edge-contingent FORCE discovered by this step.
@@ -1436,7 +1455,10 @@ EvalResult reg_heap::incremental_evaluate2_changeable_(int r)
     {
         RegOperationArgs2Changeable Args(r, s, *this, replayed_prefix);
         stacked_register_roots roots(Args.memory());
-        closure value = reduce_once(Args, roots);
+        // The fixed edges were evaluated above, even when a USE changed its result.
+        closure value = reduce_once(Args, roots, [this](use_force_mode, int input) {
+            return replayed_input_value(*this, input);
+        });
 #ifdef DEBUG_DEPENDENT_REPLAY
         Args.check_replay_complete();
 #endif
