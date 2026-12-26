@@ -65,21 +65,21 @@ zz_driver::parse_string (const string& file_contents, const std::string &input_n
 CM::UntypedExpr parse_expression(const string& content, const string& input_name)
 {
     zz_driver D;
-    D.parse_string(content, input_name, 1);
+    D.parse_string(content, input_name, START_EXP);
     return D.expression_result;
 }
 
 CM::Type parse_type(const string& content, const string& input_name)
 {
     zz_driver D;
-    D.parse_string(content, input_name, 2);
+    D.parse_string(content, input_name, START_TYPE);
     return D.type_result;
 }
 
 CM::Decls<CM::NoAnn> parse_defs(const string& content, const string& input_name)
 {
     zz_driver D;
-    D.parse_string(content, input_name, 3);
+    D.parse_string(content, input_name, START_DEFS);
     return D.defs_result;
 }
 
