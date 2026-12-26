@@ -8,7 +8,7 @@ import MCMC.Types
 import MCMC.Moves    
 import MCMC.Loggers
     
-foreign import bpcall "MCMC:" createSamplerRaw :: CPPString -> IO Sampler
+foreign import vcall @U "MCMC:" createSamplerRaw :: CPPString -> IO Sampler
 
 createSampler :: Maybe FilePath -> IO Sampler
 createSampler destination = createSamplerRaw (list_to_string (maybe "" id destination))

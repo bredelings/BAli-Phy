@@ -2,6 +2,7 @@
 //#define DEBUG_RATE_MATRIX
 #include "builtins/native-vector-input.hh"
 #include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include "math/exponential.hh"
 #include "sequence/alphabet.hh"
 #include "sequence/doublets.hh"
@@ -34,9 +35,9 @@ using Ambiguities = Box<ambiguity_database>;
 
 // the only one we're not using is `amino_acid_cost_matrix(*C)`.
 
-extern "C" closure builtin_function_unitCostMatrix(OperationArgs& Args)
+extern "C" closure value_function_unitCostMatrix(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     const alphabet& a = *arg0.as_<Alphabet>();
 
     int N = a.size();
@@ -54,9 +55,9 @@ extern "C" closure builtin_function_unitCostMatrix(OperationArgs& Args)
     return U;
 }
 
-extern "C" closure builtin_function_aminoAcidCostMatrix(OperationArgs& Args)
+extern "C" closure value_function_aminoAcidCostMatrix(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     const alphabet& a = *arg0.as_<Alphabet>();
 
     int N = a.size();
@@ -70,9 +71,9 @@ extern "C" closure builtin_function_aminoAcidCostMatrix(OperationArgs& Args)
     return U;
 }
 
-extern "C" closure builtin_function_pos1CostMatrix(OperationArgs& Args)
+extern "C" closure value_function_pos1CostMatrix(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     const alphabet& a = *arg0.as_<Alphabet>();
 
     int N = a.size();
@@ -86,9 +87,9 @@ extern "C" closure builtin_function_pos1CostMatrix(OperationArgs& Args)
     return U;
 }
 
-extern "C" closure builtin_function_pos2CostMatrix(OperationArgs& Args)
+extern "C" closure value_function_pos2CostMatrix(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     const alphabet& a = *arg0.as_<Alphabet>();
 
     int N = a.size();

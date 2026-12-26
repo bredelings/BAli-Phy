@@ -6,6 +6,7 @@
 #include <optional>
 #include "builtins/native-vector-input.hh"
 #include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include "util/io.hh"
 #include "util/string/convert.hh"
 #include "util/string/split.hh"
@@ -57,9 +58,9 @@ T get_line_of(std::istream& i)
 }
 
 // I think this is the format for PHASE version 1.
-extern "C" closure builtin_function_read_phase_file(OperationArgs& Args)
+extern "C" closure value_function_read_phase_file(const ValueArgs& args)
 {
-    string filename = Args.evaluate_slot_to_value(0).as_string();
+    string filename = args.value(0).as_string();
 
     checked_ifstream phase_file(filename,"PHASE v1 Input file");
 
@@ -266,9 +267,9 @@ MSSSM
 */
 
 // For Phase v2, I'm only going to implement SNP sites for now.
-extern "C" closure builtin_function_read_phase2_file(OperationArgs& Args)
+extern "C" closure value_function_read_phase2_file(const ValueArgs& args)
 {
-    string filename = Args.evaluate_slot_to_value(0).as_string();
+    string filename = args.value(0).as_string();
 
     checked_ifstream phase_file(filename,"PHASE v2 Input file");
 
@@ -355,9 +356,9 @@ extern "C" closure builtin_function_read_phase2_file(OperationArgs& Args)
     return result;
 }
 
-extern "C" closure builtin_function_remove_2nd_allele(OperationArgs& Args)
+extern "C" closure value_function_remove_2nd_allele(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     const R::RVector& alleles = arg0.as_<R::RVector>();
 
     R::RVector alleles2;
@@ -368,9 +369,9 @@ extern "C" closure builtin_function_remove_2nd_allele(OperationArgs& Args)
     return alleles2;
 }
 
-extern "C" closure builtin_function_allele_frequency_spectrum(OperationArgs& Args)
+extern "C" closure value_function_allele_frequency_spectrum(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     const R::RVector& alleles = arg0.as_<R::RVector>();
 
     int n_individuals = alleles.size();
@@ -428,10 +429,10 @@ log_double_t ewens_sampling_probability(double theta, const vector<int>& a)
     return Pr;
 }
 
-extern "C" closure builtin_function_ewens_sampling_group_probability(OperationArgs& Args)
+extern "C" closure value_function_ewens_sampling_group_probability(const ValueArgs& args)
 {
-    const double theta = Args.evaluate_slot_to_value(0).as_double();
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const double theta = args.value(0).as_double();
+    const auto& arg1 = args.value(1);
     const vector<Vector<int>>& afs = arg1.as_<Vector<Vector<int>>>();
 
     log_double_t Pr = 1;
@@ -441,10 +442,10 @@ extern "C" closure builtin_function_ewens_sampling_group_probability(OperationAr
     return {Pr};
 }
 
-extern "C" closure builtin_function_ewens_sampling_probability(OperationArgs& Args)
+extern "C" closure value_function_ewens_sampling_probability(const ValueArgs& args)
 {
-    const double theta = Args.evaluate_slot_to_value(0).as_double();
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const double theta = args.value(0).as_double();
+    const auto& arg1 = args.value(1);
     const R::RVector& afs_ = arg1.as_<R::RVector>();
 
     vector<int> afs;

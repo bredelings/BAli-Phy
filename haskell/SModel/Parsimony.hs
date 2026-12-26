@@ -26,11 +26,11 @@ instance COutput CondPars
 
 type MutCosts = Matrix Int
 
-foreign import bpcall "Parsimony:unitCostMatrix" unitCostMatrixNative :: Alphabet -> NativeMatrix Int
-foreign import bpcall "Parsimony:aminoAcidCostMatrix" aminoAcidCostMatrixNative :: Alphabet -> NativeMatrix Int
+foreign import vcall @U "Parsimony:unitCostMatrix" unitCostMatrixNative :: Alphabet -> NativeMatrix Int
+foreign import vcall @U "Parsimony:aminoAcidCostMatrix" aminoAcidCostMatrixNative :: Alphabet -> NativeMatrix Int
 
-foreign import bpcall "Parsimony:pos1CostMatrix" pos1CostMatrixNative :: Alphabet -> NativeMatrix Int
-foreign import bpcall "Parsimony:pos2CostMatrix" pos2CostMatrixNative :: Alphabet -> NativeMatrix Int
+foreign import vcall @U "Parsimony:pos1CostMatrix" pos1CostMatrixNative :: Alphabet -> NativeMatrix Int
+foreign import vcall @U "Parsimony:pos2CostMatrix" pos2CostMatrixNative :: Alphabet -> NativeMatrix Int
 
 -- TEMPORARY EVECTOR ADAPTER: parsimony still consumes collections of boxed sequence rows.
 -- Remove these conversions when the raw interfaces accept unboxed rows.

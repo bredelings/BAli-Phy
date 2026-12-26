@@ -17,7 +17,7 @@ import qualified Data.IntSet as IntSet
 -- Uniform pairwise mergers give the ranked labelled topology used by Yule, birth-death,
 -- and coalescent trees. Store each non-root child's upward edge as child+1 and its reverse
 -- as -(child+1), so adjacency and direction need no repeated search through an edge list.
-foreign import bpcall "TreeDist:sampleOrderedTree" sampleOrderedTreeNative :: Int -> IO (NativeVector Int)
+foreign import vcall @F "TreeDist:sampleOrderedTree" sampleOrderedTreeNative :: Int -> IO (NativeVector Int)
 
 -- Build each node and directed edge once from the native parent/child indices.
 sampleUniformOrderedTree n = do

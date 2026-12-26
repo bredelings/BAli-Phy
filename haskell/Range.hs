@@ -12,8 +12,8 @@ data Range = OpenInterval (Maybe Double) (Maybe Double)
  
 data BuiltinBounds = BuiltinBounds
 
-foreign import bpcall "Range:get_bounds" builtinGetBounds :: CMaybe Double -> CMaybe Double -> BuiltinBounds
-foreign import bpcall "Range:get_integer_bounds" builtinGetIntegerBounds :: CMaybe Int -> CMaybe Int -> BuiltinBounds
+foreign import vcall @U "Range:get_bounds" builtinGetBounds :: CMaybe Double -> CMaybe Double -> BuiltinBounds
+foreign import vcall @U "Range:get_integer_bounds" builtinGetIntegerBounds :: CMaybe Int -> CMaybe Int -> BuiltinBounds
   
 realLine = OpenInterval Nothing Nothing
 

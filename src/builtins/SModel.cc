@@ -2,6 +2,7 @@
 //#define DEBUG_RATE_MATRIX
 #include "builtins/native-vector-input.hh"
 #include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include "math/exponential.hh"
 #include "sequence/alphabet.hh"
 #include "sequence/doublets.hh"
@@ -1033,9 +1034,9 @@ extern "C" closure builtin_function_wag(OperationArgs& Args)
     return Empirical_Exchange_Function(*a.as_<Alphabet>(), file);
 }
 
-extern "C" closure builtin_function_wag_frequencies(OperationArgs& Args)
+extern "C" closure value_function_wag_frequencies(const ValueArgs& args)
 {
-    auto a = Args.evaluate_slot_to_value(0);
+    const auto& a = args.value(0);
     istringstream file(wag_string);
     return Empirical_Frequencies_Function(*a.as_<Alphabet>(), file);
 }
@@ -1069,9 +1070,9 @@ extern "C" closure builtin_function_lg(OperationArgs& Args)
     return Empirical_Exchange_Function(*a.as_<Alphabet>(), file);
 }
 
-extern "C" closure builtin_function_lg_frequencies(OperationArgs& Args)
+extern "C" closure value_function_lg_frequencies(const ValueArgs& args)
 {
-    auto a = Args.evaluate_slot_to_value(0);
+    const auto& a = args.value(0);
     istringstream file(lg_string);
     return Empirical_Frequencies_Function(*a.as_<Alphabet>(), file);
 }

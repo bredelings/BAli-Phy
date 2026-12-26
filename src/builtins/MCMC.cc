@@ -1,5 +1,6 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
 #include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include "computation/context.hh"
 #include "computation/runtime/interchangeable.hh"
 #include "util/myexception.hh"
@@ -1534,9 +1535,9 @@ static void run_iterations(context_ref& C, const Runtime::Exp& sampler, int firs
 }
 
 // Runtime copies share the sampler even when the model context is copied or replaced.
-extern "C" closure builtin_function_createSamplerRaw(OperationArgs& Args)
+extern "C" closure value_function_createSamplerRaw(const ValueArgs& args)
 {
-    auto path = Args.evaluate_slot_to_value(0).as_string();
+    auto path = args.value(0).as_string();
     return SamplerHandle(std::make_shared<MCMC::Sampler>(path));
 }
 

@@ -5,6 +5,7 @@
 #include "util/dense-matrix.hh"
 #include "util/rng.hh"
 #include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include "computation/runtime/ast.hh"
 
 using std::vector;
@@ -151,9 +152,9 @@ extern "C" closure builtin_function_rawCoalescentTreePr(OperationArgs& Args)
 // Uniform pairwise mergers sample ranked labelled histories. Swap-and-pop keeps each merger
 // constant-time. Rows contain parent/left/right; -1 denotes an absent relative. Internal nodes
 // are numbered in merger order, so their times can later be assigned in increasing order.
-extern "C" closure builtin_function_sampleOrderedTree(OperationArgs& Args)
+extern "C" closure value_function_sampleOrderedTree(const ValueArgs& args)
 {
-    int n = Args.evaluate_slot_to_value_(0).as_cpp_int();
+    int n = args.value(0).as_cpp_int();
     if (n < 1) throw myexception()<<"Ordered tree requires at least one tip";
     vector<int> active(n);
     std::iota(active.begin(), active.end(), 0);
@@ -179,51 +180,51 @@ extern "C" closure builtin_function_sampleOrderedTree(OperationArgs& Args)
 }
 
 // Log probability of exactly one sampled descendant at the supplied age.
-extern "C" closure builtin_function_birth_death_log_p1(OperationArgs& Args)
+extern "C" closure value_function_birth_death_log_p1(const ValueArgs& args)
 {
-    double lambda = Args.evaluate_slot_to_value(0).as_double();
-    double mu = Args.evaluate_slot_to_value(1).as_double();
-    double rho = Args.evaluate_slot_to_value(2).as_double();
-    double t = Args.evaluate_slot_to_value(3).as_double();
+    double lambda = args.value(0).as_double();
+    double mu = args.value(1).as_double();
+    double rho = args.value(2).as_double();
+    double t = args.value(3).as_double();
     return {birth_death_log_p1(lambda,mu,rho,t)};
 }
 
 // Log probability that the initial lineage has sampled descendants.
-extern "C" closure builtin_function_birth_death_log_survival(OperationArgs& Args)
+extern "C" closure value_function_birth_death_log_survival(const ValueArgs& args)
 {
-    double lambda = Args.evaluate_slot_to_value(0).as_double();
-    double mu = Args.evaluate_slot_to_value(1).as_double();
-    double rho = Args.evaluate_slot_to_value(2).as_double();
-    double t = Args.evaluate_slot_to_value(3).as_double();
+    double lambda = args.value(0).as_double();
+    double mu = args.value(1).as_double();
+    double rho = args.value(2).as_double();
+    double t = args.value(3).as_double();
     return {birth_death_log_survival(lambda,mu,rho,t)};
 }
 
 // Log geometric count parameter for conditioning on a positive tip count.
-extern "C" closure builtin_function_birth_death_log_q(OperationArgs& Args)
+extern "C" closure value_function_birth_death_log_q(const ValueArgs& args)
 {
-    double lambda = Args.evaluate_slot_to_value(0).as_double();
-    double mu = Args.evaluate_slot_to_value(1).as_double();
-    double rho = Args.evaluate_slot_to_value(2).as_double();
-    double t = Args.evaluate_slot_to_value(3).as_double();
+    double lambda = args.value(0).as_double();
+    double mu = args.value(1).as_double();
+    double rho = args.value(2).as_double();
+    double t = args.value(3).as_double();
     return {birth_death_log_q(lambda,mu,rho,t)};
 }
 
 // Cumulative hazard of the proper branching-age distribution.
-extern "C" closure builtin_function_birth_death_hazard(OperationArgs& Args)
+extern "C" closure value_function_birth_death_hazard(const ValueArgs& args)
 {
-    double lambda = Args.evaluate_slot_to_value(0).as_double();
-    double mu = Args.evaluate_slot_to_value(1).as_double();
-    double rho = Args.evaluate_slot_to_value(2).as_double();
-    double t = Args.evaluate_slot_to_value(3).as_double();
+    double lambda = args.value(0).as_double();
+    double mu = args.value(1).as_double();
+    double rho = args.value(2).as_double();
+    double t = args.value(3).as_double();
     return {birth_death_hazard(lambda,mu,rho,t)};
 }
 
 // Convert an exponential order statistic back to a branching age.
-extern "C" closure builtin_function_birth_death_inverse_hazard(OperationArgs& Args)
+extern "C" closure value_function_birth_death_inverse_hazard(const ValueArgs& args)
 {
-    double lambda = Args.evaluate_slot_to_value(0).as_double();
-    double mu = Args.evaluate_slot_to_value(1).as_double();
-    double rho = Args.evaluate_slot_to_value(2).as_double();
-    double t = Args.evaluate_slot_to_value(3).as_double();
+    double lambda = args.value(0).as_double();
+    double mu = args.value(1).as_double();
+    double rho = args.value(2).as_double();
+    double t = args.value(3).as_double();
     return {birth_death_inverse_hazard(lambda,mu,rho,t)};
 }

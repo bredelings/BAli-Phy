@@ -18,6 +18,7 @@
 #include "probability/choose.hh"
 #include "probability/probability.hh"
 #include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include "computation/machine/graph_register.hh"
 #include "computation/context.hh"
 #include "computation/param.hh"
@@ -966,9 +967,9 @@ extern "C" closure builtin_function_smc_trace(OperationArgs& Args)
     return { ecs };
 }
 
-extern "C" closure builtin_function_trace_to_trees(OperationArgs& Args)
+extern "C" closure value_function_trace_to_trees(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     const auto& trace = arg0.as_<R::RVector>();
 
     std::ostringstream s;
@@ -1564,24 +1565,24 @@ extern "C" closure builtin_function_haplotype01_from_plaf_probability(OperationA
     return {Pr};
 }
 
-extern "C" closure builtin_function_haplotype01_from_panel_probability(OperationArgs& Args)
+extern "C" closure value_function_haplotype01_from_panel_probability(const ValueArgs& args)
 {
     // 0. Panel haplotypes
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& panel = arg0.as_<R::RVector>();
 
     // 1. Panel sites
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     auto& sites = arg1.as_<R::RVector>();
 
     // 2. Switching rate
-    double switching_rate = Args.evaluate_slot_to_value(2).as_double();
+    double switching_rate = args.value(2).as_double();
 
     // 3. State-flipping probability
-    double diff_state = Args.evaluate_slot_to_value(3).as_double();
+    double diff_state = args.value(3).as_double();
 
     // 4. Haplotypes - an R::RVector of R::RVector of Int
-    auto arg4 = Args.evaluate_slot_to_value(4);
+    const auto& arg4 = args.value(4);
     auto& haplotype = arg4.as_<R::RVector>();
 
     auto Pr = panel_01_CSD(panel, sites, switching_rate, diff_state, haplotype);
@@ -1616,21 +1617,21 @@ extern "C" closure builtin_function_sample_haplotype01_from_plaf(OperationArgs& 
     return H;
 }
 
-extern "C" closure builtin_function_sample_haplotype01_from_panel(OperationArgs& Args)
+extern "C" closure value_function_sample_haplotype01_from_panel(const ValueArgs& args)
 {
     // 0. Panel - R::RVector of Evector of Int
-    auto arg0 = Args.evaluate_slot_to_value_(0);
+    const auto& arg0 = args.value(0);
     auto& panel = arg0.as_<R::RVector>();
 
     // 1. Sites - R::RVector of Int
-    auto arg1 = Args.evaluate_slot_to_value_(1);
+    const auto& arg1 = args.value(1);
     auto& sites = arg1.as_<R::RVector>();
 
     // 2. Switching rate
-    double switching_rate = Args.evaluate_slot_to_value_(2).as_double();
+    double switching_rate = args.value(2).as_double();
 
     // 3. State-flipping probability
-    double diff_state = Args.evaluate_slot_to_value_(3).as_double();
+    double diff_state = args.value(3).as_double();
 
     int k = panel.size();
     assert(k > 0);
@@ -1724,34 +1725,34 @@ log_double_t site_likelihood_for_reads01(std::int64_t counts, const R::Exp& read
 // Pr(D|h, w, n, \psi) where psi includes
 // * e = error rate
 // * c = concentration parameter for beta in beta-binomial
-extern "C" closure builtin_function_probability_of_reads01(OperationArgs& Args)
+extern "C" closure value_function_probability_of_reads01(const ValueArgs& args)
 {
     // 1. Read counts at each locus
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     auto& counts = arg0.as_<R::RVector>();
 
     // 2. Mixture weights - an R::RVector of double.
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     auto& weights = arg1.as_<R::RVector>();
 
     // 3. Haplotypes - an R::RVector of R::RVector of Int
-    auto arg2 = Args.evaluate_slot_to_value(2);
+    const auto& arg2 = args.value(2);
     auto& haplotypes = arg2.as_<R::RVector>();
 
     // 4. Error rate
-    double error_rate = Args.evaluate_slot_to_value(3).as_double();
+    double error_rate = args.value(3).as_double();
     assert(0 <= error_rate and error_rate <= 1.0);
 
     // 5. Beta concentration parameter
-    double c = Args.evaluate_slot_to_value(4).as_double();
+    double c = args.value(4).as_double();
     assert(c > 0);
 
     // 6. Outlier fraction
-    double outlier_frac = Args.evaluate_slot_to_value(5).as_double();
+    double outlier_frac = args.value(5).as_double();
     assert(outlier_frac >= 0 and outlier_frac <= 1);
 
     // 7. Reads = R::RVector of RPair of Int
-    auto arg6 = Args.evaluate_slot_to_value(6);
+    const auto& arg6 = args.value(6);
     auto& reads = arg6.as_<R::RVector>();
 
     int num_sites = counts.size();
@@ -1789,30 +1790,30 @@ extern "C" closure builtin_function_probability_of_reads01(OperationArgs& Args)
 // Pr(D|h, w, n, \psi) where psi includes
 // * e = error rate
 // * c = concentration parameter for beta in beta-binomial
-extern "C" closure builtin_function_sample_reads01(OperationArgs& Args)
+extern "C" closure value_function_sample_reads01(const ValueArgs& args)
 {
     // 1. Read counts at each locus
-    auto arg0 = Args.evaluate_slot_to_value_(0);
+    const auto& arg0 = args.value(0);
     auto& counts = arg0.as_<R::RVector>();
 
     // 2. Mixture weights - an R::RVector of double.
-    auto arg1 = Args.evaluate_slot_to_value_(1);
+    const auto& arg1 = args.value(1);
     auto& weights = arg1.as_<R::RVector>();
 
     // 3. Haplotypes - an R::RVector of R::RVector of Int
-    auto arg2 = Args.evaluate_slot_to_value_(2);
+    const auto& arg2 = args.value(2);
     auto& haplotypes = arg2.as_<R::RVector>();
 
     // 4. Error rate
-    double error_rate = Args.evaluate_slot_to_value_(3).as_double();
+    double error_rate = args.value(3).as_double();
     assert(0 <= error_rate and error_rate <= 1.0);
 
     // 5. Beta concentration parameter
-    double c = Args.evaluate_slot_to_value_(4).as_double();
+    double c = args.value(4).as_double();
     assert(c > 0);
 
     // 6. Outlier fraction
-    double outlier_frac = Args.evaluate_slot_to_value_(5).as_double();
+    double outlier_frac = args.value(5).as_double();
     assert(outlier_frac >= 0 and outlier_frac <= 1);
 
     int num_sites = counts.size();

@@ -9,8 +9,8 @@ foreign import trcall "SModel:empirical" empiricalNative :: Alphabet -> String -
 foreign import trcall "SModel:pam" pamNative :: Alphabet -> Matrix Double
 foreign import trcall "SModel:jtt" jttNative :: Alphabet -> Matrix Double
 foreign import trcall "SModel:wag" wagNative :: Alphabet -> Matrix Double
-foreign import bpcall "SModel:wag_frequencies" wagFrequenciesNative :: Alphabet -> NativeVector Double
-foreign import bpcall "SModel:lg_frequencies" lgFrequenciesNative :: Alphabet -> NativeVector Double
+foreign import vcall @U "SModel:wag_frequencies" wagFrequenciesNative :: Alphabet -> NativeVector Double
+foreign import vcall @U "SModel:lg_frequencies" lgFrequenciesNative :: Alphabet -> NativeVector Double
 foreign import trcall "SModel:lg" lgNative :: Alphabet -> Matrix Double
 foreign import trcall "SModel:symmetricMatrixFromLowerTriangle" symmetricNative :: Int -> Vector Double -> Matrix Double
 

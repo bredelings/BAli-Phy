@@ -13,17 +13,17 @@ data VVI -- Vector<Vector<int>>
 
 instance CInput VVI
 
-foreign import bpcall "PopGen:read_phase_file" builtin_read_phase_file :: CPPString -> IO (EVector (EVector Int))
-foreign import bpcall "PopGen:read_phase2_file" builtin_read_phase2_file :: CPPString -> IO (EVector (EVector Int))
-foreign import bpcall "PopGen:remove_2nd_allele" remove_2nd_allele :: EVector a -> EVector a
-foreign import bpcall "PopGen:allele_frequency_spectrum" allele_frequency_spectrum :: EVector Int -> EVector Int
+foreign import vcall @U "PopGen:read_phase_file" builtin_read_phase_file :: CPPString -> IO (EVector (EVector Int))
+foreign import vcall @U "PopGen:read_phase2_file" builtin_read_phase2_file :: CPPString -> IO (EVector (EVector Int))
+foreign import vcall @U "PopGen:remove_2nd_allele" remove_2nd_allele :: EVector a -> EVector a
+foreign import vcall @U "PopGen:allele_frequency_spectrum" allele_frequency_spectrum :: EVector Int -> EVector Int
 
 read_phase_file filename = fmap (map vectorToList . vectorToList) $ builtin_read_phase_file (list_to_string filename)
 
 read_phase2_file filename = fmap (map vectorToList . vectorToList) $ builtin_read_phase2_file (list_to_string filename)
 
 ----------------------------------
-foreign import bpcall "PopGen:ewens_sampling_probability" ewens_sampling_probability :: Double -> EVector Int -> Log Double
+foreign import vcall @U "PopGen:ewens_sampling_probability" ewens_sampling_probability :: Double -> EVector Int -> Log Double
 
 data AFS = AFS Double
 
@@ -39,7 +39,7 @@ instance HasAnnotatedPdf AFS
 afs args = AFS args
 
 ----------------------------------
-foreign import bpcall "PopGen:ewens_sampling_group_probability" ewens_sampling_group_probability :: Double -> VVI -> Log Double
+foreign import vcall @U "PopGen:ewens_sampling_group_probability" ewens_sampling_group_probability :: Double -> VVI -> Log Double
 data AFSGroup = AFSGroup Double
 
 instance Dist AFSGroup where

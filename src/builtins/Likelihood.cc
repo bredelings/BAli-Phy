@@ -2,6 +2,7 @@
 //#define DEBUG_RATE_MATRIX
 #include "builtins/native-vector-input.hh"
 #include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include "sequence/alphabet.hh"
 #include "dp/1way.hh"
 #include "substitution/ops.hh"
@@ -199,12 +200,12 @@ extern "C" closure builtin_function_calcProb(OperationArgs& Args)
     return new Box<ProbDensity>(Pr);
 }
 
-extern "C" closure builtin_function_peelBranchTowardRootNonEq(OperationArgs& Args)
+extern "C" closure value_function_peelBranchTowardRootNonEq(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto arg1 = Args.evaluate_slot_to_value(1);
-    auto arg2 = Args.evaluate_slot_to_value(2);
-    auto arg3 = Args.evaluate_slot_to_value(3);
+    const auto& arg0 = args.value(0);
+    const auto& arg1 = args.value(1);
+    const auto& arg2 = args.value(2);
+    const auto& arg3 = args.value(3);
 
     return substitution::peel_branch_toward_root_non_eq(arg0,        // LCN
 							arg1,        // LCB

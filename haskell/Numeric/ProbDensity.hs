@@ -19,10 +19,10 @@ instance RuntimeValue ProbDensity
 instance CInput ProbDensity
 instance COutput ProbDensity
 
-foreign import bpcall "Num:" fromLogDensity :: Log Double -> ProbDensity
+foreign import vcall @U "Num:" fromLogDensity :: Log Double -> ProbDensity
 
 -- Project a density product to its ordinary log value, discarding defect multiplicities.
-foreign import bpcall "Num:" collapseDensity :: ProbDensity -> Log Double
+foreign import vcall @U "Num:" collapseDensity :: ProbDensity -> Log Double
 
 -- Invert a density while retaining signed zero, infinity, and NaN multiplicities.
-foreign import bpcall "Num:" reciprocalDensity :: ProbDensity -> ProbDensity
+foreign import vcall @U "Num:" reciprocalDensity :: ProbDensity -> ProbDensity

@@ -83,7 +83,7 @@ instance Sampleable Reads01FromHaps where
 -- This version does not use the builtins above, and also produces a list, not a vector.
 --haplotype01_from_plaf plafs = independent [ bernoulli f | f <- plafs ]
 
-foreign import bpcall "SMC:sample_reads01" builtin_sample_reads01 :: EVector Int -> EVector Double -> EVector Haplotype -> Double -> Double -> Double -> IO Reads
+foreign import vcall @F "SMC:sample_reads01" builtin_sample_reads01 :: EVector Int -> EVector Double -> EVector Haplotype -> Double -> Double -> Double -> IO Reads
 sample_reads01 counts weights haplotypes error_rate c outlier_frac =
     fmap f $ builtin_sample_reads01 counts' weights' haplotypes' error_rate c outlier_frac
     where counts'     = toVector counts
@@ -91,7 +91,7 @@ sample_reads01 counts weights haplotypes error_rate c outlier_frac =
           haplotypes' = toVector haplotypes
           f reads = map pair_from_c $ vectorToList reads
 
-foreign import bpcall "SMC:probability_of_reads01" builtin_probability_of_reads01 :: EVector Int -> EVector Double -> EVector Haplotype -> Double -> Double -> Double -> Reads -> Log Double
+foreign import vcall @U "SMC:probability_of_reads01" builtin_probability_of_reads01 :: EVector Int -> EVector Double -> EVector Haplotype -> Double -> Double -> Double -> Reads -> Log Double
 probability_of_reads01 counts weights haplotypes error_rate c outlier_frac reads = builtin_probability_of_reads01 counts' weights' haplotypes' error_rate c outlier_frac reads'
     where counts'     = toVector counts
           weights'    = toVector weights
@@ -161,7 +161,7 @@ instance Dist Haplotype01FromPanel where
     type Result Haplotype01FromPanel = Haplotype
     distName _ = "haplotype01_from_panel"
 
-foreign import bpcall "SMC:sample_haplotype01_from_panel" builtin_sample_haplotype01_from_panel :: EVector Haplotype -> Sites -> Double -> Double -> IO Haplotype
+foreign import vcall @F "SMC:sample_haplotype01_from_panel" builtin_sample_haplotype01_from_panel :: EVector Haplotype -> Sites -> Double -> Double -> IO Haplotype
 
 instance IOSampleable Haplotype01FromPanel where
     sampleIO (Haplotype01FromPanel p_haps p_sites switch_rate flip_prob) = builtin_sample_haplotype01_from_panel p_haps p_sites switch_rate flip_prob
@@ -181,7 +181,7 @@ instance HasAnnotatedPdf Haplotype01FromPanel where
 instance Sampleable Haplotype01FromPanel where
     sample dist@(Haplotype01FromPanel p_haps p_sites switch_rate flip_prob) = RanDistribution2 dist doNothing
 
-foreign import bpcall "SMC:haplotype01_from_panel_probability" builtin_haplotype01_from_panel_probability :: Panel -> Sites -> Double -> Double -> Haplotype -> Log Double
+foreign import vcall @U "SMC:haplotype01_from_panel_probability" builtin_haplotype01_from_panel_probability :: Panel -> Sites -> Double -> Double -> Haplotype -> Log Double
 haplotype01_from_panel_probability p_haps p_sites switch_rate flip_prob hap = builtin_haplotype01_from_panel_probability p_haps p_sites switch_rate flip_prob hap
 
 haplotype01_from_panel_dist (sites, haps) switch_rate flip_prob = Haplotype01FromPanel (toVector haps) (toVector sites) switch_rate flip_prob

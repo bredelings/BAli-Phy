@@ -1,12 +1,12 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
-#include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include "util/bounds.hh"
 
-extern "C" closure builtin_function_get_bounds(OperationArgs& Args)
+extern "C" closure value_function_get_bounds(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     const auto& L = arg0.as_<R::RMaybe>();
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     const auto& U = arg1.as_<R::RMaybe>();
 
     Box<bounds<double>> b;
@@ -19,11 +19,11 @@ extern "C" closure builtin_function_get_bounds(OperationArgs& Args)
     return b;
 }
 
-extern "C" closure builtin_function_get_integer_bounds(OperationArgs& Args)
+extern "C" closure value_function_get_integer_bounds(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
     const auto& L = arg0.as_<R::RMaybe>();
-    auto arg1 = Args.evaluate_slot_to_value(1);
+    const auto& arg1 = args.value(1);
     const auto& U = arg1.as_<R::RMaybe>();
 
     Box<bounds<haskell_int>> b;

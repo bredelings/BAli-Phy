@@ -1,4 +1,5 @@
 #include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include "computation/haskell/Integer.hh"
 #include "util/utf8.hh"
 #include "util/math/ProbDensity.hh"
@@ -12,24 +13,24 @@ using std::string;
 using std::vector;
 
 // Lift an ordinary log density into the multiplicity-preserving density representation.
-extern "C" closure builtin_function_fromLogDensity(OperationArgs& Args)
+extern "C" closure value_function_fromLogDensity(const ValueArgs& args)
 {
-    auto density = Args.evaluate_slot_to_value(0).as_log_double();
+    auto density = args.value(0).as_log_double();
     return new Box<ProbDensity>(ProbDensity(density));
 }
 
 // Return the conventional log density while intentionally forgetting defect multiplicities.
-extern "C" closure builtin_function_collapseDensity(OperationArgs& Args)
+extern "C" closure value_function_collapseDensity(const ValueArgs& args)
 {
-    auto density_value = Args.evaluate_slot_to_value(0);
+    const auto& density_value = args.value(0);
     const auto& density = density_value.as_<Box<ProbDensity>>().value();
     return log_double_t(density);
 }
 
 // Invert an opaque density without collapsing its symbolic defect multiplicities.
-extern "C" closure builtin_function_reciprocalDensity(OperationArgs& Args)
+extern "C" closure value_function_reciprocalDensity(const ValueArgs& args)
 {
-    auto density_value = Args.evaluate_slot_to_value(0);
+    const auto& density_value = args.value(0);
     const auto& density = density_value.as_<Box<ProbDensity>>().value();
     return new Box<ProbDensity>(ProbDensity(1) / density);
 }

@@ -10,12 +10,12 @@ import Probability.Distribution.Tree.Moves (addTimeTreeMoves)
 import Probability.Distribution.Tree.UniformTimeTree (sampleUniformOrderedTree)
 import qualified Data.IntMap as IntMap
 
-foreign import bpcall "TreeDist:birth_death_log_p1" birthDeathLogP1 :: Double -> Double -> Double -> Double -> Double
-foreign import bpcall "TreeDist:birth_death_log_survival"
+foreign import vcall @U "TreeDist:birth_death_log_p1" birthDeathLogP1 :: Double -> Double -> Double -> Double -> Double
+foreign import vcall @U "TreeDist:birth_death_log_survival"
     birthDeathLogSurvival :: Double -> Double -> Double -> Double -> Double
-foreign import bpcall "TreeDist:birth_death_log_q" birthDeathLogQ :: Double -> Double -> Double -> Double -> Double
-foreign import bpcall "TreeDist:birth_death_hazard" birthDeathHazard :: Double -> Double -> Double -> Double -> Double
-foreign import bpcall "TreeDist:birth_death_inverse_hazard"
+foreign import vcall @U "TreeDist:birth_death_log_q" birthDeathLogQ :: Double -> Double -> Double -> Double -> Double
+foreign import vcall @U "TreeDist:birth_death_hazard" birthDeathHazard :: Double -> Double -> Double -> Double -> Double
+foreign import vcall @U "TreeDist:birth_death_inverse_hazard"
     birthDeathInverseHazard :: Double -> Double -> Double -> Double -> Double
 
 -- Numerical proposals outside the rate/age domain have zero density, not configuration errors.

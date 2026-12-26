@@ -25,7 +25,7 @@ foreign import trcall "Likelihood:peelBranchTowardRoot" peelBranchTowardRoot :: 
 foreign import trcall "Likelihood:peelBranchAwayFromRoot" peelBranchAwayFromRoot :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> EVector (NativeMatrix Double) -> Matrix Double -> CondLikes
 
 foreign import trcall "Likelihood:calcProbNonEq" calcProbNonEq :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> Matrix Double -> ProbDensity
-foreign import bpcall "Likelihood:peelBranchTowardRootNonEq" peelBranchTowardRootNonEq :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> EVector (NativeMatrix Double) -> CondLikes
+foreign import vcall @U "Likelihood:peelBranchTowardRootNonEq" peelBranchTowardRootNonEq :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> EVector (NativeMatrix Double) -> CondLikes
 foreign import trcall "Likelihood:peelBranchAwayFromRootNonEq" peelBranchAwayFromRootNonEq :: EVector CondLikes -> EVector CondLikes -> EVector PairwiseAlignment -> EVector (NativeMatrix Double) -> Matrix Double -> CondLikes
 
 foreign import trcall "Likelihood:propagateFrequencies" propagateFrequenciesNative :: Matrix Double -> EVector (NativeMatrix Double) -> Matrix Double
