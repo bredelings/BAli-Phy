@@ -42,7 +42,7 @@ logLikelihood = ln <$> likelihood
 logPosterior :: ContextAction Double
 logPosterior = ln <$> posterior
 
-foreign import trcall "MCMC:condLogOddsRaw" condLogOddsValuesRaw
+foreign import trcall RUU "MCMC:condLogOddsRaw" condLogOddsValuesRaw
   :: Modifiable Int -> Int -> ContextIndex -> IO (U.Vector Double)
 
 condLogOddsValues :: Modifiable Int -> Int -> ContextAction (U.Vector Double)

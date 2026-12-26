@@ -1,5 +1,4 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
-#include "computation/machine/args.hh"
 #include "computation/machine/value-args.hh"
 #include "computation/context.hh"
 #include "computation/runtime/interchangeable.hh"
@@ -326,25 +325,26 @@ extern "C" closure value_function_gibbsSampleCategoricalSubsetRaw(const ValueArg
 // For candidate collection C, W[i] = pi(C[i])*rho[i](C) defines the Gibbs conditional W[i]/sum(W).
 // Return log(W[i]/sum(j != i, W[j])); the corresponding conditional probabilities have posterior
 // expectation because the extended joint has marginal pi.
-extern "C" closure builtin_function_condLogOddsRaw(OperationArgs& Args)
+extern "C" closure value_function_condLogOddsRaw(const ValueArgs& args)
 {
-    assert(not Args.evaluate_changeables());
+    assert(not args.evaluate_changeables());
 
-    int selector_reg = Args.evaluate_slot_unchangeable(0);
-    int count = Args.evaluate_slot_to_value(1).as_cpp_int();
-    int context_index = Args.evaluate_slot_to_value(2).as_cpp_int();
+    int count = args.value(1).as_cpp_int();
+    int context_index = args.value(2).as_cpp_int();
 
     if (count <= 0)
         throw myexception()<<"condLogOddsRaw: value count "<<count<<" is not positive";
 
-    auto& M = Args.memory();
+    auto& M = args.memory();
     context_ref C(M, context_index);
     C.evaluate_program();
 
     object_ptr<Box<DenseVector<double>>> log_odds = new Box<DenseVector<double>>(count);
-    auto modifiable_reg = C.find_modifiable_reg(selector_reg);
+    auto modifiable_reg = C.find_modifiable_reg(args.reg_for_slot(0));
     if (not modifiable_reg)
     {
+        // The lookup can reduce a constant selector expression to an indirection.
+        int selector_reg = M.follow_reg_ref(args.reg_for_slot(0));
         if (not M.reg_is_constant(selector_reg))
             throw myexception()<<"condLogOddsRaw: selector reg "<<selector_reg
                                <<" is neither constant nor modifiable";
