@@ -1,7 +1,5 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
-#include "builtins/haskell-list-input.hh"
 #include "builtins/native-vector-input.hh"
-#include "computation/haskell/ids.hh"
 #include "computation/machine/args.hh"
 #include "computation/machine/value-args.hh"
 #include "util/dense-matrix.hh"
@@ -9,7 +7,6 @@
 
 #include <algorithm>
 #include <limits>
-#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -58,78 +55,31 @@ closure sized_vector_from_list(const ValueArgs& args)
     return result;
 }
 
-// Decode one U.Vector numeric constructor through dependent USEs of its view fields.
-// The returned input retains the native owner while exposing only the validated logical span.
+// Each input is ((offset, length), owner). Copy only the logical slice,
+// in list order, and check that the slices fill the cached result length.
 template<typename T>
-NativeVectorInput<T> read_unboxed_numeric_vector(OperationArgs& Args, int vector_reg,
-                                                  EdgeContingency contingency,
-                                                  std::string_view constructor_name)
+closure concat_unboxed_numeric_vectors(const ValueArgs& args)
 {
-    auto vector = Args.evaluate_reg_use_with_contingency(vector_reg, contingency);
-    const closure& vector_closure = Args.memory().closure_at(vector.value_reg);
-    auto constructor = vector_closure.get_code().to<Runtime::ConstructorApp>();
-    if (not constructor or get_unqualified_name(constructor->head.name()) != constructor_name or
-        constructor->head.n_args() != 3 or constructor->args.size() != 3)
-        throw myexception()<<"Data.Vector.Unboxed.concat: expected "<<constructor_name
-                           <<", but got "<<vector_closure.get_code().print();
-
-    int offset_reg = vector_closure.reg_for_constructor_slot(0);
-    int length_reg = vector_closure.reg_for_constructor_slot(1);
-    int owner_reg = vector_closure.reg_for_constructor_slot(2);
-
-    int offset_value_reg = Args.evaluate_reg_use(offset_reg, vector.edge_contingency);
-    auto offset_value = Args.memory().closure_at(offset_value_reg).get_code();
-    if (not offset_value.is_int())
-        throw myexception()<<"Data.Vector.Unboxed.concat: "<<constructor_name<<" offset is not an Int";
-
-    int length_value_reg = Args.evaluate_reg_use(length_reg, vector.edge_contingency);
-    auto length_value = Args.memory().closure_at(length_value_reg).get_code();
-    if (not length_value.is_int())
-        throw myexception()<<"Data.Vector.Unboxed.concat: "<<constructor_name<<" length is not an Int";
-
-    int owner_value_reg = Args.evaluate_reg_use(owner_reg, vector.edge_contingency);
-    const auto& owner_value = Args.memory().closure_at(owner_value_reg).get_code();
-    auto object_value = owner_value.template to<Runtime::ObjectValue>();
-    object_ptr<const Box<DenseVector<T>>> owner;
-    if (object_value)
-        owner = boost::dynamic_pointer_cast<const Box<DenseVector<T>>>(object_value->value);
-    if (not owner)
-        throw myexception()<<"Data.Vector.Unboxed.concat: "<<constructor_name
-                           <<" owner has the wrong native representation";
-
-    return NativeVectorInput<T>(std::move(owner), offset_value.as_cpp_int(), length_value.as_cpp_int(),
-                                "Data.Vector.Unboxed.concat");
-}
-
-// Copy validated numeric views into the pre-sized result while walking the input list once.
-// The supplied cached length is checked against the amount of data actually encountered.
-template<typename T>
-closure concat_unboxed_numeric_vectors(OperationArgs& Args, std::string_view constructor_name)
-{
-    auto count_arg = Args.evaluate_slot_to_value_with_contingency(0);
-    if (not count_arg.value.is_int())
-        throw myexception()<<"Data.Vector.Unboxed.concat: result length is not an Int";
-    int expected_count = count_arg.value.as_cpp_int();
+    int expected_count = args.value(0).as_cpp_int();
     if (expected_count < 0)
         throw myexception()<<"Data.Vector.Unboxed.concat: negative result length "<<expected_count;
 
     object_ptr<Box<DenseVector<T>>> result = new Box<DenseVector<T>>(expected_count);
-    std::size_t total = static_cast<std::size_t>(expected_count);
+    std::size_t total = expected_count;
     std::size_t offset = 0;
-    auto xs = Args.evaluate_reg_use_with_contingency(Args.reg_for_slot(1), count_arg.edge_contingency);
-
-    // Decode and copy one view at a time so only the current input owner must be retained.
-    // Every constructor and owner USE still receives the list cell's controlling contingency.
-    for_each_haskell_list_element(Args, xs, "Data.Vector.Unboxed.concat",
-        [&](int vector_reg, EdgeContingency contingency)
-        {
-            auto input = read_unboxed_numeric_vector<T>(Args, vector_reg, contingency, constructor_name);
-            auto values = input.view();
-            if (values.size() > total - offset)
-                throw myexception()<<"Data.Vector.Unboxed.concat: input lengths exceed cached result length";
+    for (const auto& input: args.value(1).as_<R::RVector>())
+    {
+        const auto& range = R::rpair_first(input);
+        int start = R::rpair_first(range).as_cpp_int();
+        int count = R::rpair_second(range).as_cpp_int();
+        const auto& owner = R::rpair_second(input).as_checked<Box<DenseVector<T>>>();
+        auto values = checked_native_vector_view<T>(owner, start, count, "Data.Vector.Unboxed.concat");
+        if (values.size() > total - offset)
+            throw myexception()<<"Data.Vector.Unboxed.concat: input lengths exceed cached result length";
+        if (not values.empty())
             std::copy(values.begin(), values.end(), result->data() + offset);
-            offset += values.size();
-        });
+        offset += values.size();
+    }
 
     if (offset != total)
         throw myexception()<<"Data.Vector.Unboxed.concat: input lengths do not match cached result length";
@@ -150,16 +100,16 @@ extern "C" closure value_function_sizedDoubleVectorFromList(const ValueArgs& arg
     return sized_vector_from_list<double>(args);
 }
 
-// Concatenate sliced Int views without materializing either elements or descriptors in Haskell.
-extern "C" closure builtin_function_concatIntVectors(OperationArgs& Args)
+// Concatenate sliced Int views without unpacking their elements in Haskell.
+extern "C" closure value_function_concatIntVectors(const ValueArgs& args)
 {
-    return concat_unboxed_numeric_vectors<haskell_int>(Args, "V_Int");
+    return concat_unboxed_numeric_vectors<haskell_int>(args);
 }
 
 // Concatenate sliced Double views through the same native numeric implementation.
-extern "C" closure builtin_function_concatDoubleVectors(OperationArgs& Args)
+extern "C" closure value_function_concatDoubleVectors(const ValueArgs& args)
 {
-    return concat_unboxed_numeric_vectors<double>(Args, "V_Double");
+    return concat_unboxed_numeric_vectors<double>(args);
 }
 
 // Copy one logical unboxed Int view directly into the legacy boxed runtime representation.

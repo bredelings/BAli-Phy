@@ -20,7 +20,8 @@ import Data.Ord (min)
 import Data.Tuple (fst, snd)
 import Foreign.NativeVector
     (NativeVector, sizedIntVectorFromListNative, sizedDoubleVectorFromListNative)
-import Foreign.Pair (EPair, c_fst, c_snd)
+import Foreign.Pair (EPair, c_pair, c_fst, c_snd)
+import Foreign.Vector (EVector, listToVector)
 
 data family Vector a
 
@@ -45,8 +46,10 @@ class Unbox a where
 
 foreign import bpcall "NativeVector:vectorKonstNative" intVectorReplicateNative :: Int -> Int -> NativeVector Int
 foreign import bpcall "NativeVector:vectorKonstNative" doubleVectorReplicateNative :: Double -> Int -> NativeVector Double
-foreign import bpcall "NativeVector:concatIntVectors" concatIntVectorsNative :: Int -> [Vector Int] -> NativeVector Int
-foreign import bpcall "NativeVector:concatDoubleVectors" concatDoubleVectorsNative :: Int -> [Vector Double] -> NativeVector Double
+foreign import vcall @U "NativeVector:concatIntVectors" concatIntVectorsNative
+    :: Int -> EVector (EPair (EPair Int Int) (NativeVector Int)) -> NativeVector Int
+foreign import vcall @U "NativeVector:concatDoubleVectors" concatDoubleVectorsNative
+    :: Int -> EVector (EPair (EPair Int Int) (NativeVector Double)) -> NativeVector Double
 foreign import ecall "NativeVector:unsafeIntIndex" unsafeIntIndexNative :: NativeVector Int -> Int -> Int
 foreign import ecall "NativeVector:unsafeDoubleIndex" unsafeDoubleIndexNative :: NativeVector Double -> Int -> Double
 foreign import ecall "NativeVector:intVectorSize" intVectorSizeNative :: NativeVector Int -> Int
@@ -62,7 +65,10 @@ instance Unbox Int where
         V_Int 0 count (sizedIntVectorFromListNative count values)
     basicReplicate count value =
         V_Int 0 count (intVectorReplicateNative value count)
-    basicConcatN count values = V_Int 0 count (concatIntVectorsNative count values)
+    basicConcatN count values =
+        V_Int 0 count (concatIntVectorsNative count (listToVector (List.map view values)))
+      where
+        view (V_Int offset n owner) = c_pair (c_pair offset n) owner
 
 instance Unbox Double where
     basicLength (V_Double _ count _) = count
@@ -74,7 +80,10 @@ instance Unbox Double where
         V_Double 0 count (sizedDoubleVectorFromListNative count values)
     basicReplicate count value =
         V_Double 0 count (doubleVectorReplicateNative value count)
-    basicConcatN count values = V_Double 0 count (concatDoubleVectorsNative count values)
+    basicConcatN count values =
+        V_Double 0 count (concatDoubleVectorsNative count (listToVector (List.map view values)))
+      where
+        view (V_Double offset n owner) = c_pair (c_pair offset n) owner
 
 instance (Unbox a, Unbox b) => Unbox (a,b) where
     basicLength (V_2 count _ _) = count
