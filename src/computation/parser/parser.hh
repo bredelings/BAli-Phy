@@ -6155,7 +6155,7 @@ switch (yykind)
     /// Constants.
     enum
     {
-      yylast_ = 5790,     ///< Last index in yytable_.
+      yylast_ = 5926,     ///< Last index in yytable_.
       yynnts_ = 222,  ///< Number of nonterminal symbols.
       yyfinal_ = 12 ///< Termination state number.
     };

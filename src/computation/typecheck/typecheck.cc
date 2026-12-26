@@ -1660,9 +1660,9 @@ void TypeChecker::annotate_foreign_declarations(vector<Hs::ForeignDecl>& declara
                 info.layout = make_foreign_abi_layout(*info.public_type,
                                                       info.abi_type);
 
-            // vcall modes describe the arguments before the IO wrapper supplies RealWorld.
-            // A direct RawImport can already have a world slot in its translated signature.
-            if (unloc(declaration.call_conv) == "vcall")
+            // Both direct and translated imports specify demands on raw argument slots.
+            // Neither the IO wrapper nor RawImport's world token is a user argument.
+            if (not declaration.argument_modes.empty())
             {
                 bool world = info.needs_io_wrapper or (info.layout and info.layout->world_token);
                 auto n = abi_args.size() - world;
@@ -1670,13 +1670,15 @@ void TypeChecker::annotate_foreign_declarations(vector<Hs::ForeignDecl>& declara
                 bool uniform = modes.starts_with('@');
                 if ((uniform and modes.size() != 2) or modes.find_first_not_of("UFR", uniform) != string::npos)
                 {
-                    record_error(Note()<<"Invalid vcall modes '"<<modes<<"' for "<<get_unqualified_name(public_name)
+                    record_error(Note()<<"Invalid "<<unloc(declaration.call_conv)<<" modes '"<<modes<<"' for "
+                                       <<get_unqualified_name(public_name)
                                        <<". Expected U, F or R per argument, or @U, @F or @R");
                     continue;
                 }
                 if (not uniform and modes.size() != n)
                 {
-                    record_error(Note()<<"Expected "<<n<<" vcall argument modes for "<<get_unqualified_name(public_name)
+                    record_error(Note()<<"Expected "<<n<<" "<<unloc(declaration.call_conv)<<" argument modes for "
+                                       <<get_unqualified_name(public_name)
                                        <<", got '"<<modes<<"'");
                     continue;
                 }

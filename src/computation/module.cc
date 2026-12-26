@@ -1235,6 +1235,13 @@ std::shared_ptr<CompiledModule> compile(const Program& P, std::shared_ptr<Module
     return compile_parsed_module(P, std::move(MM));
 }
 
+// trcall generates a Haskell wrapper. Explicit modes select vcall for the raw
+// operation, even when the mode string expands to zero arguments.
+static string raw_call_conv(const Hs::ForeignDecl& decl)
+{
+    return decl.argument_modes.empty() ? unloc(decl.call_conv) : "vcall";
+}
+
 // Compile an already parsed module after its cache has been rejected.
 std::shared_ptr<CompiledModule> compile_parsed_module(const Program& P, std::shared_ptr<Module> MM)
 {
@@ -1413,9 +1420,9 @@ std::shared_ptr<CompiledModule> compile_parsed_module(const Program& P, std::sha
         info.raw_name = info.public_name;
         info.plugin_name = declaration.plugin_name;
         info.symbol_name = declaration.symbol_name;
-        info.call_conv = unloc(declaration.call_conv);
+        info.call_conv = raw_call_conv(declaration);
         info.argument_modes = checked.argument_modes;
-        if (info.call_conv == "trcall") info.raw_name += "$raw";
+        if (unloc(declaration.call_conv) == "trcall") info.raw_name += "$raw";
 
         info.haskell_type = checked.public_type.value_or(checked.haskell_type);
         info.foreign_type = checked.foreign_type;
@@ -2016,7 +2023,7 @@ Core::Decls<> Module::optimize(const simplifier_options& opts, FreshVarState& fv
 // public argument types are separate from the demands made by the operation.
 static Core::Exp<> load_builtin(const Haskell::ForeignDecl& decl, int n, const module_loader& loader)
 {
-    const auto& conv = unloc(decl.call_conv);
+    auto conv = raw_call_conv(decl);
     auto fn = loader.load_builtin_ptr(decl.plugin_name, decl.symbol_name, conv);
     auto args = make_vars<>(n);
     auto args_exp = args | std::ranges::to<vector<Core::Exp<>>>();

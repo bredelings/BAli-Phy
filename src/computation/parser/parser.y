@@ -672,6 +672,12 @@ topdecl: cl_decl                               {$$ = $1;}
 |        stand_alone_deriving                  {$$ = $1;}
 |        "default" opt_class "(" comma_types0 ")"        {$$ = {@$,Hs::DefaultDecl($2,$4)}; }
 |        "foreign" "import" call_conv STRING var "::" sigtypedoc  {$$ = {@$,Hs::ForeignDecl($3, $4, {@5,$5}, $7)};}
+|        "foreign" "import" "trcall" vcall_modes STRING var "::" sigtypedoc
+         {
+             Hs::ForeignDecl decl({@3,"trcall"}, $5, {@6,$6}, $8);
+             decl.argument_modes = $4;
+             $$ = {@$,decl};
+         }
 |        "foreign" "import" VARID vcall_modes STRING var "::" sigtypedoc
          {
              // Recognize vcall only here so it remains an ordinary identifier elsewhere.

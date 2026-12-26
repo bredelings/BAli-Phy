@@ -148,7 +148,7 @@ static void dump_ffi_info(ostream& out,
     out<<"C++ symbol:\n"
        <<"  "<<ffi_cpp_symbol(info)<<"\n\n"
        <<"Calling convention:\n"
-       <<"  "<<info.call_conv<<"\n\n";
+       <<"  "<<(info.raw_name != info.public_name ? "trcall" : info.call_conv)<<"\n\n";
     if (info.call_conv == "vcall")
         out<<"Argument modes:\n  "<<info.argument_modes<<"\n\n";
     out<<"Public type:\n"
@@ -766,7 +766,7 @@ int main(int argc,char* argv[])
                 for(const auto& info: M2->foreign_infos())
                 {
                     const auto& source_type =
-                        info.call_conv == "trcall"
+                        info.raw_name != info.public_name
                         ? info.haskell_type
                         : info.foreign_type;
                     std::cerr<<info.public_name<<"\n"
