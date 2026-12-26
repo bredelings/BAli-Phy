@@ -1,4 +1,6 @@
+#include "computation/closure.hh"
 #include "computation/core/func.hh"
+#include "computation/operation.hh"
 #include "computation/preprocess.hh"
 #include "computation/runtime/ast.hh"
 #include "computation/runtime/indexify.hh"
@@ -44,6 +46,24 @@ namespace
             Core::NonRec<>{{z, Core::ConApp<>{"Pair", {x, int_constant(3)}}}},
             std::move(body)};
         return Core::Lambda<>{x, body};
+    }
+
+    // Numerical results alone cannot distinguish USE from FORCE. While vcall lowers to
+    // blocks, check that repeated references retain their individual modes across translation.
+    void check_vcall_round_trip()
+    {
+        value_operation_fn op = [](const ValueArgs&) {return closure(0);};
+        Core::Var<> x("x");
+        Core::BuiltinOp<> call("Test", "mixed", "vcall", {x, x, x}, reinterpret_cast<void*>(op));
+        call.argument_modes = "RUF";
+        FreshVarState fresh;
+        auto prepared = prepare_for_translation(fresh, Core::Lambda<>{x, call});
+        const auto& block = prepared.as<Runtime::Lambda>().body.as<Runtime::UseForceBlock>();
+        using enum use_force_mode;
+        require(block.inputs.size() == 2 and block.inputs[0].first == use and block.inputs[1].first == force,
+                "vcall lost or reordered the declared demands on a repeated argument");
+        require(prepare_for_translation(fresh, unprepare_for_translation(prepared)) == prepared,
+                "repreparing a vcall must preserve the block and its operation");
     }
 
     // Splitting f x y z into unary calls gives the same result but allocates intermediate
@@ -110,6 +130,7 @@ void run_transform_tests()
 {
     check_inverse_preprocess_round_trip();
     check_multi_argument_application();
+    check_vcall_round_trip();
     check_binder_after_trimming();
 }
 }
