@@ -438,29 +438,6 @@ extern "C" closure value_function_restrictKeys(const ValueArgs& args)
     return result;
 }
 
-// Build selected IntMap values directly; sibling entry USEs inherit only the
-// map and key-set contingencies, never earlier entry values.
-extern "C" closure builtin_function_restrictKeysToVector(OperationArgs& Args)
-{
-    auto [map_arg,map_is_cont] = Args.evaluate_slot_to_value_with_contingency(0);
-    const auto& map = map_arg.as_<IntMap>();
-
-    // The order for a specific keys object should remain unchanged.
-    auto [keys_arg, keys_are_cont] = Args.evaluate_slot_to_value_with_contingency(1);
-    auto& keys = keys_arg.as_<IntSet>();
-
-    object_ptr<R::RVector> result = new R::RVector;
-    result->reserve(keys.size());
-
-    for(auto key: keys)
-    {
-        int r = map[key];
-        int value_reg = Args.evaluate_reg_use(r, map_is_cont | keys_are_cont);
-        result->push_back(Args.memory().closure_at(value_reg).get_code());
-    }
-    return result;
-}
-
 extern "C" closure value_function_withoutKeys(const ValueArgs& args)
 {
     const auto& arg0 = args.value(0);
