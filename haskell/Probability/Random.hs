@@ -459,7 +459,7 @@ foreign import bpcall "MCMC:" getInterchangeableId :: IO Int
 foreign import bpcall "MCMC:" interchangeEntriesRaw :: Int -> ContextIndex -> IO ()
 interchangeEntries id = simpleTransitionKernel $ interchangeEntriesRaw id
 
-foreign import bpcall "MCMC:" registerInterchangeable :: Int -> a -> Effect
+foreign import vcall UF "MCMC:" registerInterchangeable :: Int -> a -> Effect
 
 foreign import vcall @R "Modifiables:interchangeable" interchangeableRaw :: (a->b) -> a -> c -> b
 

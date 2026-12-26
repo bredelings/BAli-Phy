@@ -5,7 +5,7 @@ import Control.Monad
 -- An Effect may be a node in a graph??
 data Effect
 
-foreign import bpcall "Modifiables:" getProperties :: a -> b
+foreign import vcall @F "Modifiables:" getProperties :: a -> b
 
 {-
  For effects, such as registering a prior, we need to be able to

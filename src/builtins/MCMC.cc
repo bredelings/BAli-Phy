@@ -34,30 +34,32 @@ using std::shared_ptr;
 
 using SamplerHandle = Box<shared_ptr<MCMC::Sampler>>;
 
-extern "C" closure builtin_function_registerTransitionKernelRaw(OperationArgs& Args)
+extern "C" closure value_function_registerTransitionKernelRaw(const ValueArgs& args)
 {
-    double rate = Args.evaluate_slot_to_value(0).as_double();
+    double rate = args.value(0).as_double();
 
-    int r_transition_kernel = Args.evaluate_reg_use(Args.reg_for_slot(1));
+    int r_transition_kernel = args.retain_used_value(1);
 
     R::Exp E = R::ConstructorApp("Effect.TransitionKernel", 2,
                                  {rate, R::IndexVar(0)});
 
-    int r_effect = Args.allocate(closure{std::move(E), {r_transition_kernel}});
+    int r_effect = args.allocate(closure{std::move(E), {r_transition_kernel}});
 
-    return Args.register_effect(r_effect);
+    return args.register_effect(r_effect);
 }
 
-extern "C" closure builtin_function_registerLogger(OperationArgs& Args)
+extern "C" closure value_function_registerLogger(const ValueArgs& args)
 {
-    int r_logger = Args.evaluate_reg_force(Args.reg_for_slot(0));
+    // perform_logger expects a stable pair of functions. As before, FORCE alone
+    // would not keep this reference valid if the pair itself could change.
+    int r_logger = args.value_reg(0);
 
     R::Exp E = R::ConstructorApp("Effect.Logger", 2,
                                  {R::IndexVar(0)});
 
-    int r_effect = Args.allocate(closure{std::move(E), {r_logger}});
+    int r_effect = args.allocate(closure{std::move(E), {r_logger}});
 
-    return Args.register_effect(r_effect);
+    return args.register_effect(r_effect);
 }
 
 // Resample each indicator from its two-state conditional and accumulate the
@@ -1399,17 +1401,15 @@ extern "C" closure builtin_function_getInterchangeableId(OperationArgs& Args)
 }
 
 
-extern "C" closure builtin_function_registerInterchangeable(OperationArgs& Args)
+extern "C" closure value_function_registerInterchangeable(const ValueArgs& args)
 {
     // 1. Get the interchangeable id.
-    int id = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int id = args.value(0).as_cpp_int();
 
-    // 2. Force the interchangeable and get its address
-    Args.evaluate_slot_to_value_(1);
+    // 2. Get the address of the interchangeable forced by the block.
+    int r_ix = args.source_reg(1);
 
-    int r_ix = Args.reg_for_slot(1);
-
-    auto& M = Args.memory();
+    auto& M = args.memory();
 
     r_ix = M.follow_reg_ref_no_force(r_ix);
 
@@ -1418,9 +1418,9 @@ extern "C" closure builtin_function_registerInterchangeable(OperationArgs& Args)
     // 3. Create the effect
     object_ptr<RegisterInterchangeable> e(new RegisterInterchangeable{id, r_ix, M.next_interchangeable_serial++});
 
-    int r_effect = Args.allocate(closure(e));
+    int r_effect = args.allocate(closure(e));
 
-    return Args.register_effect(r_effect);
+    return args.register_effect(r_effect);
 }
 
 Proposal interchange_regs_proposal(int r1, int r2)

@@ -18,6 +18,7 @@ class ValueArgs
         return std::span<const int>(reduction.memory().stack).subspan(first, count);
     }
 
+public:
     // Each U or F slot names one of the block's fresh binders. The remaining indices
     // and direct references may be lazy, even if their registers happen to be in WHNF.
     int value_reg(int slot) const
@@ -28,11 +29,20 @@ class ValueArgs
         return r;
     }
 
-public:
     ValueArgs(OperationArgs& args, const Runtime::OperationApp& op, std::size_t n = 0)
         :reduction(args), app(op), first(args.memory().stack.size() - n), count(n) {}
 
     int n_args() const { return static_cast<int>(app.args.size()); }
+
+    // An effect can refer to the original variable even though the block binds its
+    // value. Input order is binder order, and de Bruijn indices count from the end.
+    int source_reg(int slot) const
+    {
+        auto i = app.args[slot].as<R::IndexVar>().index;
+        assert(i < count);
+        const auto& block = reduction.current_expression().as<R::UseForceBlock>();
+        return reg_for_ref(reduction.current_environment(), block.inputs[count-1-i].second);
+    }
 
     // A USE can outlive the step that supplied its Int. regs_maybe_different_value
     // permits reuse across equal Ints in different registers, so retain an owned copy
@@ -65,7 +75,18 @@ public:
         return reg_for_ref(extend(reduction.current_environment(), bindings()), arg);
     }
 
+    reg_heap& memory() const { return reduction.memory(); }
+
+    void make_changeable() const { reduction.make_changeable(); }
+
+    // An effect registers itself with the current step and returns its own reference.
+    closure register_effect(int r) const
+    {
+        return reduction.register_effect(r);
+    }
+
     // As for LET, new registers stay rooted until the reduction installs its result.
+    int allocate_reg() const { return reduction.allocate_reg(); }
     int allocate(closure&& c) const { return reduction.allocate(std::move(c)); }
 };
 

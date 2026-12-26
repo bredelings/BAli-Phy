@@ -48,7 +48,7 @@ unsafePerformIO :: IO c -> c
 unsafePerformIO f = let (s,x) = runIO f 0#
                     in x
 
-foreign import bpcall "Modifiables:changeable_apply" _changeable_apply :: (a -> b) -> a -> b
+foreign import vcall @R "Modifiables:changeable_apply" _changeable_apply :: (a -> b) -> a -> b
 changeableIO f = IO (\s -> _changeable_apply (runIO f) s)
 
 -- We used to have let x = s `seq` f s in (x `seq` s, x).

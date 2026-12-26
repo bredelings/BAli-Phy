@@ -13,7 +13,7 @@ type GetContextFields = Int -> ContextIndex -> IO CJSON
 type LogSample = Int -> CJSON -> IO ()
 type LoggerAction = (GetContextFields, LogSample)
 
-foreign import bpcall "MCMC:" registerLogger :: LoggerAction -> IO Effect
+foreign import vcall @F "MCMC:" registerLogger :: LoggerAction -> IO Effect
 
 foreign import bpcall "MCMC:" logJSONRaw :: ContextIndex -> Int -> IO CJSON
 logJSONLine context iter = cjsonToText <$> logJSONRaw context iter
