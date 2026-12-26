@@ -241,8 +241,10 @@ toLists matrix = mapFrom 0 (rows matrix) $ \i ->
 foreign import vcall @U "Matrix:reshapeVector" reshapeVectorNative :: Int -> NativeVector a -> NativeMatrix a
 foreign import vcall @U "Matrix:vectorAsRow" vectorAsRowNative :: NativeVector a -> NativeMatrix a
 foreign import vcall @U "Matrix:vectorAsColumn" vectorAsColumnNative :: NativeVector a -> NativeMatrix a
-foreign import bpcall "Matrix:matrixFromRowsNative" matrixFromRowsNative :: Int -> Int -> [NativeVector a] -> NativeMatrix a
-foreign import bpcall "Matrix:matrixFromColumnsNative" matrixFromColumnsNative :: Int -> Int -> [NativeVector a] -> NativeMatrix a
+foreign import vcall @U "Matrix:matrixFromRowsNative"
+    matrixFromRowsNative :: Int -> Int -> EVector (NativeVector a) -> NativeMatrix a
+foreign import vcall @U "Matrix:matrixFromColumnsNative"
+    matrixFromColumnsNative :: Int -> Int -> EVector (NativeVector a) -> NativeMatrix a
 foreign import vcall @U "Matrix:matrixRowNative" matrixRowNative :: Int -> NativeMatrix a -> NativeVector a
 foreign import vcall @U "Matrix:matrixColumnNative" matrixColumnNative :: Int -> NativeMatrix a -> NativeVector a
 
@@ -287,7 +289,7 @@ fromRows vectors =
         Nothing -> error "Numeric.LinearAlgebra.fromRows: vectors have incompatible sizes"
         Just 0 -> (length vectors >< 0) []
         Just columns -> Matrix (length vectors) columns
-            (matrixFromRowsNative (length vectors) columns (map nativeVector vectors))
+            (matrixFromRowsNative (length vectors) columns (listToVector (map nativeVector vectors)))
 
 -- Extract matrix rows as independent native vectors without passing through
 -- a structural EVector.
@@ -303,7 +305,7 @@ fromColumns vectors =
         Nothing -> error "Numeric.LinearAlgebra.fromRows: vectors have incompatible sizes"
         Just 0 -> (0 >< length vectors) []
         Just rowCount -> Matrix rowCount (length vectors)
-            (matrixFromColumnsNative (length vectors) rowCount (map nativeVector vectors))
+            (matrixFromColumnsNative (length vectors) rowCount (listToVector (map nativeVector vectors)))
 
 toColumns :: Element a => Matrix a -> [Vector a]
 toColumns matrix =
@@ -365,7 +367,8 @@ linspace count (start, end) = fromList
   where step = (end - start) / fromIntegral (count - 1)
 
 foreign import vcall @U "Matrix:subVectorNative" subVectorNative :: Int -> Int -> NativeVector a -> NativeVector a
-foreign import bpcall "Matrix:joinVectorsNative" joinVectorsNative :: Int -> [NativeVector a] -> NativeVector a
+foreign import vcall @U "Matrix:joinVectorsNative"
+    joinVectorsNative :: Int -> EVector (NativeVector a) -> NativeVector a
 
 subVector :: Element a => Int -> Int -> Vector a -> Vector a
 subVector start count values = Vector count
@@ -384,7 +387,7 @@ takesV counts values = segments 0 counts
 vjoin :: Element a => [Vector a] -> Vector a
 vjoin [] = fromList []
 vjoin values = Vector total
-    (joinVectorsNative total (map nativeVector values))
+    (joinVectorsNative total (listToVector (map nativeVector values)))
   where total = sum (map vectorSize values)
 
 foreign import vcall @U "Matrix:subMatrixNative" subMatrixNative :: Int -> Int -> Int -> Int -> NativeMatrix a -> NativeMatrix a

@@ -1,6 +1,5 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
 //#define DEBUG_RATE_MATRIX
-#include "builtins/haskell-list-input.hh"
 #include "computation/machine/args.hh"
 #include "computation/machine/value-args.hh"
 #include "math/exponential.hh"
@@ -397,71 +396,27 @@ void copy_matrix_vector(DenseMatrix<T>& result, int index,
                            <<" does not conform to destination extent "<<extent;
 }
 
-// Continue walking a Haskell list after its first native vector and copy all
-// vectors into one newly allocated matrix.
-template <typename T>
-closure matrix_from_vectors(OperationArgs& Args, int count, int extent,
-                            UseWithContingency xs,
-                            const Box<DenseVector<T>>& first, bool by_rows)
+// The nonempty input determines the scalar type. Each vector either fills
+// its row or column or supplies a single value for broadcast.
+closure matrix_from_vectors(const ValueArgs& args, bool by_rows)
 {
-    int rows = by_rows ? count : extent;
-    int columns = by_rows ? extent : count;
-    auto result = new Box<DenseMatrix<T>>(rows, columns);
-    copy_matrix_vector(*result, 0, first, by_rows);
-
-    for(int i=1; i<count; i++)
-    {
-        const closure& xs_closure = Args.memory().closure_at(xs.value_reg);
-        auto list_cell = xs_closure.get_code().to<Runtime::ConstructorApp>();
-        if (not list_cell or list_cell->head.name() != ":" or list_cell->head.n_args() != 2)
-            throw myexception()<<"matrix from vectors: expected "<<count<<" rows or columns";
-
-        int element = xs_closure.reg_for_constructor_slot(0);
-        int next_tail = xs_closure.reg_for_constructor_slot(1);
-        int value = Args.evaluate_reg_use(element, xs.edge_contingency);
-        const auto& expression = Args.memory().closure_at(value).get_code();
-        if (not expression.is_a<Box<DenseVector<T>>>() )
-            throw myexception()<<"matrix from vectors: vectors have different native representations";
-        copy_matrix_vector(*result, i, expression.as_<Box<DenseVector<T>>>(), by_rows);
-        xs = Args.evaluate_reg_use_with_contingency(
-            next_tail, xs.edge_contingency);
-    }
-    return result;
-}
-
-// Start a contingency-aware traversal and dispatch the result's scalar
-// representation from the first vector.
-closure matrix_from_vectors(OperationArgs& Args, bool by_rows)
-{
-    auto count_arg = Args.evaluate_slot_to_value_with_contingency(0);
-    int count = count_arg.value.as_cpp_int();
-    int extent = Args.evaluate_slot_to_value(1).as_cpp_int();
+    int count = args.value(0).as_cpp_int();
+    int extent = args.value(1).as_cpp_int();
     if (count <= 0 or extent <= 0)
         throw myexception()<<"matrix from vectors: positive dimensions are required";
+    const auto& inputs = args.value(2).as_<R::RVector>();
+    if (not std::cmp_equal(inputs.size(), count))
+        throw myexception()<<"matrix from vectors: expected "<<count<<" rows or columns";
 
-    auto xs = Args.evaluate_slot_use_with_contingency(2);
-    const closure& xs_closure = Args.memory().closure_at(xs.value_reg);
-    auto list_cell = xs_closure.get_code().to<Runtime::ConstructorApp>();
-    if (not list_cell or list_cell->head.name() != ":" or list_cell->head.n_args() != 2)
-        throw myexception()<<"matrix from vectors: expected a nonempty vector list";
-
-    int element = xs_closure.reg_for_constructor_slot(0);
-    int tail_reg = xs_closure.reg_for_constructor_slot(1);
-    auto first_vector = Args.evaluate_reg_use_with_contingency(
-        element, xs.edge_contingency);
-    const auto& expression = Args.memory().closure_at(first_vector.value_reg).get_code();
-    auto tail = Args.evaluate_reg_use_with_contingency(
-        tail_reg, xs.edge_contingency);
-    tail.edge_contingency = tail.edge_contingency |
-        first_vector.edge_contingency | count_arg.edge_contingency;
-
-    if (expression.is_a<Box<DenseVector<double>>>() )
-        return matrix_from_vectors<double>(Args, count, extent, tail,
-            expression.as_<Box<DenseVector<double>>>(), by_rows);
-    if (expression.is_a<Box<DenseVector<haskell_int>>>() )
-        return matrix_from_vectors<haskell_int>(Args, count, extent, tail,
-            expression.as_<Box<DenseVector<haskell_int>>>(), by_rows);
-    throw myexception()<<"matrix from vectors: unsupported native vector representation";
+    // Allocate once and check that all vectors have the first one's representation.
+    return visit_numeric_vector(inputs.front(), [&](const auto& first) -> closure {
+        using Vector = std::remove_cvref_t<decltype(first)>;
+        using Matrix = Box<DenseMatrix<typename Vector::Scalar>>;
+        object_ptr<Matrix> result(new Matrix(by_rows ? count : extent, by_rows ? extent : count));
+        for (int i = 0; i < count; ++i)
+            copy_matrix_vector(*result, i, inputs[i].as_checked<Vector>(), by_rows);
+        return result;
+    });
 }
 
 // Copy one matrix row or column into a column-stored native vector.
@@ -527,74 +482,6 @@ closure gather_matrix(const Box<NativeMatrix>& matrix,
         for(Eigen::Index j=0; j<column_indices.size(); j++)
             (*result)(i,j) = matrix(row_indices(i), column_indices(j));
     return result;
-}
-
-// USE and append one numeric vector while preserving the list cell's controlling contingency.
-// The enclosing traversal has already selected T from the first vector.
-template <typename T>
-void append_join_vector(OperationArgs& Args, int element_reg, EdgeContingency contingency,
-                        Box<DenseVector<T>>& result, int total, int& offset)
-{
-    int value_reg = Args.evaluate_reg_use(element_reg, contingency);
-    const auto& expression = Args.memory().closure_at(value_reg).get_code();
-    if (not expression.is_a<Box<DenseVector<T>>>() )
-        throw myexception()<<"vjoin: vectors have different native representations";
-    const auto& vector = expression.as_<Box<DenseVector<T>>>();
-    if (offset + vector.size() > total)
-        throw myexception()<<"vjoin: vector lengths exceed declared total";
-    result.segment(offset, vector.size()) = vector;
-    offset += vector.size();
-}
-
-// Copy a same-representation native-vector list into one pre-sized allocation.
-// The first vector was evaluated separately to select the numeric representation.
-template <typename T>
-closure join_vectors(OperationArgs& Args, int total, UseWithContingency xs,
-                     const Box<DenseVector<T>>& first)
-{
-    auto result = new Box<DenseVector<T>>(total);
-    int offset = first.size();
-    if (offset > total)
-        throw myexception()<<"vjoin: vector lengths exceed declared total";
-    result->head(offset) = first;
-
-    // Append each remaining vector after the shared walker has propagated its list contingency.
-    for_each_haskell_list_element(Args, xs, "vjoin",
-        [&](int element_reg, EdgeContingency contingency)
-        {
-            append_join_vector(Args, element_reg, contingency, *result, total, offset);
-        });
-
-    if (offset != total)
-        throw myexception()<<"vjoin: vector lengths do not match declared total";
-    return result;
-}
-
-// Dispatch a nonempty vector-list join from its first native representation.
-closure join_vectors(OperationArgs& Args)
-{
-    int total = Args.evaluate_slot_to_value(0).as_cpp_int();
-    auto xs = Args.evaluate_slot_use_with_contingency(1);
-    const closure& xs_closure = Args.memory().closure_at(xs.value_reg);
-    auto list_cell = xs_closure.get_code().to<Runtime::ConstructorApp>();
-    if (not list_cell or list_cell->head.name() != ":" or list_cell->head.n_args() != 2)
-        throw myexception()<<"vjoin: expected a nonempty vector list";
-    int element = xs_closure.reg_for_constructor_slot(0);
-    int tail_reg = xs_closure.reg_for_constructor_slot(1);
-    auto first_vector = Args.evaluate_reg_use_with_contingency(
-        element, xs.edge_contingency);
-    const auto& expression = Args.memory().closure_at(first_vector.value_reg).get_code();
-    auto tail = Args.evaluate_reg_use_with_contingency(
-        tail_reg, xs.edge_contingency);
-    tail.edge_contingency = tail.edge_contingency |
-        first_vector.edge_contingency;
-    if (expression.is_a<Box<DenseVector<double>>>() )
-        return join_vectors<double>(Args, total, tail,
-            expression.as_<Box<DenseVector<double>>>());
-    if (expression.is_a<Box<DenseVector<haskell_int>>>() )
-        return join_vectors<haskell_int>(Args, total, tail,
-            expression.as_<Box<DenseVector<haskell_int>>>());
-    throw myexception()<<"vjoin: unsupported native vector representation";
 }
 
 // Join matrices along one axis, broadcasting a singleton perpendicular
@@ -961,15 +848,15 @@ extern "C" closure value_function_vectorAsColumn(const ValueArgs& args)
 }
 
 // Stack native vectors as matrix rows without scalar Haskell-list conversion.
-extern "C" closure builtin_function_matrixFromRowsNative(OperationArgs& Args)
+extern "C" closure value_function_matrixFromRowsNative(const ValueArgs& args)
 {
-    return matrix_from_vectors(Args, true);
+    return matrix_from_vectors(args, true);
 }
 
 // Stack native vectors as matrix columns without an intermediate transpose.
-extern "C" closure builtin_function_matrixFromColumnsNative(OperationArgs& Args)
+extern "C" closure value_function_matrixFromColumnsNative(const ValueArgs& args)
 {
-    return matrix_from_vectors(Args, false);
+    return matrix_from_vectors(args, false);
 }
 
 // Extract one matrix row as an independent native vector.
@@ -1003,10 +890,32 @@ extern "C" closure value_function_subVectorNative(const ValueArgs& args)
     });
 }
 
-// Join a nonempty Haskell list of native vectors into one allocation.
-extern "C" closure builtin_function_joinVectorsNative(OperationArgs& Args)
+// Join complete numeric vectors in source order. Each must have the same
+// representation and together they must fill exactly the declared length.
+extern "C" closure value_function_joinVectorsNative(const ValueArgs& args)
 {
-    return join_vectors(Args);
+    int total = args.value(0).as_cpp_int();
+    const auto& inputs = args.value(1).as_<R::RVector>();
+    if (inputs.empty())
+        throw myexception()<<"vjoin: expected a nonempty vector list";
+
+    // Dispatch on the first vector and concatenate directly into one output buffer.
+    return visit_numeric_vector(inputs.front(), [&](const auto& first) -> closure {
+        using Vector = std::remove_cvref_t<decltype(first)>;
+        object_ptr<Vector> result(new Vector(total));
+        int offset = 0;
+        for (const auto& input: inputs)
+        {
+            const auto& vector = input.as_checked<Vector>();
+            if (vector.size() > total - offset)
+                throw myexception()<<"vjoin: vector lengths exceed declared total";
+            result->segment(offset, vector.size()) = vector;
+            offset += vector.size();
+        }
+        if (offset != total)
+            throw myexception()<<"vjoin: vector lengths do not match declared total";
+        return result;
+    });
 }
 
 // Extract a rectangular Eigen block from either matrix representation.
