@@ -15,6 +15,7 @@ using std::map;
 using std::set;
 using std::pair;
 
+#include "stacked-register-roots.hh"
 #include "args.hh"
 
 long total_reductions = 0;
@@ -290,7 +291,8 @@ namespace
         return C.get_code().to<R::IndexVar>();
     }
 
-    // Read operands in order and invoke the e-op with its first argument at the top of the stack.
+    // Both nested e-ops and blocks use the same value stack. Only the former recurse
+    // into their operands. The last value pushed supplies the first primitive argument.
     R::Exp invoke_e_op(const R::OperationApp& app, const auto& read_arg)
     {
         const auto initial_size = e_value_stack.size();
@@ -325,8 +327,49 @@ namespace
         }
     }
 
-    // Dispatch one reduction directly on the operation or expression to be evaluated.
-    closure reduce_once(OperationArgs& Args)
+    // Interpret the fixed demands of one reduction. The evaluator still owns the step,
+    // including the decision whether to install the result in the source or to call it.
+    closure reduce_block(OperationArgs& Args, stacked_register_roots& roots, const R::UseForceBlock& block)
+    {
+        // Each operand refers to the original environment. A nested demand can move the
+        // register pool and GC can redirect entries there. Only keep WHNF registers between
+        // demands. They cannot be bypassed as indirections and the stack keeps them live.
+        const R::Exp* body = &block.continuation;
+        for (const auto& [mode, input]: block.inputs)
+        {
+            int r = reg_for_ref(Args.current_environment(), input);
+            int value = mode == use_force_mode::use ? Args.evaluate_reg_use(r) : Args.evaluate_reg_force(r);
+            roots.add(value);
+            body = &body->as<R::Lambda>().body;
+        }
+
+        // The block owns the body and the stack already contains the bindings in order.
+        const auto bindings = roots.registers();
+        const auto& code = *body;
+        const auto& M = Args.memory();
+        const auto env = extend(Args.current_environment(), bindings);
+
+        if (auto c = code.to<R::Case>())
+        {
+            total_case_op++;
+            return alts_op(env, M[reg_for_ref(env, c->object)], *c);
+        }
+        if (auto app = code.to<R::FunctionApp>())
+            return apply_op(Args, M[reg_for_ref(env, app->head)], code, env);
+
+        closure result(code, Args.current_environment());
+        for (int r: bindings)
+            result.Env.push_back(r);
+
+        // A second block starts a new reduction, even when the first one stays in this cell.
+        if (result.is_reg_ref() or code.is_whnf() or code.to<R::UseForceBlock>())
+            return result;
+        throw myexception()<<"Unexpected body of USE/FORCE block: "<<code;
+    }
+
+    // Ordinary operations can run directly. Keep the block alive across nested demands
+    // since the closure holding its pointer can move when the register pool grows.
+    closure reduce_once(OperationArgs& Args, stacked_register_roots& roots)
     {
         const auto& code = Args.current_expression();
         if (auto op = code.to<R::OperationApp>())
@@ -334,6 +377,7 @@ namespace
             assert(op->head and op->head->op);
             return op->head->op(Args);
         }
+        if (auto block = code.ptr_to<R::UseForceBlock>()) return reduce_block(Args, roots, *block);
         if (code.is<R::Let>()) return let_op(Args);
         if (code.is<R::Case>()) return case_op(Args);
         if (code.is<R::FunctionApp>()) return apply_op(Args);
@@ -457,7 +501,8 @@ EvalResult reg_heap::incremental_evaluate1_changeable_(int r)
     try
     {
         RegOperationArgs1Changeable Args(r, s, *this);
-        closure value = reduce_once(Args);
+        stacked_register_roots roots(Args.memory());
+        closure value = reduce_once(Args, roots);
         total_reductions++;
 
         total_changeable_reductions++;
@@ -465,6 +510,7 @@ EvalResult reg_heap::incremental_evaluate1_changeable_(int r)
 
         int r2 = call_target(Args, s, std::move(value));
 
+        roots.clear();
         auto [call,result] = incremental_evaluate1(r2);
 
         set_call(s, call);
@@ -607,7 +653,8 @@ EvalResult reg_heap::incremental_evaluate1_unevaluated_(int r)
             try
             {
                 RegOperationArgs1Unevaluated Args(r, *this);
-                closure value = reduce_once(Args);
+                stacked_register_roots roots(Args.memory());
+                closure value = reduce_once(Args, roots);
                 total_reductions++;
 
                 int s = Args.current_step();
@@ -626,6 +673,7 @@ EvalResult reg_heap::incremental_evaluate1_unevaluated_(int r)
 
                     int r2 = call_target(Args, s, std::move(value));
 
+                    roots.clear();
                     auto [call,result] = incremental_evaluate1(r2);
 
                     set_call(s, call);
@@ -1173,7 +1221,8 @@ EvalResult reg_heap::incremental_evaluate2_unevaluated_(int r)
             try
             {
                 RegOperationArgs2Unevaluated Args(r, *this);
-                closure value = reduce_once(Args);
+                stacked_register_roots roots(Args.memory());
+                closure value = reduce_once(Args, roots);
                 total_reductions2++;
 
                 int s = Args.current_step();
@@ -1192,6 +1241,7 @@ EvalResult reg_heap::incremental_evaluate2_unevaluated_(int r)
 
                     int r2 = call_target(Args, s, std::move(value));
 
+                    roots.clear();
                     auto [call,result] = incremental_evaluate2(r2, true);
 
                     int t = tokens[root_token].children[0];
@@ -1368,7 +1418,8 @@ EvalResult reg_heap::incremental_evaluate2_changeable_(int r)
     try
     {
         RegOperationArgs2Changeable Args(r, s, *this, replayed_prefix);
-        closure value = reduce_once(Args);
+        stacked_register_roots roots(Args.memory());
+        closure value = reduce_once(Args, roots);
 #ifdef DEBUG_DEPENDENT_REPLAY
         Args.check_replay_complete();
 #endif
@@ -1377,6 +1428,7 @@ EvalResult reg_heap::incremental_evaluate2_changeable_(int r)
 
         int r2 = call_target(Args, s, std::move(value));
 
+        roots.clear();
         auto [call,result] = incremental_evaluate2(r2, true);
 
         int t = tokens[root_token].children[0];
@@ -1544,7 +1596,8 @@ int reg_heap::incremental_evaluate_unchangeable_(int r)
             try
             {
                 RegOperationArgsUnchangeable Args(r, *this);
-                closure value = reduce_once(Args);
+                stacked_register_roots roots(Args.memory());
+                closure value = reduce_once(Args, roots);
                 total_reductions++;
         
                 set_C(r, std::move(value) );
