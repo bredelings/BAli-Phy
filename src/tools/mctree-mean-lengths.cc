@@ -140,7 +140,7 @@ struct accum_branch_lengths: public accumulator<SequenceTree>
     valarray<double> branch_m2;
     valarray<double> node_m2;
 
-    void operator()(const SequenceTree&);
+    void operator()(const SequenceTree&) override;
 
     void finalize() override
     {
