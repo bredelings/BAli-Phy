@@ -265,42 +265,31 @@ extern "C" closure builtin_function_gibbsSampleCategoricalRaw(OperationArgs& Arg
 
     assert(not Args.evaluate_changeables());
 
-    //------------- 1a. Get argument X -----------------
-    int x_reg = Args.evaluate_slot_unchangeable(0);
+    context_ref C1(Args.memory(), Args.evaluate_slot_to_value(2).as_cpp_int());
+    // Drop obsolete contexts so subsequent computations can be shared forwards.
+    C1.evaluate_program();
 
-    //------------- 1b. Get range [0,n) for X ----------
-    int n_values_reg = Args.evaluate_slot_unchangeable(1);
-
-    //------------- 1c. Get context index --------------
-    int c1 = Args.evaluate_slot_to_value(2).as_cpp_int();
-
-    //------------- 2. Find the location of the variable -------------//
-    auto& M = Args.memory();
-    auto x_mod_reg = M.find_modifiable_reg(x_reg);
+    //------------- 1. Find the selector in the model being updated -------------//
+    int x_reg = Args.reg_for_slot(0);
+    auto x_mod_reg = C1.find_modifiable_reg(x_reg);
     if (not x_mod_reg)
         throw myexception()<<"gibbs_sample_categorical: reg "<<x_reg<<" not modifiable!";
 
-    //------------- 3. Get initial value x1 for variable -------------//
-    context_ref C1(M, c1);
-    // This  (i) drops references to previous execution contexts and
-    //      (ii) ensures that all computations will be shared forwards.
-    C1.evaluate_program();
-
     int x1 = C1.get_reg_value(*x_mod_reg).as_cpp_int();
 
-    int n_values = C1.get_reg_value(n_values_reg).as_cpp_int();
+    int n_values = C1.get_reg_value(Args.reg_for_slot(1)).as_cpp_int();
     if (n_values <= 0)
         throw myexception()<<"categorical selector has non-positive value count "<<n_values;
     if (log_verbose >= 3) std::cerr<<"   gibbs_sample_categorical: <"<<x_reg<<">   [0, "<<n_values-1<<"]\n";
 
-    //------------- 4. Figure out probability of each value ----------//
+    //------------- 2. Figure out probability of each value ----------//
 
     // Let C[i] be these connected candidates and rho[i](C) the density of generating them from C[i].
     // For W[i] = pi(C[i])*rho[i](C), choosing i proportional to W[i] is reversible because
     // W[i]*W[j]/sum(W) is symmetric in i and j. ProbDensity retains zero factors until ratios cancel.
     vector<int> candidate_values(n_values);
     std::iota(candidate_values.begin(), candidate_values.end(), 0);
-    //------------- 5. Get new value x2 for variable -----------------//
+    //------------- 3. Get new value x2 for variable -----------------//
     int x2 = choose_categorical_candidate(C1, *x_mod_reg, n_values, candidate_values);
 
     if (log_verbose >= 3) std::cerr<<"   gibbs_sample_categorical: <"<<x_reg<<">   "<<x1<<" -> "<<x2<<"\n";
@@ -313,23 +302,17 @@ extern "C" closure builtin_function_gibbsSampleCategoricalSubsetRaw(OperationArg
 {
     assert(not Args.evaluate_changeables());
 
-    int selector_reg = Args.evaluate_slot_unchangeable(0);
-    int count_reg = Args.evaluate_slot_unchangeable(1);
-    int max_candidates_reg = Args.evaluate_slot_unchangeable(2);
-    int context_index = Args.evaluate_slot_to_value(3).as_cpp_int();
-
-    auto& M = Args.memory();
-    auto modifiable_reg = M.find_modifiable_reg(selector_reg);
+    context_ref C(Args.memory(), Args.evaluate_slot_to_value(3).as_cpp_int());
+    // Drop obsolete contexts and share every computation retained by the selected candidate.
+    C.evaluate_program();
+    int selector_reg = Args.reg_for_slot(0);
+    auto modifiable_reg = C.find_modifiable_reg(selector_reg);
     if (not modifiable_reg)
         throw myexception()<<"gibbs_sample_categorical_subset: reg "<<selector_reg<<" not modifiable!";
 
-    context_ref C(M, context_index);
-    // Drop obsolete contexts and share every computation retained by the selected candidate.
-    C.evaluate_program();
-
     int current = C.get_reg_value(*modifiable_reg).as_cpp_int();
-    int count = C.get_reg_value(count_reg).as_cpp_int();
-    int max_candidates = C.get_reg_value(max_candidates_reg).as_cpp_int();
+    int count = C.get_reg_value(Args.reg_for_slot(1)).as_cpp_int();
+    int max_candidates = C.get_reg_value(Args.reg_for_slot(2)).as_cpp_int();
     auto candidate_values = make_categorical_subset(current, count, max_candidates);
 
     // For a subset S containing x and y, q(S|x) = q(S|y). Multiplying the symmetric

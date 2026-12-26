@@ -1434,11 +1434,6 @@ optional<int> reg_heap::find_update_modifiable_reg(int& R)
     // This does NOT handle ref-with-force redirects.
 }
 
-optional<int> reg_heap::find_modifiable_reg(int R)
-{
-    return find_update_modifiable_reg(R);
-}
-
 optional<int> reg_heap::find_precomputed_const_or_modifiable_reg_in_context(int r, int c)
 {
     reroot_at_context(c);
