@@ -69,9 +69,9 @@ foreign import bpcall "IntMap:lookup" lookup :: Int -> IntMap a -> Maybe a
 infixl 9 !?
 m !? k = lookup k m
 
-foreign import bpcall "IntMap:subscript" (!) :: IntMap a -> Int -> a
+foreign import vcall @U "IntMap:subscript" (!) :: IntMap a -> Int -> a
 
-foreign import bpcall "IntMap:findWithDefault" findWithDefault :: a -> Int -> IntMap a -> a
+foreign import vcall RUU "IntMap:findWithDefault" findWithDefault :: a -> Int -> IntMap a -> a
 
 foreign import ecall "IntMap:" member :: Int -> IntMap a -> Bool
 

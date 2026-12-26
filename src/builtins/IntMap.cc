@@ -1,5 +1,6 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
 #include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include "computation/operation.hh"
 #include "computation/runtime/ast.hh"
 #include "Vector.hh"
@@ -67,20 +68,21 @@ extern "C" closure builtin_function_lookup(OperationArgs& Args)
 }
 
 // Forward the selected register directly; neither candidate is forced during selection.
-extern "C" closure builtin_function_findWithDefault(OperationArgs& Args)
+extern "C" closure value_function_findWithDefault(const ValueArgs& args)
 {
-    auto key = Args.evaluate_slot_to_value(1).as_int();
-    auto map_value = Args.evaluate_slot_to_value(2);
+    auto key = args.value(1).as_int();
+    const auto& map_value = args.value(2);
     auto result = map_value.as_<IntMap>().lookup(key);
-    int result_reg = result ? *result : Args.reg_for_slot(0);
+    int result_reg = result ? *result : args.reg_for_slot(0);
     return {R::IndexVar(0), {result_reg}};
 }
 
-extern "C" closure builtin_function_subscript(OperationArgs& Args)
+// Return the entry by reference so the lookup does not demand the stored value.
+extern "C" closure value_function_subscript(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
-    auto key = Args.evaluate_slot_to_value(1).as_int();
-    auto& m = arg0.as_<IntMap>();
+    const auto& arg0 = args.value(0);
+    auto key = args.value(1).as_int();
+    const auto& m = arg0.as_<IntMap>();
 
     auto result = m.lookup(key);
     if (not result)
