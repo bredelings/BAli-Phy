@@ -904,7 +904,12 @@ namespace Core
         {
             std::string text;
             for (const auto& [mode, input]: block->inputs)
-                text += (mode == use_force_mode::use ? "use " : "force ") + input.print() + " ";
+            {
+                auto arg = input.print();
+                if (not input.to_var() and not input.to_constant())
+                    arg = "(" + arg + ")";
+                text += (mode == use_force_mode::use ? "use " : "force ") + arg + " ";
+            }
             return text + "(" + block->continuation.print() + ")";
         }
 	else if (auto runtime_only = to_runtimeOnly()) return runtime_only->print();
