@@ -9,6 +9,7 @@
 #include "Vector.hh"
 #include "computation/operation.hh"
 #include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include "computation/module.hh"
 #include "probability/probability.hh"
 #include "probability/choose.hh"
@@ -646,12 +647,13 @@ extern "C" closure builtin_function_beta_quantile(OperationArgs& Args)
     return { beta_quantile(p, a1, a2) };
 }
 
-extern "C" closure builtin_function_normal_density(OperationArgs& Args)
+// Changes to any of the three inputs affect the density.
+extern "C" closure value_function_normal_density(const ValueArgs& args)
 {
-    double a1 = Args.evaluate_slot_to_value(0).as_double();
-    double a2 = Args.evaluate_slot_to_value(1).as_double();
-    double x  = Args.evaluate_slot_to_value(2).as_double();
-  
+    double a1 = args.value(0).as_double();
+    double a2 = args.value(1).as_double();
+    double x  = args.value(2).as_double();
+
     return { normal_pdf(x, a1, a2) };
 }
 
@@ -675,11 +677,12 @@ extern "C" closure builtin_function_normal_cdf(OperationArgs& Args)
     }
 }
 
-extern "C" closure builtin_function_sample_normal(OperationArgs& Args)
+// FORCE supplies the initial parameters without resampling when they change.
+extern "C" closure value_function_sample_normal(const ValueArgs& args)
 {
-    double a1 = Args.evaluate_slot_to_value_(0).as_double();
-    double a2 = Args.evaluate_slot_to_value_(1).as_double();
-  
+    double a1 = args.value(0).as_double();
+    double a2 = args.value(1).as_double();
+
     return { gaussian(a1, a2) };
 }
  
