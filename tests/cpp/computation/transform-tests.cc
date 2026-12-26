@@ -46,6 +46,20 @@ namespace
         return Core::Lambda<>{x, body};
     }
 
+    // Splitting f x y z into unary calls gives the same result but allocates intermediate
+    // registers. Check the argument order and grouping while Runtime supports n-ary APPLY.
+    void check_multi_argument_application()
+    {
+        Core::Var<> f("f"), x("x"), y("y"), z("z");
+        auto call = make_apply(Core::Exp<>(f), std::vector<Core::Var<>>{x, y, z});
+        FreshVarState fresh;
+        auto code = prepare_for_translation(fresh, lambda_quantify({f, x, y, z}, call));
+        const auto& body = Runtime::peel_lambdas(code, 4);
+        using Runtime::IndexVar;
+        require(body == Runtime::Exp(Runtime::FunctionApp(IndexVar(3), {IndexVar(2), IndexVar(1), IndexVar(0)})),
+                "one application should supply three arguments in source order");
+    }
+
     // After trimming away x, the name of y can be reused for z. The existing round trip
     // has no lambda inside a trimmed right-hand side to detect that capture.
     void check_binder_after_trimming()
@@ -91,5 +105,6 @@ void run_transform_tests()
 {
     check_inverse_preprocess_round_trip();
     check_binder_after_trimming();
+    check_multi_argument_application();
 }
 }

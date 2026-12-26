@@ -7,6 +7,7 @@
 #include "computation/runtime/ast.hh"
 #include "computation/runtime/trim.hh"
 
+#include <algorithm>
 #include <ranges>
 #include <stdexcept>
 
@@ -74,12 +75,18 @@ Runtime::Exp indexify(const Core::Exp<>& E, vector<Core::Var<>>& variables)
         return E2;
     }
     // Apply expression
-    else if (auto A = E.to_apply())
+    else if (E.to_apply())
     {
-        auto head = indexify(A->head, variables);
-        auto arg = indexify(A->arg, variables);
-
-        return Runtime::FunctionApp(head, {arg});
+        // Core nests applications to the left. The outermost argument comes last at runtime.
+        vector<Runtime::Exp> args;
+        auto function = &E;
+        while (auto app = function->to_apply())
+        {
+            args.push_back(indexify(app->arg, variables));
+            function = &app->head;
+        }
+        std::ranges::reverse(args);
+        return Runtime::FunctionApp(indexify(*function, variables), std::move(args));
     }
     // Let expression
     else if (E.to_let())

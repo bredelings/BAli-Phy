@@ -86,7 +86,7 @@ static int bind_function_args(closure& C, const Runtime::Exp& app, const closure
     return n_args_applied;
 }
 
-// Runtime-generated applications may have more arguments than the function accepts.
+// An application may supply more arguments than the function accepts.
 closure apply_op(OperationArgs& Args)
 {
     int n_args_given = Args.current_expression().num_function_args();

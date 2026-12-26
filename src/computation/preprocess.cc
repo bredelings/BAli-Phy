@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <iostream>
 #include <type_traits>
 #include "computation/preprocess.hh"
@@ -213,13 +214,27 @@ Core::Exp<> graph_normalize(FreshVarSource& source, const Core::Exp<>& E)
         return E;
     else if (auto L = E.to_lambda())
         return Core::Lambda<>{L->x, graph_normalize(source, L->body)};
-    else if (auto A = E.to_apply())
+    else if (E.to_apply())
     {
-        auto [head_binds, head] = graph_normalize_lift(source, A->head, false);
-        auto [arg_binds, arg] = graph_normalize_lift(source, A->arg, false);
+        // Normalize f and its operands in source order. Binding (f x) in (f x) y would
+        // allocate an intermediate register and prevent APPLY from consuming both arguments.
+        vector<Core::Exp<>> args;
+        auto function = &E;
+        while (auto app = function->to_apply())
+        {
+            args.push_back(app->arg);
+            function = &app->head;
+        }
+        std::ranges::reverse(args);
 
-        std::ranges::move(arg_binds, std::back_inserter(head_binds));
-        return make_lets(std::move(head_binds), Core::Exp<>{Core::Apply<>{head, arg}});
+        auto [binds, head] = graph_normalize_lift(source, *function, false);
+        for (auto& arg: args)
+        {
+            auto [arg_binds, ref] = graph_normalize_lift(source, arg, false);
+            std::ranges::move(arg_binds, std::back_inserter(binds));
+            arg = std::move(ref);
+        }
+        return make_lets(std::move(binds), make_apply(head, args));
     }
     else if (auto L = E.to_let())
     {
