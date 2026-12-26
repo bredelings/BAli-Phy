@@ -1,6 +1,7 @@
 #include "computation/module.hh"
 #include "computation/parser/driver.hh"
 #include "computation/machine/graph_register.hh"
+#include "computation/machine/value-args.hh"
 #include "computation/program.hh"
 #include "computation/runtime/interchangeable.hh"
 #include "computation/runtime/modifiable.hh"
@@ -10,11 +11,11 @@ namespace bali_phy_test
 {
 
 // Encode the three inputs in order so even a permutation that preserves their sum is observable.
-static closure digits(OperationArgs& args)
+static closure digits(const ValueArgs& args)
 {
-    int x = args.evaluate_slot_to_value(0).as_cpp_int();
-    int y = args.evaluate_slot_to_value(1).as_cpp_int();
-    int z = args.evaluate_slot_to_value(2).as_cpp_int();
+    int x = args.value(0).as_cpp_int();
+    int y = args.value(1).as_cpp_int();
+    int z = args.value(2).as_cpp_int();
     return 100*x + 10*y + z;
 }
 
@@ -53,8 +54,8 @@ void run_interchange_tests(const std::shared_ptr<module_loader>& loader)
     int other = link(new modifiable, heap.allocate_head(4));
     int chain = link(new modifiable, other);
     int w = link(new interchangeable, chain);
-    int program = heap.allocate_head({R::OperationApp(new Operation(digits, "digits"),
-                                                     {R::IndexVar(2), R::IndexVar(1), R::IndexVar(0)}), {m,y,z}});
+    auto inputs = make_use_force_block({m,y,z}, use_force_mode::use, new Operation(digits, "digits"));
+    int program = heap.allocate_head(std::move(inputs));
     int original = heap.get_first_context(program, program);
 
     // Check the cached inputs as well as the consumer. Either can be stale independently.
