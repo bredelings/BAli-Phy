@@ -357,6 +357,17 @@ namespace
         if (auto app = code.to<R::FunctionApp>())
             return apply_op(Args, M[reg_for_ref(env, app->head)], code, env);
 
+        auto op = code.to<R::OperationApp>();
+        if (op and op->head->e_op)
+        {
+            // Flat e-ops in blocks have only literals and references to observed values.
+            return closure(invoke_e_op(*op, [&](const R::Exp& arg) -> const R::Exp& {
+                if (auto r = reg_for_code(env, arg)) return M[*r].get_code();
+                return arg;
+            }));
+        }
+
+        // Bodies returned as closures need a combined environment.
         closure result(code, Args.current_environment());
         for (int r: bindings)
             result.Env.push_back(r);
