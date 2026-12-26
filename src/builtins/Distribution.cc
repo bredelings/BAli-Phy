@@ -1178,11 +1178,21 @@ extern "C" closure value_function_sample_CRP(const ValueArgs& args)
     return S;
 }
 
+// The block passes the evaluated elements in the original boxed vector order.
+static vector<log_double_t> log_probabilities(const ValueArgs& args, int first)
+{
+    vector<log_double_t> result;
+    result.reserve(args.n_args() - first);
+    for (int i = first; i < args.n_args(); ++i)
+        result.push_back(args.value(i).as_log_double());
+    return result;
+}
+
 // Sample the stored log probabilities directly, retaining categories whose
 // ordinary Double probabilities would underflow.
-extern "C" closure builtin_function_sample_categorical(OperationArgs& Args)
+static closure sample_categorical(const ValueArgs& args)
 {
-    auto probabilities = read_boxed_log_probabilities(Args, 0);
+    auto probabilities = log_probabilities(args, 0);
     if (probabilities.empty())
         throw myexception()<<"Probability.Distribution.Categorical: cannot sample "
                            <<"from an empty probability vector";
@@ -1190,4 +1200,12 @@ extern "C" closure builtin_function_sample_categorical(OperationArgs& Args)
     // NOTE: choose_scratch overwrites its input with cumulative sums; remove
     // this mutable buffer when it accepts separate probabilities and scratch.
     return { choose_scratch(probabilities) };
+}
+
+// If the vector changes, the new block demands its new set of element registers.
+extern "C" closure value_function_sample_categorical(const ValueArgs& args)
+{
+    static const object_ptr<const Operation> sample = new Operation(sample_categorical, "Distribution:sample");
+    const auto& entries = boxed_vector_element_regs(args.value_closure(0));
+    return make_use_force_block(entries, use_force_mode::use, sample);
 }

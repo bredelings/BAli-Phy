@@ -7,7 +7,7 @@ import MCMC
 
 -- Use a bounded random subset by default so large categorical distributions remain cheap to update.
 categorical_effect n x = addMove 1 $ gibbsSampleCategoricalBounded x n
-foreign import bpcall "Distribution:sample_categorical" sampleCategoricalNative :: V.Vector (Log Double) -> IO Int
+foreign import vcall @U "Distribution:sample_categorical" sampleCategoricalNative :: V.Vector (Log Double) -> IO Int
 sample_categorical = sampleCategoricalNative
 
 newtype Categorical = Categorical (V.Vector (Log Double))
