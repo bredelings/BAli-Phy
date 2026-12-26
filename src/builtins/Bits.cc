@@ -1,6 +1,7 @@
 #pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
 #include "builtins/haskell-list-input.hh"
 #include "computation/machine/args.hh"
+#include "computation/machine/value-args.hh"
 #include "computation/haskell/ids.hh"
 #include "dp/1way.hh"
 #include "alignment/alignment.hh"
@@ -24,10 +25,10 @@ namespace
 // the common prefix, and combine it with the shorter owner.  This preserves the
 // upstream truncation rule while copying only the returned bit vector.
 template <typename Apply>
-closure truncated_commutative_bitwise(OperationArgs& Args, Apply apply)
+closure truncated_commutative_bitwise(const ValueArgs& args, Apply apply)
 {
-    auto left_arg = Args.evaluate_slot_to_value(0);
-    auto right_arg = Args.evaluate_slot_to_value(1);
+    const auto& left_arg = args.value(0);
+    const auto& right_arg = args.value(1);
     const auto& left = left_arg.as_<bitvector>();
     const auto& right = right_arg.as_<bitvector>();
     bool copy_left = left.size() >= right.size();
@@ -111,9 +112,9 @@ closure concat_unboxed_bit_vectors(OperationArgs& Args)
 
 }
 
-extern "C" closure builtin_function_empty_bitvector(OperationArgs& Args)
+extern "C" closure value_function_empty_bitvector(const ValueArgs& args)
 {
-    int n = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int n = args.value(0).as_cpp_int();
     if (n < 0)
         throw myexception()<<"bit vector: negative length "<<n;
 
@@ -173,11 +174,11 @@ extern "C" closure builtin_function_concat_bitvectors(OperationArgs& Args)
 // Native index zero is the vector's first element.  Shifting the requested
 // prefix away and then resizing therefore leaves exactly the logical slice in
 // a new offset-zero owner; Haskell has already validated the source range.
-extern "C" closure builtin_function_slice(OperationArgs& Args)
+extern "C" closure value_function_slice(const ValueArgs& args)
 {
-    auto value = Args.evaluate_slot_to_value(0);
-    int start = Args.evaluate_slot_to_value(1).as_cpp_int();
-    int count = Args.evaluate_slot_to_value(2).as_cpp_int();
+    const auto& value = args.value(0);
+    int start = args.value(1).as_cpp_int();
+    int count = args.value(2).as_cpp_int();
 
     auto result = value.as_<bitvector>();
     result >>= start;
@@ -185,9 +186,9 @@ extern "C" closure builtin_function_slice(OperationArgs& Args)
     return result;
 }
 
-extern "C" closure builtin_function_complement(OperationArgs& Args)
+extern "C" closure value_function_complement(const ValueArgs& args)
 {
-    auto arg0 = Args.evaluate_slot_to_value(0);
+    const auto& arg0 = args.value(0);
 
     bitvector v2 = ~arg0.as_<bitvector>();
 
@@ -195,20 +196,20 @@ extern "C" closure builtin_function_complement(OperationArgs& Args)
 }
 
 
-extern "C" closure builtin_function_bitwise_or(OperationArgs& Args)
+extern "C" closure value_function_bitwise_or(const ValueArgs& args)
 {
-    return truncated_commutative_bitwise(Args, [](auto& left, const auto& right) { left |= right; });
+    return truncated_commutative_bitwise(args, [](auto& left, const auto& right) { left |= right; });
 }
 
 
-extern "C" closure builtin_function_bitwise_and(OperationArgs& Args)
+extern "C" closure value_function_bitwise_and(const ValueArgs& args)
 {
-    return truncated_commutative_bitwise(Args, [](auto& left, const auto& right) { left &= right; });
+    return truncated_commutative_bitwise(args, [](auto& left, const auto& right) { left &= right; });
 }
 
-extern "C" closure builtin_function_bitwise_xor(OperationArgs& Args)
+extern "C" closure value_function_bitwise_xor(const ValueArgs& args)
 {
-    return truncated_commutative_bitwise(Args, [](auto& left, const auto& right) { left ^= right; });
+    return truncated_commutative_bitwise(args, [](auto& left, const auto& right) { left ^= right; });
 }
 
 extern "C" R::Exp simple_function_size(vector<R::Exp>& args)
@@ -216,9 +217,9 @@ extern "C" R::Exp simple_function_size(vector<R::Exp>& args)
     return (int)get_arg(args).as_<bitvector>().size();
 }
 
-extern "C" closure builtin_function_popcount(OperationArgs& Args)
+extern "C" closure value_function_popcount(const ValueArgs& args)
 {
-    auto arg0 =Args.evaluate_slot_to_value(0);
+    const auto& arg0 =args.value(0);
 
     int s = arg0.as_<bitvector>().count();
 
@@ -233,23 +234,23 @@ extern "C" R::Exp simple_function_test_bit(vector<R::Exp>& args)
     return arg0.as_<bitvector>().test(n);
 }
 
-extern "C" closure builtin_function_set_bit(OperationArgs& Args)
+extern "C" closure value_function_set_bit(const ValueArgs& args)
 {
-    auto arg0 =Args.evaluate_slot_to_value(0);
+    const auto& arg0 =args.value(0);
     auto x = arg0.as_<bitvector>();
 
-    int n = Args.evaluate_slot_to_value(1).as_cpp_int();
+    int n = args.value(1).as_cpp_int();
     x.set(n);
 
     return { x };
 }
 
-extern "C" closure builtin_function_clear_bit(OperationArgs& Args)
+extern "C" closure value_function_clear_bit(const ValueArgs& args)
 {
-    auto arg0 =Args.evaluate_slot_to_value(0);
+    const auto& arg0 =args.value(0);
     auto x = arg0.as_<bitvector>();
 
-    int n = Args.evaluate_slot_to_value(1).as_cpp_int();
+    int n = args.value(1).as_cpp_int();
     x.set(n, false);
 
     return { x };
@@ -257,9 +258,9 @@ extern "C" closure builtin_function_clear_bit(OperationArgs& Args)
 
 // Construct the variable-width value of bit n: indices below n are zero and
 // the result ends at its single set bit.
-extern "C" closure builtin_function_single_bit(OperationArgs& Args)
+extern "C" closure value_function_single_bit(const ValueArgs& args)
 {
-    int index = Args.evaluate_slot_to_value(0).as_cpp_int();
+    int index = args.value(0).as_cpp_int();
     if (index < 0 or index == std::numeric_limits<int>::max())
         throw myexception()<<"bit vector: invalid bit index "<<index;
 
@@ -271,10 +272,10 @@ extern "C" closure builtin_function_single_bit(OperationArgs& Args)
 // Native index zero is the start of the bit sequence.  Growing before a left
 // shift makes room for a zero prefix without losing high bits; shifting right
 // before shrinking discards the requested prefix and retains the exact suffix.
-extern "C" closure builtin_function_shift(OperationArgs& Args)
+extern "C" closure value_function_shift(const ValueArgs& args)
 {
-    auto value = Args.evaluate_slot_to_value(0);
-    auto amount = Args.evaluate_slot_to_value(1).as_int();
+    const auto& value = args.value(0);
+    auto amount = args.value(1).as_int();
     auto result = value.as_<bitvector>();
 
     if (amount > 0)
@@ -299,10 +300,10 @@ extern "C" closure builtin_function_shift(OperationArgs& Args)
 // Normalize the signed rotation within the fixed owner length.  The left and
 // right Boost shifts contain disjoint wrapped pieces, so their union preserves
 // every input bit while retaining the exact original length.
-extern "C" closure builtin_function_rotate(OperationArgs& Args)
+extern "C" closure value_function_rotate(const ValueArgs& args)
 {
-    auto value = Args.evaluate_slot_to_value(0);
-    auto amount = Args.evaluate_slot_to_value(1).as_int();
+    const auto& value = args.value(0);
+    auto amount = args.value(1).as_int();
     const auto& input = value.as_<bitvector>();
     if (input.empty())
         return input;

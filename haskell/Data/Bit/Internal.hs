@@ -71,24 +71,24 @@ instance COutput CBitVector
 -- exactly those bits; slices therefore copy instead of storing an offset.
 data instance Vector Bit = V_Bit !Int CBitVector
 
-foreign import bpcall "Bits:empty_bitvector" emptyBitVectorNative :: Int -> CBitVector
+foreign import vcall @U "Bits:empty_bitvector" emptyBitVectorNative :: Int -> CBitVector
 -- Bit is a newtype, so raw list elements reach C++ as their underlying Bool
 -- constructors without allocating a second mapped list spine.
 foreign import bpcall "Bits:sized_bitvector_from_list" bitVectorFromListNative :: Int -> [Bit] -> CBitVector
 foreign import bpcall "Bits:concat_bitvectors" concatBitVectorsNative :: Int -> [Vector Bit] -> CBitVector
-foreign import bpcall "Bits:slice" sliceBitVectorNative :: CBitVector -> Int -> Int -> CBitVector
+foreign import vcall @U "Bits:slice" sliceBitVectorNative :: CBitVector -> Int -> Int -> CBitVector
 foreign import ecall "Bits:test_bit" testBitVectorNative :: CBitVector -> Int -> Bool
 foreign import ecall "Bits:size" bitVectorSizeNative :: CBitVector -> Int
-foreign import bpcall "Bits:complement" complementBitVectorNative :: CBitVector -> CBitVector
-foreign import bpcall "Bits:bitwise_or" bitwiseOrNative :: CBitVector -> CBitVector -> CBitVector
-foreign import bpcall "Bits:bitwise_and" bitwiseAndNative :: CBitVector -> CBitVector -> CBitVector
-foreign import bpcall "Bits:bitwise_xor" bitwiseXorNative :: CBitVector -> CBitVector -> CBitVector
-foreign import bpcall "Bits:single_bit" singleBitNative :: Int -> CBitVector
-foreign import bpcall "Bits:set_bit" setBitNative :: CBitVector -> Int -> CBitVector
-foreign import bpcall "Bits:clear_bit" clearBitNative :: CBitVector -> Int -> CBitVector
-foreign import bpcall "Bits:shift" shiftNative :: CBitVector -> Int -> CBitVector
-foreign import bpcall "Bits:rotate" rotateNative :: CBitVector -> Int -> CBitVector
-foreign import bpcall "Bits:popcount" popCountNative :: CBitVector -> Int
+foreign import vcall @U "Bits:complement" complementBitVectorNative :: CBitVector -> CBitVector
+foreign import vcall @U "Bits:bitwise_or" bitwiseOrNative :: CBitVector -> CBitVector -> CBitVector
+foreign import vcall @U "Bits:bitwise_and" bitwiseAndNative :: CBitVector -> CBitVector -> CBitVector
+foreign import vcall @U "Bits:bitwise_xor" bitwiseXorNative :: CBitVector -> CBitVector -> CBitVector
+foreign import vcall @U "Bits:single_bit" singleBitNative :: Int -> CBitVector
+foreign import vcall @U "Bits:set_bit" setBitNative :: CBitVector -> Int -> CBitVector
+foreign import vcall @U "Bits:clear_bit" clearBitNative :: CBitVector -> Int -> CBitVector
+foreign import vcall @U "Bits:shift" shiftNative :: CBitVector -> Int -> CBitVector
+foreign import vcall @U "Bits:rotate" rotateNative :: CBitVector -> Int -> CBitVector
+foreign import vcall @U "Bits:popcount" popCountNative :: CBitVector -> Int
 
 instance Unbox Bit where
     basicLength (V_Bit count _) = count
